@@ -285,6 +285,30 @@ impl DeckDb {
         Ok(())
     }
 
+    /// How many decks are stored for a commander (by [`commander_slug`]).
+    pub fn count_for(&self, slug: &str) -> Result<usize> {
+        let conn = lock(&self.conn);
+        let n: i64 = conn.query_row("SELECT count(*) FROM deck WHERE slug = ?1", [slug], |r| r.get(0))?;
+        Ok(n as usize)
+    }
+
+    /// The 99 of up to `limit` of a commander's stored decks (by [`commander_slug`]), the most
+    /// recently saved first. Rows that don't parse are left out.
+    pub fn recent_cards(&self, slug: &str, limit: usize) -> Result<Vec<BTreeMap<String, u32>>> {
+        let conn = lock(&self.conn);
+        let mut q = conn.prepare_cached(
+            "SELECT cards FROM deck WHERE slug = ?1 ORDER BY savedate IS NULL, savedate DESC, id LIMIT ?2",
+        )?;
+        let rows = q.query_map(rusqlite::params![slug, limit as i64], |r| r.get::<_, String>(0))?;
+        let mut out = Vec::new();
+        for row in rows {
+            if let Ok(cards) = serde_json::from_str(&row?) {
+                out.push(cards);
+            }
+        }
+        Ok(out)
+    }
+
     /// One stored deck.
     pub fn get(&self, id: &str) -> Result<Option<Deck>> {
         let conn = lock(&self.conn);
@@ -425,6 +449,33 @@ mod tests {
                 declared_bracket: None,
             },
         }
+    }
+
+    #[test]
+    fn a_commanders_decks_are_counted_and_read_newest_first() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = DeckDb::open(&dir.path().join("decks.sqlite")).unwrap();
+        let deck = |id: &str, commander: &str, date: Option<&str>, card: &str| Deck {
+            id: id.into(),
+            commanders: vec![commander.into()],
+            cards: [(card.to_string(), 1)].into(),
+            meta: DeckMeta { savedate: date.map(String::from), ..Default::default() },
+        };
+        let decks = [
+            deck("a", "Alpha One", Some("2026-01-01"), "Old"),
+            deck("b", "Alpha One", Some("2026-03-01"), "New"),
+            deck("c", "Alpha One", None, "Undated"),
+            deck("d", "Beta Two", Some("2026-02-01"), "Other"),
+        ];
+        db.put_many(&decks.iter().map(|d| (d, "{}")).collect::<Vec<_>>(), 1).unwrap();
+        assert_eq!(db.count_for(&commander_slug(&["Alpha One".to_string()])).unwrap(), 3);
+        let first: Vec<String> = db
+            .recent_cards(&commander_slug(&["Alpha One".to_string()]), 2)
+            .unwrap()
+            .into_iter()
+            .map(|c| c.into_keys().next().unwrap())
+            .collect();
+        assert_eq!(first, ["New", "Old"], "the newest decks should come first, undated ones last");
     }
 
     #[test]

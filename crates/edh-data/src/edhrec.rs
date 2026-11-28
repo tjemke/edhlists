@@ -264,6 +264,29 @@ pub fn parse_commander_page(v: &Value) -> CommanderPage {
     }
 }
 
+// --- average deck ----------------------------------------------------------------------------------
+
+/// EDHREC's average deck for a commander (`average-decks/<slug>.json`): the cards most of its
+/// decks run, with how many of each, the commander left out. Cached like the commander page.
+pub fn average_deck(http: &Http, slug: &str) -> Result<Vec<(String, u32)>> {
+    let url = format!("{EDHREC_JSON}/average-decks/{slug}.json");
+    let v: Value = http.cached_json(&url, None, Ttl::For(TTL_COMMANDER_PAGE))?;
+    Ok(parse_average_deck(&v))
+}
+
+/// `deck.cards` is `{"Land": [["Forest", 4], ...], "Creature": [...], ...}`.
+pub fn parse_average_deck(v: &Value) -> Vec<(String, u32)> {
+    let mut out = Vec::new();
+    for list in v["deck"]["cards"].as_object().into_iter().flat_map(|o| o.values()) {
+        for entry in list.as_array().into_iter().flatten() {
+            if let (Some(name), Some(qty)) = (entry[0].as_str(), entry[1].as_u64()) {
+                out.push((name.to_string(), qty as u32));
+            }
+        }
+    }
+    out
+}
+
 // --- combos page: community bracket votes ----------------------------------------------------------
 
 #[derive(Clone, Debug, Default)]
@@ -504,6 +527,22 @@ mod tests {
         ] {
             assert_eq!(deck_id_from_link(not), None, "{not:?} isn't a link to an EDHREC deck");
         }
+    }
+
+    #[test]
+    fn the_average_deck_lists_every_card_with_its_count() {
+        let v: Value = serde_json::from_str(
+            r#"{"header": "Average Deck for Tom Bombadil", "land": 36,
+                "deck": {"commander": ["Tom Bombadil"], "cards": {
+                    "Artifact": [["Sol Ring", 1]],
+                    "Land": [["Command Tower", 1], ["Forest", 4], ["Misty Rainforest", 1]]}}}"#,
+        )
+        .unwrap();
+        let mut deck = parse_average_deck(&v);
+        deck.sort();
+        let want = [("Command Tower", 1), ("Forest", 4), ("Misty Rainforest", 1), ("Sol Ring", 1)];
+        assert_eq!(deck, want.map(|(n, q)| (n.to_string(), q)), "every card of every type, with its count");
+        assert!(parse_average_deck(&serde_json::json!({})).is_empty(), "a page without a deck lists nothing");
     }
 
     #[test]
