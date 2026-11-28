@@ -8,7 +8,7 @@ use anyhow::Result;
 
 use edh_goldfish::ManaReport;
 
-use crate::analysis::Analysis;
+use crate::analysis::{Analysis, level_label};
 use crate::filters::CountColumn;
 use crate::rank::{RankMode, Ranked, Target};
 use crate::scout::Entry;
@@ -164,6 +164,15 @@ pub fn write_report(dir: &Path, input: &ReportInput) -> Result<PathBuf> {
             Bracket(a.bracket.floor),
             Bracket(a.bracket.from_level)
         )?;
+        if let (Some(star), Some(lands)) = (a.power_star(), a.lands) {
+            writeln!(
+                md,
+                "- Power\\* {} with each land worth {} (its own mana base: {:+.1})",
+                level_label(star),
+                lands.describe(),
+                a.power.level - star
+            )?;
+        }
         let reasons = a.bracket.reasons();
         if !reasons.is_empty() {
             writeln!(md, "- Floor raised by: {}", reasons.join(", "))?;

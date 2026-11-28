@@ -25,6 +25,10 @@
 //! miss_after = 3
 //! # Decks fetched between one widening and the next; 0 never widens.
 //! widen_every = 5
+//! # What Power* prices a deck's lands against (scout, favorites, check): "auto" (the
+//! # commander's stored decks once there are 100, EDHREC's average deck until then), "stored",
+//! # "edhrec", or "precon" (Wizards' precons of its colours; `edh-scout sync --precons`).
+//! lands = "auto"
 //!
 //! [performance]
 //! # Threads for bulk work (reading, parsing and scoring stored decks); default: half the CPUs.
@@ -46,6 +50,7 @@ use edh_data::deck::BracketRange;
 use edh_data::text::since_date;
 use serde::Deserialize;
 
+use crate::analysis::LandChoice;
 use crate::rank::{RankMode, Weights, parse_range};
 
 #[derive(Debug, Default, Deserialize, PartialEq)]
@@ -108,6 +113,8 @@ pub struct SearchConfig {
     /// Searching across commanders: decks fetched between one widening of the search and the
     /// next; 0 never widens. `scout --widen-every` overrides it.
     pub widen_every: usize,
+    /// What `Power*` prices lands against (`--lands`).
+    pub lands: LandChoice,
 }
 
 pub const BRACKETS: &str = "2-3";
@@ -129,6 +136,7 @@ impl Default for SearchConfig {
             since: None,
             miss_after: crate::plan::MISS_AFTER,
             widen_every: crate::plan::WIDEN_EVERY,
+            lands: LandChoice::default(),
         }
     }
 }
@@ -282,6 +290,17 @@ mod tests {
         assert_eq!(Config::parse("[tui]\nlayout = \"stacked\"\n").unwrap().tui.layout, PaneLayout::Stacked);
         assert_eq!(Config::parse("[tui]\nlayout = \"side-by-side\"\n").unwrap().tui.layout, PaneLayout::SideBySide);
         assert!(Config::parse("[tui]\nlayout = \"sideways\"\n").is_err());
+    }
+
+    #[test]
+    fn lands_defaults_to_auto_and_takes_each_choice() {
+        use crate::analysis::LandChoice::*;
+        assert_eq!(Config::parse("").unwrap().search.lands, Auto);
+        for (text, want) in [("auto", Auto), ("stored", Stored), ("edhrec", Edhrec), ("precon", Precon)] {
+            let config = Config::parse(&format!("[search]\nlands = \"{text}\"\n")).unwrap();
+            assert_eq!(config.search.lands, want, "lands = {text:?}");
+        }
+        assert!(Config::parse("[search]\nlands = \"basics\"\n").is_err(), "an unknown choice should be an error");
     }
 
     #[test]

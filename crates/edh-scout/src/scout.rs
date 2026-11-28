@@ -25,11 +25,16 @@ use edh_store::{DeckStore, StoredScore};
 use indicatif::{ProgressBar, ProgressDrawTarget, ProgressStyle};
 use rayon::prelude::*;
 
-use crate::analysis::{Analysis, Context, Score, analyze, synergy_source};
+use crate::analysis::{
+    self, Analysis, Context, LAND_BASE_MAX_DECKS, LAND_BASE_MIN_DECKS, LandBase, LandChoice, LandSource, Score,
+    analyze, synergy_source,
+};
 use crate::filters::{CompiledFilter, Matched};
 use crate::plan::{EXPAND_BY, SearchPlan};
 use crate::rank::Ranked;
 use crate::select::{Ceiling, SelectOptions, select};
+use edh_data::mana::ColorSet;
+use edh_data::precons::PreconDb;
 
 /// Per-commander side data: synergy and combo votes. Each piece is optional — a failure costs
 /// that signal, not the run.
@@ -37,6 +42,9 @@ use crate::select::{Ceiling, SelectOptions, select};
 pub struct CommanderSources {
     pub page: Option<CommanderPage>,
     pub combos: Vec<EdhrecCombo>,
+    /// EDHREC's average deck, for its lands: loaded only when `Power*` goes by it (see
+    /// [`LandChoice::wants_average_deck`]).
+    pub average_deck: Option<Vec<(String, u32)>>,
 }
 
 fn warn(http: &Http, what: &str, e: anyhow::Error) {
@@ -45,9 +53,22 @@ fn warn(http: &Http, what: &str, e: anyhow::Error) {
     }
 }
 
-/// Synergy and combo votes for one commander (2 requests, cached for a week).
-pub fn load_commander_sources(http: &Http, slug: &str) -> CommanderSources {
+/// Synergy and combo votes for one commander (2 requests, cached for a week), and EDHREC's average
+/// deck when `lands` needs it (1 more; see [`LandChoice::wants_average_deck`]).
+pub fn load_commander_sources(
+    http: &Http,
+    slug: &str,
+    store: Option<&DeckStore>,
+    lands: LandChoice,
+) -> CommanderSources {
     let mut s = CommanderSources::default();
+    let stored = store.and_then(|st| st.db().count_for(slug).ok()).unwrap_or(0);
+    if lands.wants_average_deck(stored) {
+        match edhrec::average_deck(http, slug) {
+            Ok(d) => s.average_deck = Some(d),
+            Err(e) => warn(http, "EDHREC's average deck", e),
+        }
+    }
     match edhrec::commander_page(http, slug) {
         Ok(p) => s.page = Some(p),
         Err(e) => warn(http, "EDHREC synergy data", e),
@@ -122,6 +143,8 @@ pub struct ScoutOptions {
     pub commanders: Vec<String>,
     pub slug: String,
     pub select: SelectOptions,
+    /// What `Power*` prices lands against, and so whether EDHREC's average deck is loaded.
+    pub lands: LandChoice,
 }
 
 /// The quick part of a single-commander scout: everything except fetching new decks.
@@ -161,7 +184,7 @@ pub fn prepare(http: &Http, store: &DeckStore, opts: &ScoutOptions, progress: &d
     let sel = select(&table.table, &opts.select, |h| store.contains(h));
     let mut stats = PoolStats { listed: sel.total, eligible: sel.eligible, ceiling: sel.ceiling, ..Default::default() };
     progress.step("loading EDHREC's synergy and combo votes");
-    let sources = load_commander_sources(http, &opts.slug);
+    let sources = load_commander_sources(http, &opts.slug, Some(store), opts.lands);
     progress.step(&format!("reading {} stored decks", sel.cached.len()));
     let decks = stored_decks(store, &sel.cached, &opts.commanders)?;
     stats.failed += sel.cached.len() - decks.len();
@@ -187,6 +210,8 @@ pub struct SearchOptions {
     /// Carry on past the fetch budget until every eligible deck is fetched (or the fetcher is
     /// dropped): the browser's `keep_fetching`.
     pub keep_going: bool,
+    /// What `Power*` prices lands against, and so whether EDHREC's average deck is loaded.
+    pub lands: LandChoice,
 }
 
 pub enum FetchEvent {
@@ -303,10 +328,15 @@ impl Fetcher {
     /// Pass on decks already in the deck store, grouped by commander (its slug first): each
     /// commander's side data is loaded first (2 requests, cached for a week), so the decks show up
     /// as soon as their own commander's data is in rather than after every commander's.
-    pub fn spawn_stored(http: Arc<Http>, groups: Vec<(String, Vec<Deck>)>) -> Self {
+    pub fn spawn_stored(
+        http: Arc<Http>,
+        store: DeckStore,
+        lands: LandChoice,
+        groups: Vec<(String, Vec<Deck>)>,
+    ) -> Self {
         Self::start(move |w| {
             for (slug, decks) in groups {
-                let sources = load_commander_sources(&http, &slug);
+                let sources = load_commander_sources(&http, &slug, Some(&store), lands);
                 let ok = w.send(FetchEvent::Table { slug: slug.clone(), listed: 0, eligible: decks.len() })
                     && w.send(FetchEvent::Commander { slug, sources: Box::new(sources) })
                     && decks.into_iter().all(|d| w.send(FetchEvent::StoredDeck(Box::new(d))));
@@ -342,11 +372,11 @@ fn search(
     opts: &SelectOptions,
     how: SearchOptions,
 ) {
-    let SearchOptions { scan, miss_after, widen_every, keep_going } = how;
+    let SearchOptions { scan, miss_after, widen_every, keep_going, lands } = how;
     let mut with_sources: HashSet<String> = HashSet::new();
     let ensure_sources = |slug: &str, with_sources: &mut HashSet<String>| -> bool {
         if with_sources.insert(slug.to_string()) {
-            let sources = load_commander_sources(http, slug);
+            let sources = load_commander_sources(http, slug, Some(store), lands);
             return w.send(FetchEvent::Commander { slug: slug.to_string(), sources: Box::new(sources) });
         }
         true
@@ -489,6 +519,8 @@ struct Commanders {
     sources: HashMap<String, CommanderSources>,
     /// Per commander, a fingerprint of the data synergy is measured against.
     synergy: HashMap<String, i64>,
+    /// Per commander, what a land in its decks is worth on average, when that's known.
+    lands: HashMap<String, LandBase>,
     /// Used when a deck's commander slug has no entry (e.g. a `--slug` override): the first
     /// commander registered.
     fallback: Option<String>,
@@ -513,6 +545,10 @@ pub struct Scorer<'a> {
     filters: Vec<CompiledFilter>,
     /// Where scores are remembered, and the epoch they must match (see [`crate::analysis::score_epoch`]).
     store: Option<(DeckStore, i64)>,
+    /// What `Power*` prices lands against.
+    lands: LandChoice,
+    /// With [`LandChoice::Precon`]: the precons' average land, per colour identity (WUBRG order).
+    precon_lands: HashMap<String, LandBase>,
 }
 
 impl Scorer<'_> {
@@ -522,12 +558,59 @@ impl Scorer<'_> {
 
     /// Register a commander's side data; the first one registered is also the fallback.
     pub fn add_commander(&self, slug: &str, sources: CommanderSources) {
+        let lands = self.land_base(slug, &sources);
         let mut c = self.commanders.write().unwrap_or_else(|e| e.into_inner());
+        match lands {
+            Some(b) => c.lands.insert(slug.to_string(), b),
+            None => c.lands.remove(slug),
+        };
         if c.fallback.is_none() {
             c.fallback = Some(slug.to_string());
         }
         c.synergy.insert(slug.to_string(), synergy_source(sources.page.as_ref()));
         c.sources.insert(slug.to_string(), sources);
+    }
+
+    /// What a land in this commander's decks is worth on average, as [`Scorer::lands`] asks:
+    /// over its newest stored decks (with `Auto`, once there are [`LAND_BASE_MIN_DECKS`]), or
+    /// over EDHREC's average deck. Precons go by colour identity instead: see
+    /// [`Scorer::lands_for`].
+    fn land_base(&self, slug: &str, sources: &CommanderSources) -> Option<LandBase> {
+        let min = match self.lands {
+            LandChoice::Auto => LAND_BASE_MIN_DECKS,
+            LandChoice::Stored => 1,
+            LandChoice::Edhrec | LandChoice::Precon => usize::MAX,
+        };
+        let stored = self.store.as_ref().and_then(|(store, _)| {
+            let n = store.db().count_for(slug).ok().filter(|&n| n >= min)?;
+            let decks = store.db().recent_cards(slug, LAND_BASE_MAX_DECKS).ok()?;
+            let per_land =
+                analysis::average_land(decks.iter().map(|d| d.iter().map(|(c, q)| (c.as_str(), *q))), self.cards)?;
+            Some(LandBase { per_land, from: LandSource::Stored(n.min(LAND_BASE_MAX_DECKS)) })
+        });
+        stored.or_else(|| {
+            if !matches!(self.lands, LandChoice::Auto | LandChoice::Edhrec) {
+                return None;
+            }
+            let deck = sources.average_deck.as_ref()?;
+            let per_land = analysis::average_land([deck.iter().map(|(c, q)| (c.as_str(), *q))], self.cards)?;
+            Some(LandBase { per_land, from: LandSource::EdhrecAverage })
+        })
+    }
+
+    /// The land average `deck` is scored against: its own commander's (or the fallback's), or with
+    /// precons, its commanders' colour identity's.
+    fn lands_for(&self, deck: &Deck) -> Option<LandBase> {
+        if self.lands == LandChoice::Precon {
+            let identity: ColorSet = deck
+                .commanders
+                .iter()
+                .filter_map(|c| self.cards.get(c))
+                .fold(ColorSet::empty(), |set, card| set | card.identity);
+            return (!deck.commanders.is_empty()).then(|| self.precon_lands.get(&identity.to_string()).copied())?;
+        }
+        let c = self.commanders();
+        c.slug_for(deck).and_then(|s| c.lands.get(&s).copied())
     }
 
     /// The scores the deck database has for these decks, in order.
@@ -569,7 +652,10 @@ impl Scorer<'_> {
             return (None, None);
         }
         if let Some(k) = kept.filter(|k| self.current(deck, k)) {
-            return (Some((stored_score(&k, deck), matches)), None);
+            let power_star =
+                self.lands_for(deck).map(|b| analysis::power_level(deck, self.cards).with_lands_at(b.per_land));
+            let s = Score { power_star, ..stored_score(&k, deck) };
+            return (Some((s, matches)), None);
         }
         let s = Score::of(&self.with_context(deck, |ctx| analyze(deck, ctx)));
         let fresh = self.store.as_ref().map(|(_, epoch)| StoredScore {
@@ -599,6 +685,7 @@ impl Scorer<'_> {
 
     /// Run `f` with what analysing `deck` needs: its own commander's data, or the fallback's.
     fn with_context<R>(&self, deck: &Deck, f: impl FnOnce(&Context) -> R) -> R {
+        let lands = self.lands_for(deck);
         let c = self.commanders();
         let sources = c.slug_for(deck).and_then(|s| c.sources.get(&s));
         f(&Context {
@@ -607,14 +694,17 @@ impl Scorer<'_> {
             commander: sources.and_then(|s| s.page.as_ref()),
             salt: &self.salt,
             edhrec_combos: sources.map(|s| s.combos.as_slice()).unwrap_or(&[]),
+            lands,
         })
     }
 }
 
-/// A kept score as the pool uses it; salt comes from the deck itself.
+/// A kept score as the pool uses it; salt comes from the deck itself. `Power*` isn't kept, so it's
+/// left out: [`Scorer::score`] works it out for the decks the pool shows.
 fn stored_score(k: &StoredScore, deck: &Deck) -> Score {
     Score {
         power: k.power,
+        power_star: None,
         bracket: Bracket(k.bracket),
         floor: Bracket(k.floor),
         structure: k.structure,
@@ -638,7 +728,16 @@ pub struct Pool<'a> {
 
 impl<'a> Pool<'a> {
     pub fn new(cards: &'a CardDb, combos: &'a ComboDb, salt: HashMap<String, f64>, stats: PoolStats) -> Self {
-        let scorer = Scorer { cards, combos, salt, commanders: RwLock::default(), filters: Vec::new(), store: None };
+        let scorer = Scorer {
+            cards,
+            combos,
+            salt,
+            commanders: RwLock::default(),
+            filters: Vec::new(),
+            store: None,
+            lands: LandChoice::default(),
+            precon_lands: HashMap::new(),
+        };
         Self { scorer: Arc::new(scorer), decks: Vec::new(), eligible: HashMap::new(), favorites: HashSet::new(), stats }
     }
 
@@ -655,6 +754,28 @@ impl<'a> Pool<'a> {
     /// Remember scores in the deck database, and reuse those still valid for `epoch`.
     pub fn with_store(mut self, store: DeckStore, epoch: i64) -> Self {
         self.scorer_mut().store = Some((store, epoch));
+        self
+    }
+
+    /// What `Power*` prices lands against (set before adding commanders); `precons` are needed
+    /// for [`LandChoice::Precon`], which leaves `Power*` blank without them.
+    pub fn with_lands(mut self, lands: LandChoice, precons: Option<&PreconDb>) -> Self {
+        let cards = self.scorer.cards;
+        let mut by_identity = HashMap::new();
+        if let (LandChoice::Precon, Some(db)) = (lands, precons) {
+            let identities: HashSet<&str> = db.decks.iter().map(|d| d.identity.as_str()).collect();
+            for id in identities {
+                let codes: Vec<String> = id.chars().map(String::from).collect();
+                let decks = db.of_identity(&ColorSet::from_codes(codes.iter().map(String::as_str)));
+                let lists = decks.iter().map(|d| d.lands.iter().map(|(n, q)| (n.as_str(), *q)));
+                if let Some(per_land) = analysis::average_land(lists, cards) {
+                    by_identity.insert(id.to_string(), LandBase { per_land, from: LandSource::Precons(decks.len()) });
+                }
+            }
+        }
+        let s = self.scorer_mut();
+        s.lands = lands;
+        s.precon_lands = by_identity;
         self
     }
 
@@ -705,6 +826,11 @@ impl<'a> Pool<'a> {
     }
 
     /// Register a commander's side data; the first one registered is also the fallback.
+    /// The land average `deck`'s `Power*` goes by, if there is one.
+    pub fn lands_for(&self, deck: &Deck) -> Option<LandBase> {
+        self.scorer.lands_for(deck)
+    }
+
     pub fn add_commander(&mut self, slug: &str, sources: CommanderSources) {
         self.scorer.add_commander(slug, sources);
     }
@@ -1069,7 +1195,7 @@ mod tests {
                 cards: HashMap::from([("Signature Card".to_string(), CardStat { synergy: syn, ..Default::default() })]),
                 ..Default::default()
             }),
-            combos: vec![],
+            ..Default::default()
         };
         pool.add_commander("alpha-one", page(0.5));
         pool.add_commander("beta-two", page(0.1));
@@ -1108,7 +1234,7 @@ mod tests {
                     )]),
                     ..Default::default()
                 };
-                p.add_commander("alpha-one", CommanderSources { page: Some(page), combos: vec![] });
+                p.add_commander("alpha-one", CommanderSources { page: Some(page), ..Default::default() });
             }
             p.add(deck.clone());
             p.decks[0].score
@@ -1126,6 +1252,163 @@ mod tests {
         store.db().put_scores(&[("abc", StoredScore { power: 9.99, epoch: 2, ..kept })]).unwrap();
         let with_page = pool(2, Some(0.4));
         assert_eq!((with_page.power, with_page.synergy), (first.power, Some(0.4)));
+    }
+
+    #[test]
+    fn power_star_prices_lands_at_edhrecs_average_deck_until_enough_decks_are_stored() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = DeckStore::open(&dir.path().join("decks.sqlite"), dir.path().join("pages")).unwrap();
+        let dual = |name: &str| Card {
+            name: name.into(),
+            type_line: "Land — Forest Island".into(),
+            usd: 600.0,
+            rank: Some(350),
+            reserved: true,
+            ..Default::default()
+        };
+        let forest = Card { name: "Forest".into(), type_line: "Basic Land — Forest".into(), ..Default::default() };
+        let cards = CardDb::new(vec![
+            creature("Alpha One"),
+            creature("Grizzly Bears"),
+            dual("Tropical Island"),
+            dual("Bayou"),
+            dual("Savannah"),
+            forest,
+        ]);
+        let combos = ComboDb::empty();
+        let deck = |id: &str, lands: &[&str]| Deck {
+            id: id.into(),
+            commanders: vec!["Alpha One".into()],
+            cards: ["Grizzly Bears"].iter().chain(lands).map(|c| (c.to_string(), 1)).collect(),
+            ..Default::default()
+        };
+        let duals = deck("abc", &["Tropical Island", "Bayou", "Savannah"]);
+        // EDHREC's average deck runs basics only.
+        let sources = || CommanderSources { average_deck: Some(vec![("Forest".into(), 36)]), ..Default::default() };
+        let score = || {
+            let mut p = Pool::new(&cards, &combos, HashMap::new(), PoolStats::default()).with_store(store.clone(), 1);
+            p.add_commander("alpha-one", sources());
+            p.add(duals.clone());
+            (p.decks[0].score, p.lands_for(&duals))
+        };
+        let (fresh, lands) = score();
+        assert_eq!(lands.map(|b| (b.per_land, b.from)), Some((2.0, LandSource::EdhrecAverage)));
+        let star = fresh.power_star.expect("a Power* with EDHREC's average deck to go by");
+        assert!(star < fresh.power, "duals should count for less as the average deck's basics: {fresh:?}");
+        let (remembered, _) = score();
+        assert_eq!(store.db().scores(&["abc"]).unwrap()[0].unwrap().power, fresh.power, "the score should be kept");
+        assert_eq!(remembered.power_star, fresh.power_star, "a remembered score should show the same Power*");
+
+        // Once enough of the commander's decks are stored, their lands are the average.
+        let stored: Vec<Deck> =
+            (0..LAND_BASE_MIN_DECKS).map(|i| deck(&format!("d{i}"), &["Tropical Island"])).collect();
+        store.db().put_many(&stored.iter().map(|d| (d, "{}")).collect::<Vec<_>>(), 1).unwrap();
+        let (after, lands) = score();
+        let lands = lands.expect("an average from the stored decks");
+        assert!(
+            lands.from == LandSource::Stored(LAND_BASE_MIN_DECKS) && lands.per_land > 2.0,
+            "the stored decks (all duals) should set the average: {lands:?}"
+        );
+        assert!(after.power_star > fresh.power_star, "pricier average lands should raise Power*: {after:?}");
+        assert!(
+            (after.power_star.unwrap() - after.power).abs() < 1e-9,
+            "a deck of nothing but the average land should keep its power"
+        );
+    }
+
+    #[test]
+    fn each_land_choice_goes_by_its_own_average() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = DeckStore::open(&dir.path().join("decks.sqlite"), dir.path().join("pages")).unwrap();
+        let land = |name: &str, usd: f64| Card {
+            name: name.into(),
+            type_line: "Land — Forest Island".into(),
+            usd,
+            rank: Some(350),
+            ..Default::default()
+        };
+        let forest = Card { name: "Forest".into(), type_line: "Basic Land — Forest".into(), ..Default::default() };
+        let cards = CardDb::new(vec![
+            creature("Alpha One"),
+            creature("Grizzly Bears"),
+            land("Pricey Dual", 400.0),
+            land("Cheap Dual", 0.5),
+            forest,
+        ]);
+        let combos = ComboDb::empty();
+        let deck = |id: &str, land: &str| Deck {
+            id: id.into(),
+            commanders: vec!["Alpha One".into()],
+            cards: [("Grizzly Bears".to_string(), 1), (land.to_string(), 1)].into(),
+            ..Default::default()
+        };
+        // Five stored decks run the pricey dual; EDHREC's average deck runs basics; the one
+        // (colourless, as Alpha One is here) precon runs the cheap dual.
+        let stored: Vec<Deck> = (0..5).map(|i| deck(&format!("d{i}"), "Pricey Dual")).collect();
+        store.db().put_many(&stored.iter().map(|d| (d, "{}")).collect::<Vec<_>>(), 1).unwrap();
+        let precons = PreconDb {
+            decks: vec![edh_data::precons::PreconDeck {
+                file: "P_C00".into(),
+                name: "P".into(),
+                set: "C00".into(),
+                released: "2000-01-01".into(),
+                commanders: vec!["Alpha One".into()],
+                identity: String::new(),
+                lands: vec![("Cheap Dual".into(), 30)],
+            }],
+            ..Default::default()
+        };
+        let sources = |lands: LandChoice| CommanderSources {
+            average_deck: lands.wants_average_deck(stored.len()).then(|| vec![("Forest".to_string(), 36)]),
+            ..Default::default()
+        };
+        let lands_for = |lands: LandChoice, precons: Option<&PreconDb>| {
+            let mut p = Pool::new(&cards, &combos, HashMap::new(), PoolStats::default())
+                .with_store(store.clone(), 1)
+                .with_lands(lands, precons);
+            p.add_commander("alpha-one", sources(lands));
+            p.lands_for(&deck("x", "Forest")).map(|b| b.from)
+        };
+        assert_eq!(lands_for(LandChoice::Auto, None), Some(LandSource::EdhrecAverage), "auto, with 5 stored decks");
+        assert_eq!(lands_for(LandChoice::Stored, None), Some(LandSource::Stored(5)), "stored, however few");
+        assert_eq!(lands_for(LandChoice::Edhrec, None), Some(LandSource::EdhrecAverage));
+        assert_eq!(lands_for(LandChoice::Precon, Some(&precons)), Some(LandSource::Precons(1)));
+        assert_eq!(lands_for(LandChoice::Precon, None), None, "precons without their database: no Power*");
+        let per = |lands, precons| {
+            let mut p = Pool::new(&cards, &combos, HashMap::new(), PoolStats::default())
+                .with_store(store.clone(), 1)
+                .with_lands(lands, precons);
+            p.add_commander("alpha-one", sources(lands));
+            p.lands_for(&deck("x", "Forest")).unwrap().per_land
+        };
+        let (stored, edhrec, precon) =
+            (per(LandChoice::Stored, None), per(LandChoice::Edhrec, None), per(LandChoice::Precon, Some(&precons)));
+        assert!(stored > precon && precon > edhrec, "pricey > cheap dual > basic: {stored} {precon} {edhrec}");
+        assert_eq!(edhrec, 2.0, "a basic is worth 2");
+    }
+
+    #[test]
+    fn auto_wants_edhrecs_average_deck_only_until_enough_decks_are_stored() {
+        assert!(LandChoice::Auto.wants_average_deck(LAND_BASE_MIN_DECKS - 1));
+        assert!(!LandChoice::Auto.wants_average_deck(LAND_BASE_MIN_DECKS));
+        assert!(LandChoice::Edhrec.wants_average_deck(10_000), "edhrec always goes by the average deck");
+        assert!(!LandChoice::Stored.wants_average_deck(0) && !LandChoice::Precon.wants_average_deck(0));
+    }
+
+    #[test]
+    fn power_star_is_unknown_without_an_average_to_go_by() {
+        let cards = CardDb::new(vec![creature("Alpha One"), creature("Grizzly Bears")]);
+        let combos = ComboDb::empty();
+        let mut p = Pool::new(&cards, &combos, HashMap::new(), PoolStats::default());
+        p.add_commander("alpha-one", CommanderSources::default());
+        p.add(Deck {
+            id: "abc".into(),
+            commanders: vec!["Alpha One".into()],
+            cards: [("Grizzly Bears".to_string(), 1)].into(),
+            ..Default::default()
+        });
+        assert_eq!(p.decks[0].score.power_star, None, "no stored decks and no average deck: no Power*");
+        assert_eq!(p.decks[0].score.power_star_label(), "–");
     }
 
     fn decks(n: usize) -> Vec<Deck> {
@@ -1299,7 +1582,8 @@ mod tests {
         let mut ds = decks(3);
         let other = ds.split_off(2);
         let groups = vec![("alpha-one".to_string(), ds), ("beta-two".to_string(), other)];
-        let fetcher = Fetcher::spawn_stored(http, groups);
+        let store = DeckStore::open(&dir.path().join("decks.sqlite"), dir.path().join("pages")).unwrap();
+        let fetcher = Fetcher::spawn_stored(http, store.clone(), LandChoice::Stored, groups);
         let mut seen = Vec::new();
         while let Some(e) = fetcher.next() {
             seen.push(match e {
@@ -1318,6 +1602,8 @@ mod tests {
             Pool::new(&cards, &combos, HashMap::new(), PoolStats { commanders_total: 2, ..Default::default() });
         let fetcher = Fetcher::spawn_stored(
             Arc::new(Http::new(dir.path().join("http"), true)),
+            store,
+            LandChoice::Stored,
             vec![("alpha-one".to_string(), decks(2))],
         );
         std::thread::scope(|s| {

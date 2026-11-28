@@ -13,7 +13,7 @@ use ratatui::text::{Line, Span};
 
 use edh_goldfish::{Confidence, ManaReport};
 
-use crate::analysis::Analysis;
+use crate::analysis::{Analysis, level_label};
 use crate::filters::{Matched, short_label};
 use crate::rank::{Ranked, Target};
 use crate::roles::{LAND_RANGE, Role, target as role_target};
@@ -207,6 +207,16 @@ pub fn detail_lines(
             Style::new().fg(DIM),
         ),
     ]));
+    if let (Some(star), Some(lands)) = (a.power_star(), a.lands) {
+        out.push(Line::from(vec![
+            label("Power*"),
+            Span::styled(format!("{:<5}", level_label(star)), Style::new().fg(power_color(target, star)).bold()),
+            Span::styled(
+                format!("its own mana base {:+.1} · lands worth {}", a.power.level - star, lands.describe()),
+                Style::new().fg(DIM),
+            ),
+        ]));
+    }
 
     // Salt
     let mut salt = vec![label("Salt")];

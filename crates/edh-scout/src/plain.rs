@@ -42,7 +42,8 @@ pub fn ranked_table(
     columns: &Columns,
 ) -> Table {
     let show_price = columns.price;
-    let mut headers: Vec<String> = ["#", "Power", "Bracket", "Salt", "Structure", "Synergy"].map(String::from).to_vec();
+    let mut headers: Vec<String> =
+        ["#", "Power", "Power*", "Bracket", "Salt", "Structure", "Synergy"].map(String::from).to_vec();
     if show_price {
         headers.push("Price".into());
     }
@@ -67,6 +68,10 @@ pub fn ranked_table(
                 (pos + 1).to_string()
             })),
             Cell::new(s.power_label()).fg(tc(view::power_color(target, s.power))).add_attribute(Attribute::Bold),
+            match s.power_star {
+                Some(p) => Cell::new(s.power_star_label()).fg(tc(view::power_color(target, p))),
+                None => Cell::new(s.power_star_label()).fg(Color::DarkGrey),
+            },
             if r.fits { Cell::new(b).fg(Color::Green) } else { Cell::new(b).fg(Color::Red) },
             Cell::new(s.salt.map(|s| format!("{s:.0}")).unwrap_or("–".into())).fg(tc(view::score_color(r.scores.salt))),
             Cell::new(format!("{:.0}%", s.structure * 100.0)).fg(tc(view::score_color(s.structure))),
@@ -89,7 +94,7 @@ pub fn ranked_table(
         row.push(dim(Cell::new(deck.meta.edhrec_url.clone().unwrap_or_default())));
         t.add_row(row);
     }
-    let mut numeric: Vec<usize> = if show_price { vec![0, 1, 3, 4, 5, 6] } else { vec![0, 1, 3, 4, 5] };
+    let mut numeric: Vec<usize> = if show_price { vec![0, 1, 2, 4, 5, 6, 7] } else { vec![0, 1, 2, 4, 5, 6] };
     numeric.extend(first_count..first_count + columns.counts.len());
     for i in numeric {
         if let Some(col) = t.column_mut(i) {
@@ -102,7 +107,8 @@ pub fn ranked_table(
 pub fn legend(target: &Target, mode: RankMode) -> String {
     format!(
         "Ranked by {} · target {}, favorites (★) first. Power and bracket follow EDHPowerLevel; grey rows are \
-         outside the target. \
+         outside the target. Power*: the power level with each land worth the commander's average land (over \
+         its stored decks, or EDHREC's average deck), so what the mana base cost doesn't count. \
          Salt: EDHREC deck salt (lower is friendlier). Structure: closeness to a 36 land / 10 ramp / 10 draw / \
          8 removal / 2 wipe template. Synergy: average EDHREC synergy with the commander.",
         mode.describe(),

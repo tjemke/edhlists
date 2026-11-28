@@ -22,6 +22,94 @@ pub struct Context<'a> {
     /// Top-salt cards, by front-face name.
     pub salt: &'a HashMap<String, f64>,
     pub edhrec_combos: &'a [EdhrecCombo],
+    /// What a land in this commander's decks is worth on average, if that's known.
+    pub lands: Option<LandBase>,
+}
+
+/// What a land is worth on average in a commander's decks (EDHPowerLevel's impact), and where
+/// that comes from: `Power*` scores each of a deck's lands at this instead of its own.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct LandBase {
+    pub per_land: f64,
+    pub from: LandSource,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub enum LandSource {
+    /// This many of the commander's stored decks, the newest (at most [`LAND_BASE_MAX_DECKS`]).
+    Stored(usize),
+    /// EDHREC's average deck for the commander.
+    EdhrecAverage,
+    /// This many of Wizards' Commander precons of the commander's colour identity.
+    Precons(usize),
+}
+
+/// Which lands `Power*` prices a deck's against (`--lands`, `[search] lands`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, clap::ValueEnum, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum LandChoice {
+    /// The commander's stored decks once there are 100, EDHREC's average deck until then.
+    #[default]
+    Auto,
+    /// The commander's stored decks, however few.
+    Stored,
+    /// EDHREC's average deck for the commander.
+    Edhrec,
+    /// Wizards' Commander precons of the commander's colour identity (`sync` downloads them).
+    Precon,
+}
+
+impl LandChoice {
+    /// Whether EDHREC's average deck is needed, with this many of the commander's decks stored.
+    pub fn wants_average_deck(self, stored: usize) -> bool {
+        match self {
+            LandChoice::Auto => stored < LAND_BASE_MIN_DECKS,
+            LandChoice::Edhrec => true,
+            LandChoice::Stored | LandChoice::Precon => false,
+        }
+    }
+}
+
+/// Stored decks it takes before their lands stand in for EDHREC's average deck: the average land
+/// of 100 random Tom Bombadil decks is within 0.26 impact of all 17,615 nine times in ten, about
+/// 0.1 power.
+pub const LAND_BASE_MIN_DECKS: usize = 100;
+/// Stored decks the average is taken over, the newest first: plenty, and quick to read.
+pub const LAND_BASE_MAX_DECKS: usize = 1000;
+
+impl LandBase {
+    /// Where the average comes from, for the details and report.
+    pub fn describe(&self) -> String {
+        match self.from {
+            LandSource::Stored(n) => format!("the average land of {n} stored decks"),
+            LandSource::EdhrecAverage => "the average land of EDHREC's average deck".into(),
+            LandSource::Precons(1) => "the average land of its colours' precon".into(),
+            LandSource::Precons(n) => format!("the average land of its colours' {n} precons"),
+        }
+    }
+}
+
+/// The average land in these decklists, by EDHPowerLevel's impact (MDFCs aside: they're spells
+/// too, and `Power*` leaves them be); `None` without any lands the card database knows.
+pub fn average_land<'a>(
+    decks: impl IntoIterator<Item = impl IntoIterator<Item = (&'a str, u32)>>,
+    cards: &CardDb,
+) -> Option<f64> {
+    let mut impact: HashMap<&str, Option<f64>> = HashMap::new();
+    let (mut total, mut n) = (0.0, 0u32);
+    for deck in decks {
+        for (name, qty) in deck {
+            let per = *impact.entry(name).or_insert_with(|| {
+                let card = cards.get(name).filter(|c| c.is_land() && !c.is_mdfc())?;
+                Some(edhpl::power_level(&[edhpl_card(card, 1, false)]).land_impact)
+            });
+            if let Some(per) = per {
+                total += per * f64::from(qty);
+                n += qty;
+            }
+        }
+    }
+    (n > 0).then(|| total / f64::from(n))
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -61,6 +149,16 @@ pub struct Analysis {
     /// Per `-T` card filter: how many of the deck's cards count, and which.
     #[serde(default)]
     pub matches: Vec<Matched>,
+    /// What `Power*` scored the deck's lands at, if anything.
+    #[serde(default)]
+    pub lands: Option<LandBase>,
+}
+
+impl Analysis {
+    /// `Power*`: the power level with each land worth the commander's average land.
+    pub fn power_star(&self) -> Option<f64> {
+        self.lands.map(|b| self.power.with_lands_at(b.per_land))
+    }
 }
 
 /// Bump when a change to scoring (here, in `roles.rs` or in `edhpl`) changes any deck's [`Score`]:
@@ -105,6 +203,12 @@ fn fingerprint(bytes: impl IntoIterator<Item = u8>) -> i64 {
 pub struct Score {
     /// EDHPowerLevel's 0-10 power level.
     pub power: f64,
+    /// `Power*`: the power level with each land worth what a land in this commander's decks is on
+    /// average, so what the mana base cost doesn't count; `None` when that average isn't known.
+    /// Not kept in the deck database: the average changes as decks are stored, so it's worked
+    /// out again with [`power_level`].
+    #[serde(default)]
+    pub power_star: Option<f64>,
     pub bracket: Bracket,
     /// The bracket EDHPowerLevel's rules alone set.
     pub floor: Bracket,
@@ -120,6 +224,7 @@ impl Score {
     pub fn of(a: &Analysis) -> Self {
         Self {
             power: a.power.level,
+            power_star: a.power_star(),
             bracket: Bracket(a.bracket.bracket),
             floor: Bracket(a.bracket.floor),
             structure: a.structure.score,
@@ -130,8 +235,26 @@ impl Score {
 
     /// The power level as EDHPowerLevel shows it ("6.2", "10+").
     pub fn power_label(&self) -> String {
-        if self.power >= 10.0 { "10+".into() } else { format!("{:.1}", self.power) }
+        level_label(self.power)
     }
+
+    /// [`Score::power_star`], shown like the power level ("–" when it isn't known).
+    pub fn power_star_label(&self) -> String {
+        self.power_star.map_or("–".into(), level_label)
+    }
+}
+
+/// A 0-10 level as EDHPowerLevel shows it ("6.2", "10+").
+pub fn level_label(level: f64) -> String {
+    if level >= 10.0 { "10+".into() } else { format!("{level:.1}") }
+}
+
+/// The deck's EDHPowerLevel power level alone, for a score the deck database kept: about a tenth
+/// of a full analysis, without the combos.
+pub fn power_level(deck: &Deck, cards: &CardDb) -> PowerLevel {
+    let (entries, _) = resolve(deck, cards);
+    let pl_cards: Vec<edhpl::DeckCard> = entries.iter().map(|e| edhpl_card(e.card, e.qty, e.commander)).collect();
+    edhpl::power_level(&pl_cards)
 }
 
 /// A card record in the shape EDHPowerLevel's scorer takes.
@@ -268,6 +391,7 @@ pub fn analyze(deck: &Deck, ctx: &Context) -> Analysis {
         card_count: deck.card_count(),
         sets_deck_size: entries.iter().any(|e| e.commander && sets_deck_size(e.card)),
         matches: Vec::new(),
+        lands: ctx.lands,
     }
 }
 
@@ -324,7 +448,8 @@ mod tests {
         ]);
         let combos = ComboDb::empty();
         let salt = HashMap::new();
-        let ctx = Context { cards: &cards, combos: &combos, commander: None, salt: &salt, edhrec_combos: &[] };
+        let ctx =
+            Context { cards: &cards, combos: &combos, commander: None, salt: &salt, edhrec_combos: &[], lands: None };
         let deck = Deck {
             commanders: vec!["Omnath, Locus of Mana".into()],
             cards: [

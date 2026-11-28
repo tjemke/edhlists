@@ -5,6 +5,15 @@ What changed in each version, newest first. How versions are numbered: see *Vers
 
 ## 0.3.11
 
+- A `Power*` column next to Power, in the browser and `--plain`: the power level with each land
+  worth the commander's average land, so a deck isn't rated up for what its mana base cost. The
+  average comes from the commander's stored decks once there are 100, and from EDHREC's average
+  deck until then; `--lands` (or `lands` in the config's `[search]`) picks the stored decks,
+  EDHREC's average deck or Wizards' precons of the commander's colours instead. The details and
+  `report.md` say which, and how much the deck's own mana base adds.
+- `sync` also downloads the lands of Wizards' Commander precons from MTGJSON, for `--lands
+  precon` (`sync --precons` alone). The first time it's about 210 requests; later only new
+  precons.
 - A deck's details no longer say how many cards it has when it has the usual 100. The count still
   shows for a commander that changes the deck size (Whtz, the Bibliophile), and in red for a deck
   that is off by some.

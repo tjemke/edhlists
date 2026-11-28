@@ -150,6 +150,14 @@ Possible next steps for the `-T` decklist filters. Phases 1–2 are done (the se
 
 ## Maybe
 
+- [ ] **Rank by Power\*.** The `Power*` column (power with each land worth the commander's average
+  land) shows how much a deck's mana base lifts its power, but the target band and fit still go by
+  EDHPowerLevel's power, so a deck of cheap spells and premium lands still counts as B3. A
+  `-p`-style option or a `r` mode that ranks and fits by `Power*` would find decks that are strong
+  for their spells. Measured on 17,615 Tom Bombadil decks: the 85 with 4+ duals and 6+ fetches
+  have median power 7.60 but 6.96 with Tom's average land, against 6.88 for the rest. Touches `rank.rs` (`Target`, `RankMode`), `main.rs`.
+  *Small–medium.* Nobody has asked yet.
+
 - [ ] **Duel Commander's own commander bans.** `is:duelcommander` takes Duel's legality from
   Scryfall, which doesn't carry Duel's separate list of cards banned as commander (Derevi, Edgar
   Markov, …: 27 of Scryfall's 3,697 differ). Only worth it if someone counts with it. Touches

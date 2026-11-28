@@ -121,6 +121,10 @@ impl Paths {
     pub fn forge_db(&self) -> PathBuf {
         self.root.join("forge-scripts.json.gz")
     }
+    /// The lands of Wizards' Commander precons, from MTGJSON ([`crate::precons`]).
+    pub fn precons_db(&self) -> PathBuf {
+        self.root.join("precon-lands.json.gz")
+    }
     /// The scripts as they were in Forge's release (24 MB, 4 gzipped; the release is 250).
     pub fn forge_raw(&self) -> PathBuf {
         self.raw().join("forge-cardsfolder.json.gz")

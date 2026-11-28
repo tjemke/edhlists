@@ -447,7 +447,8 @@ impl<'a> App<'a> {
         let show_price = self.settings.show_price;
         let show_commander = self.settings.show_commander;
         let counts = &self.settings.count_columns;
-        let mut headers: Vec<String> = ["", "#", "Power", "B", "Salt", "Struct", "Syn"].map(String::from).to_vec();
+        let mut headers: Vec<String> =
+            ["", "#", "Power", "Power*", "B", "Salt", "Struct", "Syn"].map(String::from).to_vec();
         if show_price {
             headers.push("Price".into());
         }
@@ -491,6 +492,8 @@ impl<'a> App<'a> {
                     Cell::from(format!("{:>num_w$}", pos + 1)),
                     Cell::from(format!("{:>5}", s.power_label()))
                         .style(Style::new().fg(power_color(&self.settings.target, s.power)).bold()),
+                    Cell::from(format!("{:>6}", s.power_star_label()))
+                        .style(Style::new().fg(s.power_star.map_or(DIM, |p| power_color(&self.settings.target, p)))),
                     Cell::from(s.bracket.to_string()).style(Style::new().fg(if r.fits { GOOD } else { BAD })),
                     Cell::from(s.salt.map(|s| format!("{s:>4.0}")).unwrap_or("   –".into()))
                         .style(Style::new().fg(score_color(r.scores.salt))),
@@ -521,6 +524,7 @@ impl<'a> App<'a> {
             Constraint::Length(1),
             Constraint::Length(num_w as u16),
             Constraint::Length(5),
+            Constraint::Length(6),
             Constraint::Length(2),
             Constraint::Length(4),
             Constraint::Length(6),

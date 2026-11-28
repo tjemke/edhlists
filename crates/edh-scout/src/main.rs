@@ -12,11 +12,12 @@ use edh_data::deck::{BracketRange, Deck, parse_decklist};
 use edh_data::edhrec::{self, ListedCommander};
 use edh_data::forge::ForgeSource;
 use edh_data::http::{Http, OfflineMiss, summarize_counts};
+use edh_data::precons::PreconDb;
 use edh_data::progress::{Lines, Progress};
 use edh_data::sync::{SyncWhat, ensure_databases, sync};
 use edh_data::tags::TagIndex;
 use edh_data::text::{commander_slug, front_face, since_date, slugify};
-use edh_scout::analysis::score_epoch;
+use edh_scout::analysis::{LandChoice, score_epoch};
 use edh_scout::config::{Config, PaneLayout, SearchConfig};
 use edh_scout::export::{self, ExportFormat, ReportInput};
 use edh_scout::filters::{self, CardFilter, CompiledFilter, CountColumn, Filter};
@@ -78,6 +79,16 @@ struct TargetArgs {
 }
 
 #[derive(Args)]
+struct LandArgs {
+    /// What Power* prices a deck's lands against: the commander's average land over its stored
+    /// decks (stored), EDHREC's average deck (edhrec), or Wizards' precons of its colours (precon,
+    /// after `edh-scout sync --precons`); auto takes the stored decks once there are 100, EDHREC's
+    /// average deck until then [default: auto, or the config's search.lands].
+    #[arg(long, value_enum, value_name = "WHICH")]
+    lands: Option<LandChoice>,
+}
+
+#[derive(Args)]
 struct ScoutArgs {
     /// Commander name, quoted or not (jodah the unifier). Partial names work; if several
     /// commanders match you get to pick. May be left out when -T filters are given: then decks are
@@ -117,6 +128,8 @@ struct ScoutArgs {
     widen_every: Option<usize>,
     #[command(flatten)]
     target: TargetArgs,
+    #[command(flatten)]
+    lands: LandArgs,
     /// How to rank decks [default: fit, or the config's search.rank].
     #[arg(short, long, value_enum)]
     rank: Option<RankMode>,
@@ -188,6 +201,8 @@ struct OutputArgs {
 struct FavoritesArgs {
     #[command(flatten)]
     target: TargetArgs,
+    #[command(flatten)]
+    lands: LandArgs,
     /// How to rank decks [default: fit, or the config's search.rank].
     #[arg(short, long, value_enum)]
     rank: Option<RankMode>,
@@ -220,6 +235,8 @@ struct CheckArgs {
     types: Vec<String>,
     #[command(flatten)]
     target: TargetArgs,
+    #[command(flatten)]
+    lands: LandArgs,
     /// Print instead of opening the interactive browser.
     #[arg(long)]
     plain: bool,
@@ -240,9 +257,33 @@ struct SyncArgs {
     /// configured: `[goldfish] forge_cards` or EDH_SCOUT_FORGE_CARDS).
     #[arg(long, conflicts_with = "cards")]
     forge: bool,
+    /// Only the lands of Wizards' Commander precons, for `--lands precon` (from MTGJSON; only
+    /// decks not seen before are downloaded).
+    #[arg(long, conflicts_with_all = ["cards", "combos", "forge"])]
+    precons: bool,
     /// Rebuild from the downloads already on disk instead of fetching new ones.
     #[arg(long)]
     rebuild: bool,
+}
+
+/// What `Power*` prices lands against, with the precons when it's theirs.
+struct Lands {
+    choice: LandChoice,
+    precons: Option<PreconDb>,
+}
+
+/// `--lands`, or else the config's; with precons, their database (a note says how to get it when
+/// it's missing, and `Power*` stays blank).
+fn lands_from(args: &LandArgs, search: &SearchConfig, paths: &Paths, status: &Status) -> Lands {
+    let choice = args.lands.unwrap_or(search.lands);
+    let precons = (choice == LandChoice::Precon).then(|| PreconDb::load(&paths.precons_db())).and_then(|r| match r {
+        Ok(db) => Some(db),
+        Err(_) => {
+            status.note("note: no precon lands yet (`edh-scout sync --precons` downloads them); Power* stays blank");
+            None
+        }
+    });
+    Lands { choice, precons }
 }
 
 /// The target, from the options or else the config. The config's power band goes with its
@@ -365,6 +406,7 @@ fn run_scout(http: &Arc<Http>, paths: &Paths, config: &Config, args: ScoutArgs) 
         status.note(&format!("note: {n}"));
     }
     let (cards, combos) = ensure_databases(http, paths, &status)?;
+    let lands = lands_from(&args.lands, search, paths, &status);
     let card_filters = compile_filters(card_filters, &cards, paths, &status)?;
     http.set_min_gap("edhrec.com", std::time::Duration::from_secs_f64(args.deck_delay.max(2.0)));
     let select = SelectOptions {
@@ -398,6 +440,7 @@ fn run_scout(http: &Arc<Http>, paths: &Paths, config: &Config, args: ScoutArgs) 
             select,
             card_filters,
             keep_fetching,
+            &lands,
             &status,
         )?,
         None => start_search(
@@ -414,7 +457,9 @@ fn run_scout(http: &Arc<Http>, paths: &Paths, config: &Config, args: ScoutArgs) 
                 miss_after: args.miss_after.map_or(search.miss_after, |n| n as usize),
                 widen_every: args.widen_every.unwrap_or(search.widen_every),
                 keep_going: keep_fetching,
+                lands: lands.choice,
             },
+            &lands,
             &status,
         )?,
     };
@@ -516,6 +561,7 @@ fn start_single<'a>(
     select: SelectOptions,
     card_filters: Vec<CompiledFilter>,
     keep_fetching: bool,
+    lands: &Lands,
     status: &Status,
 ) -> Result<Session<'a>> {
     let mut commanders = vec![resolve_commander(cards, name, "commander", status)?];
@@ -530,7 +576,7 @@ fn start_single<'a>(
     status.note(&format!("scouting {title} (edhrec.com/commanders/{slug}) for {} ...", target.describe()));
     // Only the ceilings that apply: a set maximum (from the options or the config) replaces its own.
     let (salt_capped, price_capped) = (select.max_salt.is_none(), select.price_ceiling && select.max_price.is_none());
-    let opts = ScoutOptions { commanders, slug: slug.clone(), select };
+    let opts = ScoutOptions { commanders, slug: slug.clone(), select, lands: lands.choice };
     let Prepared { decks, sources, mut stats, mut to_fetch, more } = prepare(http, store, &opts, status)?;
     if let Some(c) = stats.ceiling {
         let salt = salt_capped.then(|| format!("salt {:.0}", c.salt));
@@ -552,6 +598,7 @@ fn start_single<'a>(
     let mut pool = Pool::new(cards, combos, salt, stats)
         .with_filters(card_filters)
         .with_store(store.clone(), score_epoch(cards, combos))
+        .with_lands(lands.choice, lands.precons.as_ref())
         .with_favorites(store.db().favorites().context("reading the favorites")?);
     pool.add_commander(&slug, sources);
     status.step(&format!("scoring {} stored decks", decks.len()));
@@ -609,6 +656,7 @@ fn start_search<'a>(
     select: SelectOptions,
     card_filters: Vec<CompiledFilter>,
     how: SearchOptions,
+    lands: &Lands,
     status: &Status,
 ) -> Result<Session<'a>> {
     if select.types.is_empty() && !card_filters.iter().any(|f| f.filter.has_range()) {
@@ -719,6 +767,7 @@ fn start_search<'a>(
     let pool = Pool::new(cards, combos, salt, stats)
         .with_filters(card_filters)
         .with_store(store.clone(), score_epoch(cards, combos))
+        .with_lands(lands.choice, lands.precons.as_ref())
         .with_favorites(store.db().favorites().context("reading the favorites")?);
     let fetcher =
         Fetcher::spawn_search(Arc::clone(http), store.clone(), candidates, select, SearchOptions { scan, ..how });
@@ -741,6 +790,7 @@ fn run_favorites(http: &Arc<Http>, paths: &Paths, config: &Config, args: Favorit
     let weights = weights_from(args.weights.as_deref(), &config.search)?;
     let status = Status::new(Some(http));
     let (cards, combos) = ensure_databases(http, paths, &status)?;
+    let lands = lands_from(&args.lands, &config.search, paths, &status);
     let store = open_store(paths, &status)?;
     let ids = store.db().favorites().context("reading the favorites")?;
     if ids.is_empty() {
@@ -768,13 +818,14 @@ fn run_favorites(http: &Arc<Http>, paths: &Paths, config: &Config, args: Favorit
     let stats = PoolStats { commanders_total: groups.len(), ..Default::default() };
     let pool = Pool::new(&cards, &combos, salt, stats)
         .with_store(store.clone(), score_epoch(&cards, &combos))
+        .with_lands(lands.choice, lands.precons.as_ref())
         .with_favorites(ids);
     let commanders = groups.len();
     let session = Session {
         title: "favorite decks".into(),
         name: "favorites".into(),
         pool,
-        fetcher: Some(Fetcher::spawn_stored(Arc::clone(http), groups)),
+        fetcher: Some(Fetcher::spawn_stored(Arc::clone(http), store.clone(), lands.choice, groups)),
         backlog: Vec::new(),
         show_commander: true,
         count_columns: Vec::new(),
@@ -968,7 +1019,9 @@ fn run_check(http: &Http, paths: &Paths, config: &Config, args: CheckArgs) -> Re
     let slug = (!canonical.is_empty()).then(|| commander_slug(&canonical));
     let title = format!("{} ({})", deck.id, deck.commanders.join(" + "));
     status.step("loading EDHREC's salt scores");
-    let mut pool = Pool::new(&cards, &combos, load_salt(http), PoolStats::default());
+    let lands = lands_from(&args.lands, &config.search, paths, &status);
+    let mut pool = Pool::new(&cards, &combos, load_salt(http), PoolStats::default())
+        .with_lands(lands.choice, lands.precons.as_ref());
     if let Some(store) = &store {
         // Its score is kept with it, and `*` can mark it as a favorite.
         pool = pool
@@ -977,7 +1030,7 @@ fn run_check(http: &Http, paths: &Paths, config: &Config, args: CheckArgs) -> Re
     }
     if let Some(slug) = &slug {
         status.step("loading EDHREC's synergy and combo votes");
-        pool.add_commander(slug, load_commander_sources(http, slug));
+        pool.add_commander(slug, load_commander_sources(http, slug, store.as_ref(), lands.choice));
     }
     status.step("scoring the deck");
     pool.add(deck);
@@ -1042,7 +1095,7 @@ fn main() -> ExitCode {
             Command::Favorites(args) => run_favorites(&http, &paths, &load_config(cli.config.clone())?, args),
             Command::Check(args) => run_check(&http, &paths, &load_config(cli.config.clone())?, args),
             Command::Sync(args) => {
-                let all = !args.cards && !args.combos && !args.forge;
+                let all = !args.cards && !args.combos && !args.forge && !args.precons;
                 let config = load_config(cli.config.clone())?;
                 let forge = match ForgeSource::find(config.goldfish.forge_cards.as_deref()) {
                     ForgeSource::Download => all || args.forge,
@@ -1057,6 +1110,7 @@ fn main() -> ExitCode {
                     cards: all || args.cards,
                     combos: all || args.combos,
                     forge,
+                    precons: all || args.precons,
                     use_existing_raw: args.rebuild,
                 };
                 sync(&http, &paths, what, &Lines)?;

@@ -2,7 +2,8 @@
 //!
 //! Three bulk downloads (Scryfall card printings and oracle tags, Commander Spellbook variants)
 //! replace what would otherwise be thousands of per-card API calls, and a fourth brings Forge's card
-//! scripts for the mana goldfish. The raw files are kept, so a schema change in this tool only
+//! scripts for the mana goldfish; MTGJSON's Commander precons add their land lists, a deck at a
+//! time and only the new ones. The raw files are kept, so a schema change in this tool only
 //! rebuilds — it never re-downloads.
 
 use anyhow::{Context, Result, bail};
@@ -25,6 +26,8 @@ pub struct SyncWhat {
     /// Forge's card scripts, from its latest release (unless a directory of them is configured:
     /// see [`crate::forge::ForgeSource`]).
     pub forge: bool,
+    /// The lands of Wizards' Commander precons, from MTGJSON (only decks not seen before).
+    pub precons: bool,
     /// Reuse a raw download already on disk instead of fetching it again.
     pub use_existing_raw: bool,
 }
@@ -102,6 +105,10 @@ pub fn sync(http: &Http, paths: &Paths, what: SyncWhat, progress: &dyn Progress)
     if what.forge {
         sync_forge(http, paths, what.use_existing_raw, progress)?;
     }
+    // Nothing raw to rebuild from: the land lists are what's kept.
+    if what.precons && !what.use_existing_raw {
+        crate::precons::sync_precons(http, &paths.precons_db(), progress)?;
+    }
     Ok(())
 }
 
@@ -166,7 +173,13 @@ pub fn ensure_databases(http: &Http, paths: &Paths, progress: &dyn Progress) -> 
             bail!("no local card/combo database yet; run `edh-scout sync` once while online");
         }
         progress.note("local databases missing or outdated — building them first");
-        let what = SyncWhat { cards: cards.is_none(), combos: combos.is_none(), forge: false, use_existing_raw: true };
+        let what = SyncWhat {
+            cards: cards.is_none(),
+            combos: combos.is_none(),
+            forge: false,
+            precons: false,
+            use_existing_raw: true,
+        };
         sync(http, paths, what, progress)?;
     }
     let cards = match cards {

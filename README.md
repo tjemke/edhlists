@@ -57,7 +57,7 @@ edh-scout favorites                                  # the decks you starred (* 
 edh-scout check mydeck.txt                           # score a local list (any common export format)
 edh-scout check mydeck.txt -T equipment -T ramp=10+  # ... and count what it runs
 edh-scout check https://edhrec.com/deckpreview/8K2SZWMbz80NrhCJmt9DsA  # one EDHREC deck, kept like scout's
-edh-scout sync                                       # refresh prices / Game Changers / combos / Forge's scripts
+edh-scout sync                                       # refresh prices / Game Changers / combos / Forge's scripts / precons
 ```
 
 Names are matched loosely (any order, case, accents and punctuation ignored: `kraum lud`, `ludevics`),
@@ -247,6 +247,11 @@ miss_after = 3
 # Decks fetched between one widening of the search and the next (default: 5); higher widens more
 # slowly, 0 never. `scout --widen-every N` overrides it for one run.
 widen_every = 5
+# What Power* prices a deck's lands against: "auto" (the commander's stored decks once there are
+# 100, EDHREC's average deck until then), "stored" (its stored decks, however few), "edhrec"
+# (EDHREC's average deck) or "precon" (Wizards' Commander precons of the commander's colours,
+# after `edh-scout sync --precons`). `--lands` overrides it for one run (scout, favorites, check).
+lands = "auto"
 
 [performance]
 # Threads for bulk work: reading, parsing and scoring the decks already on disk, which takes
@@ -275,6 +280,7 @@ its source page and a prefilled EDHPowerLevel check.
 | Signal | Meaning |
 |---|---|
 | **Power** | EDHPowerLevel's 0–10 score (card prices & popularity, scaled by curve efficiency). |
+| **Power\*** | The same score with each land worth an average land, so an expensive mana base doesn't count: duals, fetches and shocks score up to 6× a basic, though what they buy is colour. `--lands` (`lands` in the config) picks the average: by default the newest 1,000 of the commander's stored decks once 100 are stored, before that EDHREC's average deck (one more request); or always the stored decks, always EDHREC's average deck, or Wizards' precons of the commander's colours, which run more basics (about 0.3–1 power lower). Without one it shows "–". Not EDHPowerLevel's. |
 | **Bracket** | EDHPowerLevel's bracket: the higher of its rules floor (extra turns, land denial, Game Changers, early/late 2-card combos) and the bracket the power level implies. |
 | **Salt** | EDHREC's deck salt (sum of its cards' salt). The detail view lists the saltiest cards. |
 | **Structure** | Closeness to a ~36 land / 10 ramp / 10 draw / 8 removal / 2 wipe template, using Scryfall Tagger's community card tags. |
@@ -334,6 +340,7 @@ reused for free, so repeated runs grow the pool.
 | Scryfall | `default_cards` bulk (cheapest printing prices, Game Changers, oracle text, where each card was printed), `oracle_tags` bulk (card roles, `otag:` searches) and the set list (`b:`, `g:` searches) | 5 per `sync` |
 | Commander Spellbook | full combo dump | 1 per `sync` |
 | Forge (GitHub) | card scripts for the mana goldfish, from the latest release's source | 1 per `sync` (its latest release), +1 when there's a new one (~250 MB) |
+| MTGJSON | the lands of Wizards' Commander precons, for `--lands precon` | 1 per `sync` (the deck list), +1 per precon not seen before (~210 the first time, ~170 KB each, about 3½ minutes) |
 | EDHPowerLevel | nothing — scored locally; links go to the site | 0 |
 
 Requests are strictly sequential with a per-host minimum gap (2 s for EDHREC deck pages, 1 s for

@@ -26,7 +26,7 @@ use crate::config::PaneLayout;
 use crate::export::ExportFormat;
 use crate::filters::{self, CompiledFilter, Filter};
 use crate::rank::{RankMode, Target, Weights};
-use crate::scout::{Entry, Feed, FeedEvent, Origin, Pool, PoolStats};
+use crate::scout::{CommanderSources, Entry, Feed, FeedEvent, Origin, Pool, PoolStats};
 
 /// What the browsers in a test share: the card and combo databases, and a deck database that
 /// outlives any one browser (favorites are kept there).
@@ -51,8 +51,16 @@ impl World {
             tagged: true,
             ..card(name, "Creature — Spirit")
         };
+        // Original duals: what EDHPowerLevel scores highest among lands (reserved, $600).
+        let dual =
+            |name: &str| Card { usd: 600.0, rank: Some(350), reserved: true, ..card(name, "Land — Forest Island") };
         Self {
             cards: CardDb::new(vec![
+                dual("Tropical Island"),
+                dual("Bayou"),
+                dual("Savannah"),
+                dual("Taiga"),
+                card("Forest", "Basic Land — Forest"),
                 card("Alpha One", "Legendary Creature — Human"),
                 card("Beta Two", "Legendary Creature — Elf"),
                 card("Grizzly Bears", "Creature — Bear"),
@@ -105,6 +113,8 @@ fn scored_with(id: &str, power: f64, commander: &str, cards: &[&str]) -> (Deck, 
         deck,
         Score {
             power,
+            // Worked out from the deck's lands once the pool is there: see `with_lands`.
+            power_star: None,
             bracket: edh_data::deck::Bracket(bracket),
             floor: edh_data::deck::Bracket(1),
             structure: 0.8,
@@ -112,6 +122,14 @@ fn scored_with(id: &str, power: f64, commander: &str, cards: &[&str]) -> (Deck, 
             salt: Some(30.0),
         },
     )
+}
+
+/// `score` with its `Power*`, as the pool would work it out from the deck's lands and its
+/// commander's average land: its power less what its own lands add over that average.
+fn with_lands(mut score: Score, deck: &Deck, pool: &Pool) -> Score {
+    let real = crate::analysis::power_level(deck, pool.cards());
+    score.power_star = pool.lands_for(deck).map(|b| score.power - (real.level - real.with_lands_at(b.per_land)));
+    score
 }
 
 /// The browser, driven by keys and read back as the list it shows.
@@ -184,7 +202,18 @@ impl<'a> Browser<'a> {
             let favorites = store.db().favorites().unwrap();
             pool = pool.with_store(store, 1).with_favorites(favorites);
         }
+        // Every commander is registered, as a search does. Alpha One's average deck, as EDHREC has
+        // it, runs basics only, so a land is worth a basic's 2; the others have none.
+        let average = vec![("Forest".to_string(), 36)];
+        pool.add_commander("alpha-one", CommanderSources { average_deck: Some(average), ..Default::default() });
+        for deck in &decks {
+            let slug = edh_data::text::commander_slug(&deck.0.commanders);
+            if slug != "alpha-one" {
+                pool.add_commander(&slug, CommanderSources::default());
+            }
+        }
         for (deck, score) in decks {
+            let score = with_lands(score, &deck, &pool);
             let matches = counts.iter().map(|f| f.count(&deck, &world.cards)).collect();
             pool.decks.push(Entry { deck, score, matches });
         }
@@ -237,6 +266,7 @@ impl<'a> Browser<'a> {
     /// A deck arrives in the background, already scored, and the browser takes it in.
     fn arrive(&mut self, id: &str, power: f64) -> &mut Self {
         let (deck, score) = scored(id, power, "Alpha One");
+        let score = with_lands(score, &deck, &self.app.pool);
         let matches = self.counts.iter().map(|f| f.count(&deck, self.app.pool.cards())).collect();
         let event = FeedEvent::Scored { deck: Box::new(deck), scored: Some((score, matches)), from: Origin::Fetched };
         self.arrivals.as_ref().expect("a local list has nothing arriving").send(event).unwrap();
@@ -272,6 +302,20 @@ impl<'a> Browser<'a> {
         let list: Vec<String> = header.split('│').nth(1).unwrap().split_whitespace().map(String::from).collect();
         let after = |name: &str| list.iter().position(|c| c == name).unwrap_or_else(|| panic!("no {name} column"));
         list[after("Syn") + 1..after("Themes")].to_vec()
+    }
+
+    /// The list's `Power*` column (power with every land a basic), top to bottom, as shown.
+    fn power_star(&mut self) -> Vec<String> {
+        let text = self.text(240, 30);
+        let at = text.iter().position(|l| l.contains("Power*") && l.contains("Struct")).expect("the list's header");
+        // Every cell holds one character, and the column's values sit under its header.
+        let header: Vec<char> = text[at].chars().collect();
+        let x = (0..header.len()).find(|&x| header[x..].starts_with(&['P', 'o', 'w', 'e', 'r', '*'])).unwrap();
+        text[at + 1..]
+            .iter()
+            .take(self.ids().len())
+            .map(|l| l.chars().skip(x).take(6).collect::<String>().trim().to_string())
+            .collect()
     }
 
     /// The colours of the marks in front of `card` in the decklist (open it first), left to right.
@@ -643,4 +687,45 @@ fn the_screen_holds_together_at_every_size() {
         }
     }
     assert!(problems.is_empty(), "{} problems:\n{}", problems.len(), problems.join("\n"));
+}
+
+#[test]
+fn the_list_and_details_show_what_a_deck_scores_with_its_commanders_average_lands() {
+    let w = World::new();
+    let duals: &[&str] = &["Grizzly Bears", "Tropical Island", "Bayou", "Savannah", "Taiga"];
+    let mut b = Browser::open_counting(&w, &[], &[("bears", &["Grizzly Bears"]), ("duals", duals)]);
+    let ids = b.ids();
+    let star: HashMap<String, f64> =
+        ids.iter().cloned().zip(b.power_star().iter().map(|p| p.parse().unwrap())).collect();
+    assert_eq!(star["bears"], 6.0, "a deck without lands to price should keep its power");
+    assert!(star["duals"] < 6.0, "duals should count for less as the average land (a basic): Power* {}", star["duals"]);
+
+    let details = |b: &mut Browser, id: &str| {
+        b.press("home");
+        while b.selected().as_deref() != Some(id) {
+            b.press("j");
+        }
+        b.app.refresh_details();
+        b.text(240, 60).into_iter().find(|l| l.contains("its own mana base")).unwrap_or_default()
+    };
+    let bears = details(&mut b, "bears");
+    assert!(bears.contains("its own mana base +0.0"), "details: {bears}");
+    let with_duals = details(&mut b, "duals");
+    assert!(
+        with_duals.contains("its own mana base +") && !with_duals.contains("+0.0"),
+        "the details should say the duals add to the power: {with_duals}"
+    );
+    assert!(
+        with_duals.contains("EDHREC's average deck"),
+        "the details should say where the average comes from: {with_duals}"
+    );
+}
+
+#[test]
+fn power_star_is_left_blank_for_a_commander_without_an_average() {
+    let w = World::new();
+    let mut b = Browser::open_search(&w, &[("a", 6.0, "Alpha One"), ("b", 6.5, "Beta Two")]);
+    let star: HashMap<String, String> = b.ids().into_iter().zip(b.power_star()).collect();
+    assert_eq!(star["a"], "6.0", "Alpha One has EDHREC's average deck to go by");
+    assert_eq!(star["b"], "–", "Beta Two has neither stored decks nor an average deck");
 }
