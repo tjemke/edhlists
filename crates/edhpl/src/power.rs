@@ -36,11 +36,25 @@ pub struct PowerLevel {
     pub curve_cmc: usize,
     pub lands: u32,
     pub nonlands: u32,
+    /// Not the site's: the lands' share of `impact`, MDFCs aside (they're spells too), and how
+    /// many such lands there are. See [`PowerLevel::with_lands_at`].
+    #[serde(default)]
+    pub land_impact: f64,
+    #[serde(default)]
+    pub plain_lands: u32,
 }
 
 impl PowerLevel {
     pub fn label(&self) -> String {
         if self.level >= 10.0 { "10+".into() } else { format!("{:.1}", self.level) }
+    }
+
+    /// Not the site's: the level with each land (MDFCs aside) worth `per_land` impact instead of
+    /// its own, so what the mana base cost doesn't count (2 is a basic's). Lands don't enter the
+    /// efficiency, so only the impact changes.
+    pub fn with_lands_at(&self, per_land: f64) -> f64 {
+        let impact = self.impact - self.land_impact + f64::from(self.plain_lands) * per_land;
+        curve(impact * self.efficiency, &POWER_CURVE, 1.0)
     }
 }
 
@@ -70,6 +84,7 @@ fn bump(buckets: &mut Vec<f64>, index: usize, amount: f64) {
 pub fn power_level(cards: &[DeckCard]) -> PowerLevel {
     let mut total_cmc = 0.0;
     let mut total_impact = 0.0;
+    let (mut land_impact, mut plain_lands) = (0.0, 0u32);
     let (mut lands, mut nonlands) = (0u32, 0u32);
     let mut by_cmc: Vec<f64> = Vec::new();
     // R W G U B C, in the site's order
@@ -114,6 +129,10 @@ pub fn power_level(cards: &[DeckCard]) -> PowerLevel {
             total_cmc += cmc * qty;
         }
         total_impact += impact;
+        if card.is_land() && !card.is_mdfc() {
+            land_impact += impact;
+            plain_lands += card.quantity;
+        }
         if is_land {
             lands += card.quantity;
             bump(&mut by_cmc, 0, impact);
@@ -160,6 +179,8 @@ pub fn power_level(cards: &[DeckCard]) -> PowerLevel {
         curve_cmc,
         lands,
         nonlands,
+        land_impact,
+        plain_lands,
     }
 }
 
@@ -200,5 +221,38 @@ mod tests {
         let sol_impact = curve(12.0, &PRICE_CURVE, 1.25) + curve(26999.0, &POP_CURVE, 0.75);
         assert!((pl.impact - (20.0 + sol_impact)).abs() < 1e-9);
         assert_eq!(pl.avg_cmc, 1.0);
+    }
+
+    #[test]
+    fn with_lands_at_replaces_only_what_the_lands_are_worth() {
+        let spells: Vec<DeckCard> =
+            (0..60).map(|i| card(&format!("Spell {i}"), 3.0, 4.0, Some(2000 + i), &["U"], "Instant")).collect();
+        let mut forest = card("Forest", 0.0, 0.1, None, &["G"], "Basic Land — Forest");
+        forest.quantity = 30;
+        let basics = power_level(&[spells.clone(), vec![forest.clone()]].concat());
+        assert!((basics.with_lands_at(2.0) - basics.level).abs() < 1e-9, "a deck of basics loses nothing as basics");
+        assert!(basics.with_lands_at(5.0) > basics.level, "pricier lands should raise the level");
+
+        let mut dual = card("Tropical Island", 0.0, 600.0, Some(350), &[], "Land — Forest Island");
+        dual.reserved = true;
+        dual.quantity = 10;
+        forest.quantity = 20;
+        let duals = power_level(&[spells.clone(), vec![forest.clone(), dual]].concat());
+        assert!(duals.level > basics.level, "duals should raise the site's level: {duals:?}");
+        assert!(
+            (duals.with_lands_at(5.0) - basics.with_lands_at(5.0)).abs() < 1e-9,
+            "with every land worth the same, duals should score as the basics they replace: {} vs {}",
+            duals.with_lands_at(5.0),
+            basics.with_lands_at(5.0)
+        );
+
+        let mut mdfc = card("Valakut Awakening // Valakut Stoneforge", 3.0, 5.0, Some(900), &["R"], "Instant // Land");
+        mdfc.layout = "modal_dfc".into();
+        let with_mdfc = power_level(&[spells, vec![forest, mdfc]].concat());
+        assert_eq!(with_mdfc.plain_lands, 20, "an MDFC is a spell too, so it shouldn't count as a land to replace");
+        assert!(
+            (with_mdfc.with_lands_at(2.0) - with_mdfc.level).abs() < 1e-9,
+            "an MDFC should keep its own impact: {with_mdfc:?}"
+        );
     }
 }

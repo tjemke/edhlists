@@ -21,6 +21,10 @@ Ported from bundle `main-C1lbqCDd.js`, checked 2026-11-06.
   than 3 → B4), and Commander Spellbook 2-card combos: *early* (≤ 7 mana including battlefield
   pieces → B4) or *late* (→ B3).
 
+Not the site's: `PowerLevel::with_lands_at(per_land)` is the level with each land (MDFCs aside)
+worth `per_land` impact instead of its own, which edh-scout shows as `Power*` with the commander's
+average land. Lands don't enter the efficiency factor, so it only changes the impact.
+
 Prices matter: the site prices a card at its **cheapest printing**. `edh-data` builds the card DB
 from Scryfall's `default_cards` bulk for exactly that reason; with it, per-card impacts match the
 site to within day-to-day price drift (checked against two live decks: 6.1 vs 6.01, 6.0 vs 6.00).
