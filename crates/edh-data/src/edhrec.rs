@@ -87,6 +87,27 @@ pub fn is_deck_id(urlhash: &str) -> bool {
     !urlhash.is_empty() && urlhash.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
 }
 
+/// The urlhash in a link to an EDHREC deck (`https://edhrec.com/deckpreview/<hash>`, with or
+/// without the scheme or `www.`, and whatever follows the hash), or a bare urlhash (22
+/// characters, as EDHREC makes them).
+pub fn deck_id_from_link(link: &str) -> Option<&str> {
+    const PAGE: &str = "edhrec.com/deckpreview/";
+    let link = link.trim();
+    let rest = ["https://", "http://"].iter().find_map(|s| strip_prefix_ignore_case(link, s)).unwrap_or(link);
+    let rest = strip_prefix_ignore_case(rest, "www.").unwrap_or(rest);
+    let id = match strip_prefix_ignore_case(rest, PAGE) {
+        Some(path) => path.split(['/', '?', '#']).next().unwrap_or_default(),
+        None if rest.len() == 22 => rest,
+        None => return None,
+    };
+    is_deck_id(id).then_some(id)
+}
+
+fn strip_prefix_ignore_case<'a>(s: &'a str, prefix: &str) -> Option<&'a str> {
+    let head = s.get(..prefix.len())?;
+    head.eq_ignore_ascii_case(prefix).then(|| &s[prefix.len()..])
+}
+
 /// A deck's page (one request).
 pub fn fetch_deck_page(http: &Http, urlhash: &str) -> Result<String> {
     let bytes = http.get_bytes(&deck_url(urlhash))?;
@@ -458,6 +479,31 @@ mod tests {
         assert_eq!(again.meta.tags, page.deck.meta.tags);
         assert_eq!(again.meta.salt, page.deck.meta.salt);
         assert!(!is_deck_id("../etc/passwd") && is_deck_id("8K2SZWMbz80NrhCJmt9DsA"));
+    }
+
+    #[test]
+    fn a_deck_link_gives_its_urlhash() {
+        let id = Some("8K2SZWMbz80NrhCJmt9DsA");
+        for link in [
+            "https://edhrec.com/deckpreview/8K2SZWMbz80NrhCJmt9DsA",
+            "https://www.edhrec.com/deckpreview/8K2SZWMbz80NrhCJmt9DsA/",
+            "http://EDHREC.com/deckpreview/8K2SZWMbz80NrhCJmt9DsA?ref=x#cards",
+            "edhrec.com/deckpreview/8K2SZWMbz80NrhCJmt9DsA",
+            " 8K2SZWMbz80NrhCJmt9DsA\n",
+        ] {
+            assert_eq!(deck_id_from_link(link), id, "{link:?} should read as the deck 8K2SZWMbz80NrhCJmt9DsA");
+        }
+        for not in [
+            "mydeck.txt",
+            "decks/jodah.txt",
+            "https://edhrec.com/commanders/jodah-the-unifier",
+            "https://edhrec.com/deckpreview/",
+            "https://edhrec.com/deckpreview/../etc/passwd",
+            "https://moxfield.com/decks/8K2SZWMbz80NrhCJmt9DsA",
+            "8K2SZWMbz80NrhCJmt9Ds",
+        ] {
+            assert_eq!(deck_id_from_link(not), None, "{not:?} isn't a link to an EDHREC deck");
+        }
     }
 
     #[test]

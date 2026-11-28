@@ -60,7 +60,7 @@ enum Command {
     Scout(ScoutArgs),
     /// Browse the decks you marked as favorites (`*` in the browser), across commanders.
     Favorites(FavoritesArgs),
-    /// Score a local decklist file.
+    /// Score a local decklist file, or an EDHREC deck (which is kept in the deck database).
     Check(CheckArgs),
     /// Download/refresh the card (Scryfall) and combo (Commander Spellbook) databases.
     Sync(SyncArgs),
@@ -205,9 +205,12 @@ struct FavoritesArgs {
 
 #[derive(Args)]
 struct CheckArgs {
-    /// Decklist file (plain, MTGA, Moxfield or Archidekt text export).
+    /// Decklist file (plain, MTGA, Moxfield or Archidekt text export), or a link to an EDHREC deck
+    /// (https://edhrec.com/deckpreview/<hash>, or the hash alone). An EDHREC deck is fetched (1
+    /// request, none if it was fetched before) and kept in the deck database, like scout's.
+    #[arg(value_name = "FILE|LINK")]
     file: PathBuf,
-    /// Commander, if the file doesn't mark one (repeat for partners).
+    /// Commander, if the list doesn't mark one (repeat for partners).
     #[arg(short, long = "commander", value_name = "COMMANDER")]
     commanders: Vec<String>,
     /// Count cards of a kind in the list, repeatable: equipment, ramp, 'otag:sweeper',
@@ -896,6 +899,12 @@ fn print_plain(
     Ok(())
 }
 
+/// What `check` was given: an EDHREC deck's urlhash, or a decklist file's text.
+enum Listed<'a> {
+    Edhrec(&'a str),
+    Text(String),
+}
+
 fn run_check(http: &Http, paths: &Paths, config: &Config, args: CheckArgs) -> Result<()> {
     let target = target_from(&args.target, &config.search)?;
     let goldfish = goldfish(config, paths);
@@ -904,12 +913,19 @@ fn run_check(http: &Http, paths: &Paths, config: &Config, args: CheckArgs) -> Re
     {
         eprintln!("note: {why}; the mana goldfish reads cards from their oracle text");
     }
-    let text = std::fs::read_to_string(&args.file).with_context(|| format!("reading {}", args.file.display()))?;
+    // A file of that name wins over a link, so a list saved as a bare urlhash still reads.
+    let link = if args.file.exists() { None } else { args.file.to_str().and_then(edhrec::deck_id_from_link) };
+    let list = match link {
+        Some(id) => Listed::Edhrec(id),
+        None => Listed::Text(
+            std::fs::read_to_string(&args.file).with_context(|| format!("reading {}", args.file.display()))?,
+        ),
+    };
     let parsed: Vec<Filter> = args.types.iter().map(|t| t.parse()).collect::<Result<_>>().context("-T")?;
     let (table, card_filters) = filters::split(parsed);
     if let Some(t) = table.first() {
         bail!(
-            "-T {}: that's EDHREC's own count, which a local list doesn't have; count the type line instead, \
+            "-T {}: that's a count from EDHREC's deck table, which `check` doesn't read; count the type line instead, \
              like -T '{}={}'",
             t.field.name(),
             t.field.type_query(),
@@ -923,8 +939,28 @@ fn run_check(http: &Http, paths: &Paths, config: &Config, args: CheckArgs) -> Re
     }
     let (cards, combos) = ensure_databases(http, paths, &status)?;
     let card_filters = compile_filters(card_filters, &cards, paths, &status)?;
-    let mut deck = parse_decklist(&text, &args.commanders);
-    deck.id = args.file.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| "deck".into());
+    let (deck, store) = match list {
+        Listed::Edhrec(id) => {
+            let store = open_store(paths, &status)?;
+            let new = !store.contains(id);
+            if new {
+                status.step(&format!("fetching the deck from {}", edhrec::deck_url(id)));
+            }
+            let mut deck = store.fetch(http, id).with_context(|| format!("EDHREC deck {id}"))?;
+            if new {
+                status.note(&format!("added deck {id} to the deck database"));
+            }
+            if deck.commanders.is_empty() {
+                deck.commanders = args.commanders.clone();
+            }
+            (deck, Some(store))
+        }
+        Listed::Text(text) => {
+            let mut deck = parse_decklist(&text, &args.commanders);
+            deck.id = args.file.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| "deck".into());
+            (deck, None)
+        }
+    };
     if deck.commanders.is_empty() {
         status.note("warning: no commander found (use --commander, a 'Commander' section or *CMDR*)");
     }
@@ -933,6 +969,12 @@ fn run_check(http: &Http, paths: &Paths, config: &Config, args: CheckArgs) -> Re
     let title = format!("{} ({})", deck.id, deck.commanders.join(" + "));
     status.step("loading EDHREC's salt scores");
     let mut pool = Pool::new(&cards, &combos, load_salt(http), PoolStats::default());
+    if let Some(store) = &store {
+        // Its score is kept with it, and `*` can mark it as a favorite.
+        pool = pool
+            .with_store(store.clone(), score_epoch(&cards, &combos))
+            .with_favorites(store.db().favorites().context("reading the favorites")?);
+    }
     if let Some(slug) = &slug {
         status.step("loading EDHREC's synergy and combo votes");
         pool.add_commander(slug, load_commander_sources(http, slug));
@@ -957,7 +999,7 @@ fn run_check(http: &Http, paths: &Paths, config: &Config, args: CheckArgs) -> Re
             mix: false,
             count_columns: filters::count_columns(&card_filters),
             layout: config.tui.layout,
-            source: Some("local decklist".into()),
+            source: Some(if store.is_some() { "EDHREC deck" } else { "local decklist" }.into()),
             notice,
             goldfish,
         };

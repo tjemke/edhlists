@@ -8,6 +8,9 @@ What changed in each version, newest first. How versions are numbered: see *Vers
 - A deck's details no longer say how many cards it has when it has the usual 100. The count still
   shows for a commander that changes the deck size (Whtz, the Bibliophile), and in red for a deck
   that is off by some.
+- `check` takes a link to an EDHREC deck (`https://edhrec.com/deckpreview/<hash>`, or the hash
+  alone) as well as a file. The deck is fetched once and kept in the deck database with its score,
+  so `scout` reuses it and `*` can mark it as a favorite.
 
 ## 0.3.10
 

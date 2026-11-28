@@ -158,7 +158,23 @@ impl<'a> Browser<'a> {
         Self::build(world, decks, false, false, &[])
     }
 
+    /// An EDHREC deck, as `check` shows it given a link: in the deck database, nothing arriving.
+    fn open_checked(world: &'a World, id: &str, power: f64) -> Self {
+        Self::build_with(world, vec![scored(id, power, "Alpha One")], true, false, false, &[])
+    }
+
     fn build(world: &'a World, decks: Vec<(Deck, Score)>, stored: bool, across: bool, args: &[&str]) -> Self {
+        Self::build_with(world, decks, stored, stored, across, args)
+    }
+
+    fn build_with(
+        world: &'a World,
+        decks: Vec<(Deck, Score)>,
+        stored: bool,
+        arriving: bool,
+        across: bool,
+        args: &[&str],
+    ) -> Self {
         let counts = counting(world, args);
         let count_columns = filters::count_columns(&counts);
         let mut pool =
@@ -185,12 +201,12 @@ impl<'a> Browser<'a> {
             mix: across,
             count_columns,
             layout: PaneLayout::Auto,
-            source: (!stored).then(|| "local decklist".to_string()),
+            source: (!arriving).then(|| if stored { "EDHREC deck" } else { "local decklist" }.to_string()),
             notice: filters::count_only_notice(counts.iter().map(|f| &f.filter)),
             // Enough to play every deck, few enough to be quick.
             goldfish: crate::mana::Goldfish::with_scripts(200, world.scripts()),
         };
-        let (arrivals, feed) = if stored {
+        let (arrivals, feed) = if arriving {
             let (tx, feed) = Feed::for_test();
             (Some(tx), Some(feed))
         } else {
@@ -433,6 +449,18 @@ fn a_local_list_has_no_favorites() {
     assert_eq!(b.ids(), ["mine"]);
     let footer = b.text(200, 20).pop().unwrap();
     assert!(!footer.contains("favorite"), "the key hints shouldn't offer favorites: {footer}");
+}
+
+#[test]
+fn a_deck_checked_from_edhrec_can_be_a_favorite_and_stays_one() {
+    let w = World::new();
+    let mut b = Browser::open_checked(&w, "linked", 6.2);
+    let footer = b.text(200, 20).pop().unwrap();
+    assert!(footer.contains("favorite"), "the key hints should offer favorites: {footer}");
+    b.press("*");
+    assert_eq!(b.starred(), ["linked"], "* should mark the checked deck");
+    let b = Browser::open(&w, &[("other", 6.4), ("linked", 6.2)]);
+    assert_eq!(b.starred(), ["linked"], "scouting its commander later should find it marked");
 }
 
 #[test]

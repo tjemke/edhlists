@@ -142,6 +142,12 @@ Possible next steps for the `-T` decklist filters. Phases 1–2 are done (the se
   doesn't, so `scout esika's chariot` finds no commander. Check EDHREC has pages for them first.
   *Small.*
 
+- [ ] **A deck `check` fetched from EDHREC has no declared bracket.** Only the commander's deck
+  table says what bracket the owner declared (`finish_deck` in `edh-scout/src/scout.rs` adds it to
+  scouted decks), so the details of a linked deck never show it. `run_check` (`main.rs`) could load
+  the table (1 request, cached for days, and usually cached already after a `scout`) and copy the
+  row's bracket, price and salt as `finish_deck` does. *Small.*
+
 ## Maybe
 
 - [ ] **Duel Commander's own commander bans.** `is:duelcommander` takes Duel's legality from
@@ -284,6 +290,10 @@ Possible next steps for the `-T` decklist filters. Phases 1–2 are done (the se
 
 ## Considered, probably not
 
+- `check` on a Moxfield or Archidekt link. Both have JSON APIs, but the deck database is keyed by
+  EDHREC's urlhash and its `source` column holds EDHREC's deck object, so those decks would need
+  ids and a reader of their own (`edh-store`, `edh-data/src/edhrec.rs`), and two more hosts to pace
+  and list in the README. Exporting the list as text and checking the file gets the same score.
 - The rest of the printing-level search keys (`a:`, `ft:`, `wm:`, `frame:`, `border:`, `cn:`,
   `new:`, `prints`, `is:foil`, `is:promo`, `atag:`, `lang:`, …). Sets, rarity, dates, reprints and
   Universes Beyond are in (`edh-data/src/printed.rs`); the rest describe the physical card, not
