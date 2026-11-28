@@ -55,13 +55,13 @@ use std::sync::{Arc, LazyLock, Mutex};
 use anyhow::{Result, anyhow, bail};
 use regex::Regex;
 
-use crate::cards::{Card, FORMATS, Legality, search_key};
-use crate::flags::{EnumSet, Flag};
-use crate::mana::{ColorSet, ManaCost, ManaSet, Pip};
-use crate::printed::{Game, Printed, Rarity, SetInfo, Sets, parse_date, today};
-use crate::tags::{TagIndex, tag_slug};
-use crate::text::{fold, front_face, strip_reminder};
-use crate::types::{CardType, Layout, Supertype, Types};
+use edh_data::cards::{Card, FORMATS, Legality, search_key};
+use edh_data::flags::{EnumSet, Flag};
+use edh_data::mana::{ColorSet, ManaCost, ManaSet, Pip};
+use edh_data::printed::{Game, Printed, Rarity, SetInfo, Sets, parse_date, today};
+use edh_data::tags::{TagIndex, tag_slug};
+use edh_data::text::{fold, front_face, strip_reminder};
+use edh_data::types::{CardType, Layout, Supertype, Types};
 
 const SUPPORTED: &str = "t: o: fo: name: kw: mv m: devotion: produces: pow tou pt loy def c id has: f: banned: restricted: usd eur tix edhrec is: not: otag: s: st: b: g: in: r: year date";
 
@@ -533,7 +533,7 @@ impl Query {
         found
     }
 
-    /// Look up every set it names in the card database's set list ([`crate::cards::CardDb::sets`]).
+    /// Look up every set it names in the card database's set list ([`edh_data::cards::CardDb::sets`]).
     /// Unknown sets are an error, with suggestions.
     pub fn resolve_sets(&mut self, sets: &[SetInfo]) -> Result<()> {
         self.expr.resolve_sets(&Sets(sets))
@@ -741,7 +741,7 @@ fn costs(card: &Card) -> Vec<Symbols> {
 
 /// The colours a mana symbol counts towards devotion to.
 fn pip_colors(p: Pip) -> ColorSet {
-    let of = |m: crate::mana::Mana| m.color().map(ColorSet::of).unwrap_or_default();
+    let of = |m: edh_data::mana::Mana| m.color().map(ColorSet::of).unwrap_or_default();
     match p {
         Pip::One(m) => of(m),
         Pip::Hybrid(a, b) => of(a) | of(b),
@@ -828,7 +828,7 @@ fn stat_number(s: &str) -> Option<f64> {
 }
 
 impl Stat {
-    fn of(self, face: &crate::cards::FaceStats) -> Option<f64> {
+    fn of(self, face: &edh_data::cards::FaceStats) -> Option<f64> {
         let num = |s: &Option<String>| s.as_deref().and_then(stat_number);
         match self {
             Stat::Power => num(&face.power),
@@ -1685,8 +1685,8 @@ fn term(key: &str, op: Op, val: Val) -> Result<Expr> {
                 )
             } else {
                 match colors(&v) {
-                    Some(Colors::Set(c)) => c.iter().map(crate::mana::Mana::from).collect(),
-                    Some(Colors::Colorless) => ManaSet::of(crate::mana::Mana::C),
+                    Some(Colors::Set(c)) => c.iter().map(edh_data::mana::Mana::from).collect(),
+                    Some(Colors::Colorless) => ManaSet::of(edh_data::mana::Mana::C),
                     _ => bail!("'produces' takes kinds of mana: letters like wu or c, or names like azorius"),
                 }
             };
@@ -1890,7 +1890,7 @@ mod tests {
             "As Valakut Stoneforge enters, you may pay 3 life. If you don't, it enters tapped.\n{T}: Add {R}.".into(),
         );
         mdfc.faces = vec!["Valakut Awakening".into(), "Valakut Stoneforge".into()];
-        mdfc.layout = crate::types::Layout::ModalDfc;
+        mdfc.layout = edh_data::types::Layout::ModalDfc;
         mdfc.mv = 3.0;
         mdfc.colors = Some(cs("R"));
         mdfc.identity = cs("R");
@@ -1981,7 +1981,7 @@ mod tests {
     #[test]
     fn a_double_faced_card_is_all_its_faces_colours() {
         let mut plargg = card("Plargg, Dean of Chaos // Augusta, Dean of Order", "Legendary Creature", "");
-        plargg.layout = crate::types::Layout::ModalDfc;
+        plargg.layout = edh_data::types::Layout::ModalDfc;
         plargg.colors = Some(cs("R"));
         plargg.face_colors = vec![cs("R"), cs("W")];
         plargg.identity = cs("RW");
@@ -2107,7 +2107,7 @@ mod tests {
         }
     }
 
-    use crate::cards::{FaceStats, Legalities};
+    use edh_data::cards::{FaceStats, Legalities};
 
     fn cost(c: &str) -> Vec<Option<ManaCost>> {
         c.split(" // ").map(|f| f.parse().ok()).collect()

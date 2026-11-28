@@ -6,7 +6,7 @@
 //! * everything else is counted in the decklist once it's fetched ([`CardFilter`]): a type-line
 //!   word (`equipment=10+` is short for `t:equipment`), a structural role (`ramp=15+`, counted the
 //!   way the Structure section counts it) or a Scryfall-style search (`'o:"create a treasure"=6+'`,
-//!   see [`edh_data::query`]).
+//!   see [`edh_query`]).
 //!
 //! Like EDHREC's counts, card counts cover the 99: commanders don't count, quantities do. A card
 //! filter without a range (`-T equipment`) only counts, it doesn't filter.
@@ -28,10 +28,10 @@ use edh_data::cards::{Card, CardDb};
 use edh_data::deck::Deck;
 use edh_data::edhrec::{ListedCommander, TableRow, Theme};
 use edh_data::flags::EnumSet;
-use edh_data::query::Query;
 use edh_data::tags::TagIndex;
 use edh_data::text::{slugify, strip_reminder};
 use edh_data::types::CardType;
+use edh_query::Query;
 use serde::{Deserialize, Serialize};
 
 use crate::roles::{Role, roles};

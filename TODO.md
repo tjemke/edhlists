@@ -161,7 +161,7 @@ Possible next steps for the `-T` decklist filters. Phases 1–2 are done (the se
 - [ ] **Duel Commander's own commander bans.** `is:duelcommander` takes Duel's legality from
   Scryfall, which doesn't carry Duel's separate list of cards banned as commander (Derevi, Edgar
   Markov, …: 27 of Scryfall's 3,697 differ). Only worth it if someone counts with it. Touches
-  `edh-data/src/query.rs`. *Small, but the list needs keeping up by hand.*
+  `edh-query/src/lib.rs`. *Small, but the list needs keeping up by hand.*
 
 - [ ] **Let one run lift a configured `max_price`, `max_salt` or `since`.** Since 0.3.8 these
   can be set in `[search]`, and an option replaces them, but nothing on the command line removes
@@ -277,7 +277,7 @@ Possible next steps for the `-T` decklist filters. Phases 1–2 are done (the se
   near-square terminal. Crossterm's `terminal::window_size()` gives the pixel size where the
   terminal reports it (many report 0); use that when it's there. *Small; only if the guess is
   wrong in practice.*
-- [ ] **More search keys** in `edh-data/src/query.rs`: `pow`/`tou` and mana cost (`m:`). Needs
+- [ ] **More search keys** in `edh-query/src/lib.rs`: `pow`/`tou` and mana cost (`m:`). Needs
   those fields on `Card` and a `CARDS_SCHEMA` bump (rebuilds from the raw file, no download).
   *Small; only if wanted.*
 
@@ -305,7 +305,7 @@ Possible next steps for the `-T` decklist filters. Phases 1–2 are done (the se
 - The rest of the printing-level search keys (`a:`, `ft:`, `wm:`, `frame:`, `border:`, `cn:`,
   `new:`, `prints`, `is:foil`, `is:promo`, `atag:`, `lang:`, …). Sets, rarity, dates, reprints and
   Universes Beyond are in (`edh-data/src/printed.rs`); the rest describe the physical card, not
-  anything a deck plays, and are an error that says so (`edh-data/src/query.rs`). `atag:` would
+  anything a deck plays, and are an error that says so (`edh-query/src/lib.rs`). `atag:` would
   also need the 13 MB art-tag download, and languages the 2 GB `all-cards` one.
 - Matching Scryfall exactly where its rules are its own: `pow>tou` compares any face's power with
   any face's toughness, `pt` only the front face's; its french vanilla and land-cycle lists are kept

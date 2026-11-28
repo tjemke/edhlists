@@ -1,0 +1,15 @@
+[package]
+name = "edh-query"
+description = "Scryfall-style card search, evaluated locally against the card database"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+edh-data.workspace = true
+anyhow.workspace = true
+regex.workspace = true
+
+[lints]
+workspace = true

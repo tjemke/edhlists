@@ -584,6 +584,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "edh-query"
+version = "0.3.11"
+dependencies = [
+ "anyhow",
+ "edh-data",
+ "regex",
+]
+
+[[package]]
 name = "edh-scout"
 version = "0.3.11"
 dependencies = [
@@ -593,6 +602,7 @@ dependencies = [
  "directories",
  "edh-data",
  "edh-goldfish",
+ "edh-query",
  "edh-store",
  "edhpl",
  "indicatif",

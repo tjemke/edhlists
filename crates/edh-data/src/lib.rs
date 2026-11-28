@@ -13,7 +13,6 @@ pub mod mana;
 pub mod precons;
 pub mod printed;
 pub mod progress;
-pub mod query;
 pub mod storage;
 pub mod sync;
 pub mod tags;

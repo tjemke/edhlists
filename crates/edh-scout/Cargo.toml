@@ -14,6 +14,7 @@ path = "src/main.rs"
 edhpl.workspace = true
 edh-data.workspace = true
 edh-goldfish.workspace = true
+edh-query.workspace = true
 edh-store.workspace = true
 anyhow.workspace = true
 clap.workspace = true

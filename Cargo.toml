@@ -16,6 +16,7 @@ unsafe_code = "forbid"
 edhpl = { path = "crates/edhpl" }
 edh-data = { path = "crates/edh-data" }
 edh-goldfish = { path = "crates/edh-goldfish" }
+edh-query = { path = "crates/edh-query" }
 edh-store = { path = "crates/edh-store" }
 
 anyhow = "1.0.104"
