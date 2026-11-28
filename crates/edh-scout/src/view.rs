@@ -24,6 +24,9 @@ pub const BAD: Color = Color::Red;
 pub const DIM: Color = Color::DarkGray;
 pub const ACCENT: Color = Color::Cyan;
 
+/// How many cards a Commander deck has, commanders included, unless a commander changes it.
+const COMMANDER_DECK_SIZE: u32 = 100;
+
 /// The colours that tell `-T` filters apart, by the filter's position (the first is [`GOOD`]).
 const COUNTED: [Color; 6] =
     [Color::Green, Color::Yellow, Color::Magenta, Color::LightBlue, Color::LightRed, Color::LightCyan];
@@ -289,18 +292,32 @@ pub fn detail_lines(
             out.push(Line::from(l));
         }
     }
-    out.push(Line::default());
+    // A Commander deck is 100 cards unless its commander says otherwise, so the count is shown
+    // only for such a commander, or (in red) when a deck is off by some.
+    let mut footer = Vec::new();
+    let count = (a.sets_deck_size || a.card_count != COMMANDER_DECK_SIZE).then(|| {
+        let style = if a.sets_deck_size { Style::new() } else { Style::new().fg(BAD) };
+        (a.card_count, style)
+    });
     if show_price {
         let price = deck.meta.price.map(|p| format!("${p:.0}")).unwrap_or_else(|| "–".into());
-        out.push(Line::from(vec![label("Price"), Span::raw(format!("{price} · {} cards", a.card_count))]));
-    } else {
-        out.push(Line::from(vec![label("Cards"), Span::raw(a.card_count.to_string())]));
+        let mut l = vec![label("Price"), Span::raw(price)];
+        if let Some((n, style)) = count {
+            l.push(Span::styled(format!(" · {n} cards"), style));
+        }
+        footer.push(Line::from(l));
+    } else if let Some((n, style)) = count {
+        footer.push(Line::from(vec![label("Cards"), Span::styled(n.to_string(), style)]));
     }
     if !a.unknown.is_empty() {
-        out.push(Line::from(vec![
+        footer.push(Line::from(vec![
             label("Unknown"),
             Span::styled(format!("{} (not scored)", a.unknown.join(", ")), Style::new().fg(BAD)),
         ]));
+    }
+    if !footer.is_empty() {
+        out.push(Line::default());
+        out.extend(footer);
     }
     out
 }
@@ -849,6 +866,31 @@ mod tests {
         assert_eq!(text(&[matched_line(&q, 1)]), [r#"Q2         12  o:"create a treasure"  12 Mountain"#]);
         let short = Matched { label: "ramp".into(), count: 7, wanted: Some("10+".into()), ..Default::default() };
         assert_eq!(text(&[matched_line(&short, 0)]), ["ramp       7   wants 10+  "]);
+    }
+
+    #[test]
+    fn the_card_count_shows_only_for_a_commander_that_sets_the_size_or_an_off_size_deck() {
+        let target = Target::new(edh_data::deck::BracketRange::new(2, 3), None);
+        let shown_for = |count: u32, sets_deck_size: bool, price: bool| {
+            let a = Analysis { card_count: count, sets_deck_size, ..Default::default() };
+            let lines = text(&detail_lines(&Deck::default(), &a, &target, None, price, ManaView::Off));
+            lines.into_iter().filter(|l| l.starts_with("Cards") || l.starts_with("Price")).collect::<Vec<_>>()
+        };
+        let shown = |count: u32, price: bool| shown_for(count, false, price);
+        assert_eq!(shown_for(100, true, false), ["Cards      100"], "Whtz's deck should say how big it is");
+        assert_eq!(shown_for(250, true, false), ["Cards      250"], "Whtz's deck should say how big it is");
+        assert!(shown(100, false).is_empty(), "a 100-card deck's count says nothing: {:?}", shown(100, false));
+        assert_eq!(shown(99, false), ["Cards      99"], "an off-size deck should say how many cards it has");
+        assert!(
+            shown(100, true).iter().all(|l| !l.contains("cards")),
+            "the price line shouldn't add a 100-card count: {:?}",
+            shown(100, true)
+        );
+        assert!(
+            shown(101, true).iter().any(|l| l.ends_with("· 101 cards")),
+            "the price line should add an off-size deck's count: {:?}",
+            shown(101, true)
+        );
     }
 
     #[test]

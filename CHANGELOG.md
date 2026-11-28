@@ -3,6 +3,12 @@
 What changed in each version, newest first. How versions are numbered: see *Versioning* in
 `AGENTS.md`.
 
+## 0.3.11
+
+- A deck's details no longer say how many cards it has when it has the usual 100. The count still
+  shows for a commander that changes the deck size (Whtz, the Bibliophile), and in red for a deck
+  that is off by some.
+
 ## 0.3.10
 
 - `-T` searches understand the rest of Scryfall's syntax that's about cards: mana costs (`m:2WW`,

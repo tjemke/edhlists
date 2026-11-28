@@ -54,6 +54,10 @@ pub struct Analysis {
     /// Names the card database doesn't know; they are left out of every score.
     pub unknown: Vec<String>,
     pub card_count: u32,
+    /// A commander changes how many cards the deck may have (Whtz, the Bibliophile's Rulebreaker),
+    /// so its count is worth showing even at 100.
+    #[serde(default)]
+    pub sets_deck_size: bool,
     /// Per `-T` card filter: how many of the deck's cards count, and which.
     #[serde(default)]
     pub matches: Vec<Matched>,
@@ -195,6 +199,16 @@ fn combo_key<'a>(names: impl Iterator<Item = &'a str>) -> Vec<String> {
     v
 }
 
+/// Whether a commander changes the deck's size: "A deck with this commander has no maximum deck
+/// size." Companions that speak of deck size (Yorion) set a condition, not the size, and don't say
+/// "this commander".
+fn sets_deck_size(commander: &Card) -> bool {
+    commander.oracle.iter().any(|t| {
+        let t = t.to_lowercase();
+        t.contains("this commander") && t.contains("deck size")
+    })
+}
+
 pub fn analyze(deck: &Deck, ctx: &Context) -> Analysis {
     let (entries, unknown) = resolve(deck, ctx.cards);
     let included = included_combos(&entries, ctx.combos);
@@ -252,6 +266,7 @@ pub fn analyze(deck: &Deck, ctx: &Context) -> Analysis {
         combos,
         unknown,
         card_count: deck.card_count(),
+        sets_deck_size: entries.iter().any(|e| e.commander && sets_deck_size(e.card)),
         matches: Vec::new(),
     }
 }
@@ -277,6 +292,20 @@ mod tests {
 
     /// If this fails after a change to scoring, bump [`SCORER_VERSION`] (so stored scores are
     /// worked out again) and update the numbers here.
+    #[test]
+    fn only_a_commander_that_changes_the_deck_size_is_said_to() {
+        let leads = |oracle: &str| sets_deck_size(&card("X", 3.0, 1.0, 1, "Legendary Creature", oracle));
+        assert!(leads("Rulebreaker — A deck with this commander has no maximum deck size."), "Whtz changes it");
+        assert!(
+            !leads("Companion — Your starting deck contains at least twenty cards more than the minimum deck size."),
+            "Yorion's companion condition doesn't make it a deck-size commander"
+        );
+        assert!(
+            !leads("Rulebreaker — A deck with this commander can have any land cards."),
+            "other Rulebreakers leave the size alone"
+        );
+    }
+
     #[test]
     fn scores_are_pinned_to_the_scorer_version() {
         let mut ramp =
