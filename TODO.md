@@ -86,24 +86,22 @@ Possible next steps for the `-T` decklist filters. Phases 1–2 are done (the se
 
 - [ ] **Draw the script reader still gets wrong.** Since 0.3.7 draw is read from Forge's scripts
   (`draw` in `crates/edh-goldfish/src/forge_profile.rs`); against the blind audit's 461 draw-tagged
-  cards it agrees on 392 (the oracle reader on 358). Left: optional rummages read as engines
-  (Hazoret's Monument, Artist's Talent: the discard is an `UnlessCost`/optional step); draws counted
-  per opponent who doesn't draw extra (Smuggler's Share) or takes a tempting offer (Tempt with
-  Bunnies, as 3); an opponent's choice (Combustible Gearhulk's `GenericChoice`, read as no draw);
-  Fact or Fiction's piles (left to oracle text: 1). Lodestone Bauble's draw for "that player"; a
-  split card's second half (Expansion // Explosion's X draw); Struggle for Project Purity's upkeep
-  draw (a mode chosen as it enters). *Small* each; none moves the corpus.
+  cards it agrees on 392 (the oracle reader on 358). Left: Tempt with Bunnies reads draw 4 (its
+  `DBDraw2 | NumCards$ X`, `X` being `Number$0` that the opponents' repeat raises, goes through
+  `amount()` as a variable 3; reading `Number$` literally broke Minds Aglow, whose join-forces count
+  you pay for yourself, so it needs telling the two apart). Combustible Gearhulk's other is right
+  by the opponent-choice ruling but only because `drawn()` has no `GenericChoice` case. Lodestone
+  Bauble's draw for "that player"; a split card's second half (Expansion // Explosion's X draw);
+  Struggle for Project Purity's upkeep draw (a mode chosen as it enters). `every_turn()` takes "it
+  or another X you control entering" as every turn even when X is a creature type (Unesh,
+  Criosphinx Sovereign's Sphinxes: a draw engine since 0.3.12 read its piles; should be draw 2
+  once). *Small* each; none moves the corpus.
 - [ ] **Saga chapters are read one at a time.** `draw` (`forge_profile.rs`) takes the first chapter
   that nets a draw and ignores the others: The Flame of Keld (20,538) reads draw 2, though chapter I
   discards the hand first (a loss). Net the chapters together. Separately, `amount()` takes
   `Count$Compare` (a fixed number under a condition) as a variable 3: Nightmares and Daydreams
   (18,892) reads 3 where a goldfish gets 1 (twenty cards in a graveyard). *Small*; found checking
   0.3.9's Saga readings by hand (`notes/goldfish-audit/findings-2026-11-23.md`).
-- [ ] **Run the fourth blind audit.** The third audit's misreads are fixed (0.3.12) and every
-  ruling it left open is settled in `notes/goldfish-audit/brief.md` ("Rulings from the third
-  audit"), so the next run (workflow `goldfish-blind-audit`, ~850K tokens) shows what's left. The
-  third run's agent column (46 mana, 31 draw) came mostly from rulings missing from the brief;
-  expect it to drop sharply. *Medium* (tokens), then the follow-ups it lists.
 - [ ] **Let legendary Vehicles and Spacecraft lead decks everywhere.** `is:commander` now follows
   Scryfall and counts them (Esika's Chariot, Golden Argosy: 55 cards), but `Card::can_be_commander`
   (`edh-data/src/cards.rs`), which the commander list, the picker and `scout`'s lookup use, still
@@ -207,6 +205,20 @@ Possible next steps for the `-T` decklist filters. Phases 1–2 are done (the se
   Charm); the land-ramp half of adventures, omens and prepare cards (Beanstalk Giant, Bloomvine
   Regent, Studious First-Year). `crates/edh-goldfish/src/forge_profile.rs`. *Small* each; none in
   the corpus yet.
+
+- [ ] **Decide whether a draw a card sets off itself through life paid or its own bounce repeats.**
+  Vilis, Broker of Blood (1,135): its "{B}, Pay 2 life" sets off its LifeLost draw. Dour Port-Mage
+  (1,562): its own bounce sets off its leave-the-battlefield draw. `every_turn()`
+  (`crates/edh-goldfish/src/forge_profile.rs`) has no LifeLost case and takes `ChangesZone` only
+  with `Destination$ Battlefield`; `own_triggers` is followed only for RingTemptsYou and
+  CounterAdded. The 11-25 self-set-off ruling says engine, but 11-22 called Vilis-as-engine the
+  misread; `notes/goldfish-audit/brief.md` lists it as open. *Small.* Borderline in the fourth
+  audit (`findings-2026-11-29.md`).
+- [ ] **Pin forge-cardsfolder 2.0.16 in the flake.** The fourth audit's census was read from
+  forge-2.0.16, but `flake.lock`'s nixpkgs still gives forge-mtg 2.0.15 (`nix eval --inputs-from .
+  nixpkgs#forge-mtg.version`), so the audited scripts aren't the ones a fresh `nix build` ships.
+  Touches `flake.nix`/`flake.lock` (a nixpkgs bump, or an override of forge-mtg's src). *Small*,
+  but a nixpkgs bump moves everything else too.
 
 - [ ] **Show why the goldfish has no Forge scripts in the browser.** `check` notes it on stderr
   (a configured directory that can't be read, or no `sync --forge` yet); the browser's Mana line

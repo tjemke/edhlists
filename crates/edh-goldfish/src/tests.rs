@@ -1672,3 +1672,141 @@ fn a_stationed_mana_ability_isnt_left_out_as_a_goldfish_never_stations() {
     assert_eq!(p.fidelity, Fidelity::Exact, "not mana it gives other permanents");
     assert!(!p.undercounted);
 }
+
+#[test]
+fn more_mana_while_something_holds_is_marked_as_more_than_counted() {
+    // Fanatic of Rhonas: {G}{G}{G}{G} with a creature of power 4, counted as one G.
+    let c = card("Fanatic", "Creature — Snake Druid", "{1}{G}", "G", "");
+    let script = "Name:Fanatic\nTypes:Creature Snake Druid\nPT:1/4\nA:AB$ Mana | Cost$ T | Produced$ G\n\
+                  A:AB$ Mana | Cost$ T | Produced$ G | Amount$ 4 | IsPresent$ Creature.YouCtrl+powerGE4\n";
+    let p = scripted(&c, script, "G");
+    assert_eq!(rock_units(&p), ["G"]);
+    assert!(p.undercounted, "with a big creature it makes four");
+    // Incubation Druid: three of a land's mana with a +1/+1 counter, else one.
+    let c = card("Druid", "Creature — Elf Druid", "{1}{G}", "WUBRG", "");
+    let script = "Name:Druid\nTypes:Creature Elf Druid\nPT:0/2\n\
+                  A:AB$ ManaReflected | Cost$ T | ColorOrType$ Type | Valid$ Land.YouCtrl | Amount$ N | ReflectProperty$ Produce\n\
+                  SVar:Y:Count$Valid Card.Self+counters_GE1_P1P1\nSVar:N:Count$Compare Y GE1.3.1\n";
+    let p = scripted(&c, script, "G");
+    assert_eq!(rock_units(&p).len(), 1, "the lesser amount: one");
+    assert!(p.undercounted, "with a counter it makes three");
+}
+
+#[test]
+fn max_speed_is_never_reached_in_a_goldfish() {
+    // Muraganda Raceway: {C}, or {C}{C} at max speed, which needs opponents losing life.
+    let c = card("Raceway", "Land", "", "C", "");
+    let script = "Name:Raceway\nTypes:Land\nA:AB$ Mana | Cost$ T | Produced$ C\n\
+                  S:Mode$ Continuous | AffectedDefined$ Self | Condition$ MaxSpeed | AddAbility$ ABMana\n\
+                  SVar:ABMana:AB$ Mana | Cost$ T | Produced$ C | Amount$ 2\n";
+    let p = scripted(&c, script, "G");
+    assert!(!p.undercounted, "its speed stays at 1");
+    assert_eq!(p.fidelity, Fidelity::Exact);
+}
+
+#[test]
+fn a_curse_that_turns_a_permanent_into_a_land_isnt_mana_for_the_deck() {
+    // Imprisoned in the Moon: an opponent's permanent becomes a colourless land with "{T}: Add {C}".
+    let c = Card { tagged: true, roles: Role::Ramp.into(), ..card("Moon", "Enchantment — Aura", "{2}{U}", "", "") };
+    let script = "Name:Moon\nTypes:Enchantment Aura\nK:Enchant:Creature,Land,Planeswalker\nSVar:AttachAILogic:Curse\n\
+                  S:Mode$ Continuous | AffectedDefined$ Enchanted | AddType$ Land | RemoveAllAbilities$ True | AddAbility$ ABMana\n\
+                  SVar:ABMana:AB$ Mana | Cost$ T | Produced$ C\n";
+    let p = scripted(&c, script, "U");
+    assert_eq!(p.left_out, Some(crate::profile::LeftOut::Other), "no mana engine for the deck");
+    assert!(!p.undercounted, "the mana is the opponent's");
+}
+
+#[test]
+fn a_basic_land_type_a_card_gives_itself_is_that_types_mana() {
+    // Ashaya, Soul of the Wild: nontoken creatures you control are Forest lands, Ashaya among them.
+    let c = card("Ashaya", "Legendary Creature — Elemental", "{3}{G}{G}", "", "");
+    let script = "Name:Ashaya\nTypes:Legendary Creature Elemental\nPT:*/*\n\
+                  S:Mode$ Continuous | Affected$ Creature.!token+YouCtrl | AddType$ Forest & Land\n";
+    let p = scripted(&c, script, "G");
+    assert!(matches!(effect(&p), Effect::Rock { next_turn: true, .. }), "a G rock from next turn: {p:?}");
+    assert_eq!(rock_units(&p), ["G"]);
+    assert!(p.undercounted, "the deck's other creatures tap for G too");
+    // Urborg, Tomb of Yawgmoth: each land is a Swamp, itself among them; the others get a colour.
+    let c = card("Urborg", "Legendary Land", "", "B", "");
+    let script = "Name:Urborg\nTypes:Legendary Land\nS:Mode$ Continuous | Affected$ Land | AddType$ Swamp\n";
+    let p = scripted(&c, script, "B");
+    assert_eq!(units(&land(&p).units), ["B"]);
+    assert!(!p.undercounted, "colours aren't more mana");
+}
+
+#[test]
+fn a_land_search_as_it_enters_that_waits_on_opponents_is_noted() {
+    // Knight of the White Orchid: a Plains only if an opponent controls more lands, as one often does.
+    let c = card("Knight", "Creature — Human Knight", "{W}{W}", "", "");
+    let script = "Name:Knight\nTypes:Creature Human Knight\nPT:2/2\n\
+                  T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigChange | CheckSVar$ Y | SVarCompare$ GTX\n\
+                  SVar:TrigChange:DB$ ChangeZone | Origin$ Library | Destination$ Battlefield | ChangeType$ Card.Plains | ChangeNum$ 1\n\
+                  SVar:X:Count$Valid Land.YouCtrl\nSVar:Y:PlayerCountOpponents$HighestValid Land.YouCtrl\n";
+    let p = scripted(&c, script, "W");
+    assert!(matches!(effect(&p), Effect::LandRamp { to_battlefield: 1, .. }), "{p:?}");
+    assert_eq!(p.fidelity, Fidelity::Approximate("a search that waits for something counted as always happening"));
+}
+
+#[test]
+fn a_rummage_or_a_wheel_on_a_trigger_nets_nothing() {
+    // Hazoret's Monument: whenever you cast a creature spell, you may discard a card to draw one.
+    let rummage = "T:Mode$ SpellCast | ValidCard$ Creature | ValidActivatingPlayer$ You | Execute$ TrigDiscard | TriggerZones$ Battlefield\n\
+                   SVar:TrigDiscard:AB$ Draw | Defined$ You | NumCards$ 1 | Cost$ Discard<1/Card>\n";
+    assert_eq!(draw_read("Legendary Artifact", "{3}", rummage), Effect::Other, "Hazoret's Monument");
+    // Narset, Jeskai Waymaster: at your end step, discard your hand and draw that many.
+    let wheel = "T:Mode$ Phase | Phase$ End of Turn | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ TrigDraw\n\
+                 SVar:TrigDraw:AB$ Draw | Cost$ Discard<1/Hand> | NumCards$ X\n";
+    assert_eq!(draw_read("Legendary Creature — Human Monk", "{U}{R}{W}", wheel), Effect::Other, "Narset");
+}
+
+#[test]
+fn draws_that_need_opponents_to_act_or_choose_dont_happen() {
+    // Smuggler's Share: a card for each opponent who drew two or more this turn.
+    let share = "T:Mode$ Phase | Phase$ End of Turn | TriggerZones$ Battlefield | Execute$ TrigDraw\n\
+                 SVar:TrigDraw:DB$ Draw | NumCards$ X\nSVar:X:PlayerCountOpponents$ConditionGE2 CardsDrawn\n";
+    assert_eq!(draw_read("Enchantment", "{2}{W}", share), Effect::Other, "Smuggler's Share");
+    // Seize the Spotlight: a card for each opponent who chooses fortune.
+    let seize = "A:SP$ GenericChoice | Defined$ Opponent | Choices$ Fame,Fortune | TempRemember$ Chooser | SubAbility$ DBFortune\n\
+                 SVar:Fame:DB$ Pump | Defined$ Remembered | NoteCards$ Self | NoteCardsFor$ Fame\n\
+                 SVar:Fortune:DB$ Pump | Defined$ Remembered | NoteCards$ Self | NoteCardsFor$ Fortune\n\
+                 SVar:DBFortune:DB$ RepeatEach | RepeatPlayers$ Player.NotedForFortune | RepeatSubAbility$ DBDraw\n\
+                 SVar:DBDraw:DB$ Draw\n";
+    assert_eq!(draw_read("Sorcery", "{2}{R}", seize), Effect::Other, "Seize the Spotlight");
+    // Imposing Grandeur: each player, the deck among them, may discard their hand and draw.
+    let grandeur = seize.replace("Defined$ Opponent", "Defined$ Player");
+    assert_eq!(draw_read("Sorcery", "{2}{R}", &grandeur), Effect::Draw { cards: 1 }, "the deck chooses for itself");
+}
+
+#[test]
+fn spell_steps_that_put_cards_into_hand_without_draw_are_counted() {
+    // Ad Nauseam: the top card into hand, repeated as often as you like.
+    let nauseam = "A:SP$ Repeat | RepeatSubAbility$ DBDig | RepeatOptional$ True\n\
+                   SVar:DBDig:DB$ Dig | DigNum$ 1 | Reveal$ True | ChangeNum$ All | ChangeValid$ Card | DestinationZone$ Hand\n";
+    assert_eq!(draw_read("Instant", "{3}{B}{B}", nauseam), Effect::Draw { cards: 3 }, "Ad Nauseam");
+    // Hoarder's Greed: draw two, repeated while you win a clash; the repeats aren't counted.
+    let greed = "A:SP$ Repeat | RepeatCheckSVar$ CheckRepeat | RepeatSVarCompare$ GT0 | RepeatSubAbility$ DBDraw\n\
+                 SVar:DBDraw:DB$ Draw | Defined$ You | NumCards$ 2\n";
+    assert_eq!(draw_read("Sorcery", "{5}{B}", greed), Effect::Draw { cards: 2 }, "once, whatever a clash decides");
+    // Fact or Fiction: five revealed, an opponent splits them, one pile into hand.
+    let fof = "A:SP$ PeekAndReveal | PeekAmount$ 5 | RememberRevealed$ True | SubAbility$ DBTwoPiles\n\
+               SVar:DBTwoPiles:DB$ TwoPiles | Defined$ You | DefinedCards$ Remembered | Separator$ Opponent | ChosenPile$ DBHand | UnchosenPile$ DBGrave\n\
+               SVar:DBHand:DB$ ChangeZone | Defined$ Remembered | Origin$ Library | Destination$ Hand\n\
+               SVar:DBGrave:DB$ ChangeZone | Defined$ Remembered | Origin$ Library | Destination$ Graveyard\n";
+    assert_eq!(draw_read("Instant", "{3}{U}", fof), Effect::Draw { cards: 2 }, "Fact or Fiction: about half");
+    // Smuggler's Surprise's first mode: mill four, up to two creatures or lands of them into hand.
+    let mill = |n: u32| {
+        format!(
+            "A:SP$ Mill | NumCards$ {n} | RememberMilled$ True | SubAbility$ DBChangeZone\n\
+             SVar:DBChangeZone:DB$ ChangeZone | Origin$ Graveyard,Exile | Destination$ Hand | ChangeNum$ 2 | ChangeType$ Creature.IsRemembered,Land.IsRemembered\n"
+        )
+    };
+    assert_eq!(draw_read("Instant", "{G}", &mill(4)), Effect::Draw { cards: 2 }, "two of four milled");
+    // Leyline Dowser: {1}, {T}: mill a card, into hand if it's an instant or sorcery.
+    let dowser = "A:AB$ Mill | Cost$ 1 T | NumCards$ 1 | Defined$ You | RememberMilled$ True | SubAbility$ DBChangeZone\n\
+                  SVar:DBChangeZone:DB$ ChangeZone | Origin$ Graveyard,Exile | Destination$ Hand | ChangeType$ Instant.IsRemembered,Sorcery.IsRemembered\n";
+    assert_eq!(
+        draw_read("Artifact Creature — Golem", "{2}", dowser),
+        Effect::Other,
+        "one card is more often not the type"
+    );
+}

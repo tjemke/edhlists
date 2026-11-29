@@ -138,9 +138,10 @@ search for a land (Wayfarer's Bauble's `{2}`). Usually 0.
   goldfish doesn't play: effect `"other"` (or the draw it also has), `not_played` per roles,
   `left_out` `"engine"`.
 - **Not draws on a permanent**: exiling cards to play them ("exile the top card; you may play it
-  this turn") and revealing cards to keep those of a type (Coiling Oracle, Wrenn and Seven's +1,
-  Goblin Ringleader) are not draws and not land ramp: effect `"other"`. On a non-permanent with the
-  Draw role they are `{"draw": 1}` (below).
+  this turn") and revealing cards to keep *all* those of a type (Coiling Oracle, Wrenn and Seven's
+  +1, Goblin Ringleader) are not draws and not land ramp: effect `"other"`. On a non-permanent with
+  the Draw role they are `{"draw": 1}` (below). Taking one card, even one of a type, from the top
+  N into hand is a draw (fourth audit, below).
 - **Draw triggers that need something the goldfish doesn't do** are not engines: gaining life,
   discarding, sacrificing, a creature dying, attacking, combat damage, an opponent's action,
   Treasure. Triggers on casting your spells of a kind, or your creatures or lands entering, are
@@ -173,7 +174,8 @@ search for a land (Wayfarer's Bauble's `{2}`). Usually 0.
 - **Several effects**: rock first, then land ramp, then draw.
 - **Adventures, omens, prepare cards**: read the main (first) face only. A land with an adventure
   side is just the land (`spell: null`).
-- **`undercounted`** only on cards read as a land or a rock.
+- **`undercounted`** marks mana given to other permanents even on a card that isn't read as a rock
+  (fourth audit, below).
 - **Land ramp's activation** is counted in both `activation` and `extra`.
 - **`back_face`** only for a land back of a spell front (not a pathway's second land face).
 - **A land that taps for mana and can also sacrifice itself to search**: if the search costs no mana
@@ -191,9 +193,9 @@ search for a land (Wayfarer's Bauble's `{2}`). Usually 0.
   counters on the card, life with no tap (Treasonous Ogre), or nothing at all (Vivi Ornitier).
 - **Lands put only into your hand** (Liliana of the Dark Realms, Archaeomancer's Map, Vorinclex)
   aren't land ramp: `"other"`, with `not_played` `"Ramp"`.
-- **Searches that don't count as land ramp:** a repeating land-search trigger (Karametra), a search
-  gated on an opponent having more lands (it never happens in a goldfish), and lands found per
-  opponent (Tempt with Discovery: none). Kicker is read unkicked, and a larger count under a
+- **Searches that don't count as land ramp:** a repeating land-search trigger (Karametra) and lands
+  found per opponent (Tempt with Discovery: none). (A search gated on an opponent having more lands
+  counts as happening: fourth audit, below.) Kicker is read unkicked, and a larger count under a
   condition (Entish Restoration) isn't taken.
 - **Conditions a goldfish never meets:** max speed is never reached; a counter put on in the
   opening hand (Gemstone Caverns' luck counter) isn't there; mana from revealed cards (Selvala)
@@ -203,11 +205,12 @@ search for a land (Wayfarer's Bauble's `{2}`). Usually 0.
   `undercounted: true` when others get it too (Rishkar, Gemhide Sliver, Inga and Esika).
 - **Revealing a creature type to enter untapped** (Temple of the Dragon Queen) uses the snarl form,
   `{"untapped if you reveal": [...]}`.
-- **A permanent's per-turn card advantage that doesn't say "draw"** (Bolas's Citadel, Ripples of
-  Undeath, Chimil's discover) is `"other"`.
+- **A permanent's per-turn card advantage that is cast or played rather than put into hand**
+  (Bolas's Citadel, Chimil's discover) is `"other"`. (Cards put into hand count: fourth audit,
+  below.)
 - **A draw ability usable every turn is a `"draw engine"`**, even when `not_played` is `"Ramp"`
   (Black Market Connections, Gleaming Splendor).
-- **Cycling on a spell** is `{"draw": 1}`. **A Class level-up draw** isn't counted. **An extra land
+- **Cycling on an instant or sorcery** is `{"draw": 1}`; cycling on a permanent isn't counted. **A Class level-up draw** isn't counted. **An extra land
   drop** is `left_out` `"engine"`.
 
 ## Rulings from the third audit, 2026-11-25 (apply these)
@@ -249,6 +252,53 @@ search for a land (Wayfarer's Bauble's `{2}`). Usually 0.
   Lantern: false); mana given to other creatures (Esika) or more mana while something holds
   (Ugin's Labyrinth's CC with a card exiled, Orochi Merge-Keeper modified) is (true). A fixed
   amount under a condition counts the lesser one (Ugin's Labyrinth: C).
+
+## Rulings from the fourth audit, 2026-11-29 (apply these)
+
+- **Cycling on a permanent** (creature, artifact, enchantment: Shark Typhoon, Archfiend of Ifnir)
+  isn't counted, because the goldfish casts it. "Cycling on a spell" means an instant or sorcery.
+- **`undercounted` marks mana given to other permanents**, even on a card that isn't read as a rock
+  (Cryptolith Rite, Jaheira, Paradise Mantle, Elven Chorus, Goldspan Dragon's Treasures: true).
+  Mana a curse gives an opponent's permanent (Imprisoned in the Moon, Utopia Vow) isn't: false,
+  `left_out` `"other"`.
+- **A basic land type a card gives itself is that type's mana**: Ashaya, Soul of the Wild ("nontoken
+  creatures you control are Forest lands") is a G rock, `from_next_turn`, `undercounted: true`;
+  Urborg, Tomb of Yawgmoth makes B, `undercounted: false` (colours given to lands aren't more).
+- **More mana while something holds is `undercounted: true`**, including an ability that needs a
+  creature of power 4 (Fanatic of Rhonas: G) and "three instead with a counter" (Incubation Druid).
+  Max speed is never reached, so mana at max speed isn't more (Muraganda Raceway: false).
+- **A search gated on an opponent having more lands counts as happening** (in a pod someone often
+  has more): Knight of the White Orchid, Loyal Warhound and Claim Jumper are land ramp, noted.
+- **Card advantage from the library's top on a permanent**: putting a card from the top into your
+  hand every turn is a `"draw engine"` (Dark Confidant; Ripples of Undeath's milled card for {1}
+  and 3 life). Taking one card, even one of a type, from the top N as a permanent enters is
+  `{"draw": 1}` (Satyr Wayfinder, Growing Rites of Itlimoc). Only revealing and keeping *all*
+  cards of a type is no draw (Coiling Oracle). Milling a single card and keeping it only if it's
+  of a type (Leyline Dowser) is no draw; from three or more milled it is.
+- **Milling a card as part of a mana ability's cost** costs nothing (The Warring Triad, Millikin).
+- **A land's filter that nets nothing** adds its kinds to the {C} unit, whatever it takes in, with no
+  `with_lands` (Cascading Cataracts: `["WUBRGC"]`).
+- **A transforming card is read by its front face only**, including a Saga that flips (The Legend
+  of Kyoshi: chapter I's draw, 3).
+- **Tokens a card makes and gives a mana ability** are other permanents, not a rock (Springleaf
+  Parade, Jaheira): `"other"`, Ramp, `left_out` `"engine"`.
+- **Sensei's Divining Top** nets no card (it goes back on top): `"other"`.
+- **Opponent-chosen draws take the other outcome**: Combustible Gearhulk, Palantír of Orthanc,
+  Seize the Spotlight's fortune and Tempt with Bunnies' offer give no extra cards; Trade Secrets
+  isn't repeated. A choice each player makes, you among them (Imposing Grandeur), takes yours.
+- **An ability that taps or untaps other permanents** (Halo Fountain, Cryptbreaker) isn't a draw
+  engine. An untap trigger that only follows the card's own discard ability (Key to the City) nets
+  nothing.
+- **A rummage or a wheel on a permanent nets nothing**: "you may discard a card. If you do, draw a
+  card" on a trigger (Hazoret's Monument, Artist's Talent) and "discard your hand, then draw that
+  many" (Narset, Jeskai Waymaster; Jace's Archivist; Clive) are `"other"`.
+- **A draw ability usable every turn stays a draw engine** even when the same card's mana isn't a
+  rock (Selvala, Explorer Returned's parley).
+- **Repeats**: "repeat this process any number of times" counts three times (Ad Nauseam:
+  `{"draw": 3}`); one repeated while a clash is won counts once (Hoarder's Greed: 2).
+- **Piles an opponent splits** put about half the revealed cards into hand (Fact or Fiction: 2).
+- **Open:** whether a draw the card sets off itself through life paid or its own bounce repeats
+  (Vilis, Broker of Blood; Dour Port-Mage). The goldfish reads both as `"other"` for now.
 
 ## Fields you're unsure of
 

@@ -21,6 +21,15 @@ What changed in each version, newest first. How versions are numbered: see *Vers
   Merge-Keeper) is marked; a fixed amount under a condition (Ugin's Labyrinth, Ilysian Caryatid)
   counts the lesser one, not as mana that grows, which gives Undermountain Adventurer its {G}{G};
   a Station Planet's or Spacecraft's stationed mana is no longer noted as left out.
+- Fixes from the fourth blind audit: Ashaya, Soul of the Wild is a Forest that taps for G, and
+  Urborg and Yavimaya are read from their scripts; Fanatic of Rhonas's and Incubation Druid's
+  bigger mana is marked as more than counted, max speed's isn't (Muraganda Raceway), and a curse
+  that turns an opponent's permanent into a land (Imprisoned in the Moon, Utopia Vow) is no longer
+  a mana engine. A rummage or a wheel on a trigger nets nothing (Hazoret's Monument, Artist's
+  Talent, Narset), and so does a draw that needs opponents to draw or choose (Smuggler's Share,
+  Seize the Spotlight). Ad Nauseam draws 3, Fact or Fiction's piles 2, and cards milled then put
+  into hand count (Smuggler's Surprise 2, Ripples of Undeath every turn). A land search that waits
+  on an opponent's lands is noted (Knight of the White Orchid).
 
 ## 0.3.11
 

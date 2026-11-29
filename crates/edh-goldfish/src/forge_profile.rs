@@ -237,7 +237,7 @@ impl Reader {
             };
             if line.granted {
                 self.note("mana it gives other permanents left out");
-                self.undercounted = true;
+                self.undercounted |= !line.colour_only;
             }
             if line.needs_counter {
                 self.note("mana it has once it has a counter counted from the start");
@@ -260,7 +260,20 @@ impl Reader {
             self.grows = false;
             let units = if reflected {
                 self.note("mana another land makes counted as any of the deck's colours");
-                vec![self.any]
+                // More while something holds (Incubation Druid: three with a counter): the lesser.
+                let lesser = match param(&p, "Amount").and_then(|v| face.svar(v)) {
+                    Some(x) if x.starts_with("Count$Compare ") => {
+                        self.note("more mana while something holds counted as the lesser amount");
+                        self.undercounted = true;
+                        lesser_of(x)
+                    }
+                    _ => 1,
+                };
+                if lesser == 0 {
+                    skipped = true;
+                    continue;
+                }
+                vec![self.any; lesser]
             } else {
                 match self.produced(&p, face) {
                     Some(Some(u)) => u,
@@ -327,6 +340,7 @@ impl Reader {
                     // with power 4 (Fanatic of Rhonas's {G}{G}{G}{G}): its colours, but no more
                     // than one mana.
                     self.note("mana that waits for something on the battlefield counted as one of its colours");
+                    self.undercounted |= units.len() > 1;
                     always.push(vec![kinds]);
                 }
             }
@@ -363,14 +377,7 @@ impl Reader {
                 // A fixed amount, more while something holds (Ugin's Labyrinth: C, or CC with a
                 // card exiled; Ilysian Caryatid, Leafkin Druid): the lesser, which doesn't grow.
                 Some(x) if x.starts_with("Count$Compare ") => {
-                    let lesser = x
-                        .rsplit(' ')
-                        .next()
-                        .and_then(|t| {
-                            let mut n = t.split('.').skip(1).map(|n| n.parse::<usize>().ok());
-                            Some(n.next()??.min(n.next()??))
-                        })
-                        .unwrap_or(1);
+                    let lesser = lesser_of(x);
                     self.note("more mana while something holds counted as the lesser amount");
                     self.undercounted = true;
                     if lesser == 0 {
@@ -717,6 +724,10 @@ impl Reader {
             if chapter {
                 self.note("a land from a Saga's later chapter counted as coming at once");
             }
+            if entering_waits(face, start) {
+                // Knight of the White Orchid: only if an opponent has more lands, as one often does.
+                self.note("a search that waits for something counted as always happening");
+            }
             return Some(Effect::LandRamp {
                 finds,
                 to_battlefield,
@@ -864,6 +875,13 @@ struct Drawn {
     monarch: bool,
     /// It gives itself to an opponent (Humble Defector), so it draws once.
     gives_itself_away: bool,
+    /// Cards an earlier step milled and remembered (Smuggler's Surprise: four), for a later step
+    /// that returns some of them to hand.
+    milled: Option<i32>,
+    /// Opponents chose (Seize the Spotlight: fame or fortune), not each player.
+    opponents_chose: bool,
+    /// Cards an earlier step revealed (Fact or Fiction: five), for piles made of them.
+    revealed: Option<i32>,
 }
 
 /// What `start` and the steps after it draw: its `SubAbility$` chain, what a trigger it sets up
@@ -904,6 +922,12 @@ fn drawn(face: &Face, start: &str) -> Drawn {
             // Sylvan Library's `Draw<2/You>`.
             d.net += n.split('/').next().and_then(|n| n.parse().ok()).unwrap_or(1);
             d.any = true;
+        }
+        if matches!(p.first(), Some(("AB", _))) {
+            // A trigger's `AB$ Draw | Cost$ Discard<1/Card>` (Hazoret's Monument, Artist's Talent:
+            // a rummage). An activated ability with a discard cost `draw` already won't count as
+            // an engine; a spell's is taken off in `draw`.
+            d.net -= discarded_in_cost(&p);
         }
         match api {
             "Draw" | "Dig" if conditional => d.any = true,
@@ -951,6 +975,58 @@ fn drawn(face: &Face, start: &str) -> Drawn {
             "RepeatEach" if param(&p, "RepeatPlayers") == Some("Player") => {
                 d.players_remembered = true;
                 next.extend(param(&p, "RepeatSubAbility").and_then(|s| face.svar(s)));
+            }
+            // For each opponent who chose it (Seize the Spotlight's fortune): in a goldfish, they
+            // choose the other way.
+            "GenericChoice" if param(&p, "Defined") == Some("Opponent") => d.opponents_chose = true,
+            "RepeatEach"
+                if d.opponents_chose
+                    && param(&p, "RepeatPlayers").is_some_and(|r| r.starts_with("Player.NotedFor")) =>
+            {
+                d.not_yours = true;
+            }
+            // Steps repeated as often as you like (Ad Nauseam): as many times as a typical draw is
+            // cards. Once when repeated while a clash is won (Hoarder's Greed); none when an opponent
+            // chooses how often (Trade Secrets' `MaxRepeat$`), which in a goldfish is never.
+            "Repeat" => {
+                let times = match param(&p, "RepeatCount") {
+                    Some(n) => n.parse().unwrap_or(0),
+                    None if param(&p, "RepeatOptional") == Some("True") => VARIABLE_DRAW,
+                    None if param(&p, "MaxRepeat").is_some() => 0,
+                    None => 1,
+                };
+                if let Some(sub) = param(&p, "RepeatSubAbility").and_then(|s| face.svar(s)).filter(|_| times > 0) {
+                    let sub = drawn(face, sub);
+                    d.net += sub.net * times;
+                    d.any |= sub.any;
+                }
+            }
+            "Mill" if p.iter().any(|(k, _)| *k == "RememberMilled") => {
+                d.milled = Some(param(&p, "NumCards").and_then(|n| n.parse().ok()).unwrap_or(1));
+            }
+            // Some of the cards it milled, put into hand (Smuggler's Surprise: up to two). Only of a
+            // type out of three or more: one card (Leyline Dowser's) is more often not that type.
+            "ChangeZone"
+                if d.milled.is_some_and(|n| n >= 3 || param(&p, "ChangeType") == Some("Card.IsRemembered"))
+                    && param(&p, "Origin").is_some_and(|o| o.split(',').any(|z| z == "Graveyard"))
+                    && param(&p, "Destination") == Some("Hand") =>
+            {
+                d.net += amount(face, param(&p, "ChangeNum"), d.remembered);
+                d.any = true;
+            }
+            "PeekAndReveal" | "RevealTop" => {
+                d.revealed = param(&p, "PeekAmount").or(param(&p, "NumCards")).and_then(|n| n.parse().ok());
+            }
+            // An opponent splits what it revealed into two piles, one of them put into hand (Fact or
+            // Fiction): about half of them.
+            // Only some of the pile (Phyrexian Portal: one card of it).
+            "TwoPiles" => {
+                let chosen = param(&p, "ChosenPile").and_then(|c| face.svar(c)).map(params);
+                if let Some(c) = chosen.filter(|c| param(c, "Destination") == Some("Hand")) {
+                    let half = d.revealed.map_or(2, |n| n / 2);
+                    d.net += param(&c, "ChangeNum").and_then(|n| n.parse().ok()).map_or(half, |n: i32| n.min(half));
+                    d.any = true;
+                }
             }
             // Brainstorm puts two back, Scroll Rack exiles them first; not when paying life keeps
             // them (Sylvan Library).
@@ -1095,6 +1171,9 @@ fn amount(face: &Face, n: Option<&str>, remembered: Option<i32>) -> i32 {
         // An svar, or the count itself (`Remembered$Amount/Plus.1`).
         Some(var) => match face.svar(var).or(var.contains('$').then_some(var)) {
             Some("Count$xPaid") => 2,
+            // Opponents who did something this turn (Smuggler's Share: drew two or more): a
+            // goldfish's opponents do nothing.
+            Some(x) if x.starts_with("PlayerCountOpponents$Condition") => 0,
             Some(x)
                 if (x.starts_with("Count$RememberedSize") || x.starts_with("Remembered$Amount"))
                     && remembered.is_some() =>
@@ -1112,12 +1191,16 @@ fn amount(face: &Face, n: Option<&str>, remembered: Option<i32>) -> i32 {
     }
 }
 
-/// Cards discarded to cast it (`Discard<1/Card>`).
+/// Cards discarded to cast it (`Discard<1/Card>`; a hand, `Discard<1/Hand>`, is about three).
 fn discarded_in_cost(p: &[(&str, &str)]) -> i32 {
     param(p, "Cost").map_or(0, |c| {
         c.split_whitespace()
             .filter_map(|t| t.strip_prefix("Discard<"))
-            .map(|n| n.split('/').next().and_then(|n| n.parse::<i32>().ok()).unwrap_or(1))
+            .map(|n| match n.trim_end_matches('>').split('/').collect::<Vec<_>>()[..] {
+                [_, "Hand", ..] => VARIABLE_DRAW,
+                [n, ..] => n.parse::<i32>().unwrap_or(1),
+                [] => 1,
+            })
             .sum()
     })
 }
@@ -1172,7 +1255,11 @@ fn left_out(script: &Script) -> LeftOut {
             // Autogenerator), or given to other permanents (Cryptolith Rite; not an opponent's
             // permanent an Aura turns into a land, Imprisoned in the Moon).
             || l.contains("DB$ Mana")
-            || (l.starts_with("S:") && l.contains("AddAbility$") && !l.contains("EnchantedBy") && !l.contains("AttachedBy"))
+            || (l.starts_with("S:")
+                && l.contains("AddAbility$")
+                && !l.contains("EnchantedBy")
+                && !l.contains("AttachedBy")
+                && !(l.contains("AffectedDefined$ Enchanted") && script.faces.iter().any(curse)))
     });
     let one_shot = || {
         lines().any(|l| {
@@ -1189,6 +1276,11 @@ fn left_out(script: &Script) -> LeftOut {
     } else {
         LeftOut::Other
     }
+}
+
+/// An Aura Forge's AI puts on an opponent's permanent (`SVar:AttachAILogic:Curse`).
+fn curse(face: &Face) -> bool {
+    face.svar("AttachAILogic") == Some("Curse")
 }
 
 /// What a land does about lands as it enters.
@@ -1350,6 +1442,17 @@ impl Cost {
     }
 }
 
+/// The lesser of a `Count$Compare` count's two amounts (`Count$Compare Y GE1.3.1`: 1).
+fn lesser_of(svar: &str) -> usize {
+    svar.rsplit(' ')
+        .next()
+        .and_then(|t| {
+            let mut n = t.split('.').skip(1).map(|n| n.parse::<usize>().ok());
+            Some(n.next()??.min(n.next()??))
+        })
+        .unwrap_or(1)
+}
+
 /// The value of a count that's one thing when kicked (or a condition holds) and another when not:
 /// `Count$Kicked.2.1` and `Count$Compare Y GE2.3.2` are 1 and 2.
 fn unkicked(svar: &str) -> Option<u8> {
@@ -1383,6 +1486,9 @@ struct ManaLine<'a> {
     granted: bool,
     /// Given to those with a counter, which it can give itself (Rishkar, Peema Renegade).
     needs_counter: bool,
+    /// A land type given to lands, itself among them (Urborg, Tomb of Yawgmoth: each land is a
+    /// Swamp): the others get a colour, not more mana.
+    colour_only: bool,
 }
 
 /// What a land's own fetch costs in mana (`A:AB$ ChangeZone | Cost$ 2 T Sac<1/CARDNAME> | Origin$
@@ -1440,6 +1546,17 @@ fn copies_tapped(face: &Face) -> bool {
     land_copy(face).is_some_and(|step| param(&params(step), "IntoPlayTapped") == Some("True"))
 }
 
+/// The mana ability a basic land type gives.
+fn basic_mana(t: BasicLandType) -> &'static str {
+    match t {
+        BasicLandType::Plains => "AB$ Mana | Cost$ T | Produced$ W",
+        BasicLandType::Island => "AB$ Mana | Cost$ T | Produced$ U",
+        BasicLandType::Swamp => "AB$ Mana | Cost$ T | Produced$ B",
+        BasicLandType::Mountain => "AB$ Mana | Cost$ T | Produced$ R",
+        BasicLandType::Forest => "AB$ Mana | Cost$ T | Produced$ G",
+    }
+}
+
 /// Mana a static ability gives that the reader leaves out, by whom it goes to.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Granted {
@@ -1466,8 +1583,14 @@ fn granted_mana(face: &Face) -> Option<Granted> {
                 return None;
             }
             let affected = param(&p, "Affected").unwrap_or("");
+            // Max speed: a goldfish's opponents lose no life, so its speed stays at 1.
+            if param(&p, "Condition") == Some("MaxSpeed") {
+                return None;
+            }
             match param(&p, "AffectedDefined") {
                 Some("Self") if stations && affected.contains("counters_GE") => None,
+                // An opponent's permanent a curse turns into a land (Imprisoned in the Moon).
+                Some("Enchanted") if curse(face) => None,
                 // Its own ability under a condition; `Card.Self` alone is read with its own.
                 Some("Self") => Some(Granted::Itself),
                 // Abundant Growth, Enchant land.
@@ -1484,7 +1607,7 @@ fn granted_mana(face: &Face) -> Option<Granted> {
 /// The face's mana abilities: its `A:` lines, and those its `S:Mode$ Continuous` abilities give
 /// to permanents it is one of.
 fn mana_lines<'a>(face: &'a Face, types: &Types, type_line: &str) -> Vec<ManaLine<'a>> {
-    let own = |ability| ManaLine { ability, granted: false, needs_counter: false };
+    let own = |ability| ManaLine { ability, granted: false, needs_counter: false, colour_only: false };
     let mut lines: Vec<ManaLine> = face.lines_with("A").map(own).collect();
     let words: Vec<&str> = type_line.split_whitespace().collect();
     for line in face.lines_with("S") {
@@ -1494,7 +1617,19 @@ fn mana_lines<'a>(face: &'a Face, types: &Types, type_line: &str) -> Vec<ManaLin
         {
             continue;
         }
-        let (Some(affected), Some(added)) = (param(&p, "Affected"), param(&p, "AddAbility")) else { continue };
+        let Some(affected) = param(&p, "Affected") else { continue };
+        // A basic land type given to permanents it is one of (Ashaya, Soul of the Wild: nontoken
+        // creatures you control are Forest lands) is that type's mana ability.
+        let typed: Vec<&'static str> = param(&p, "AddType")
+            .unwrap_or("")
+            .split('&')
+            .filter_map(|t| BasicLandType::from_code(t.trim()))
+            .map(basic_mana)
+            .collect();
+        let added = param(&p, "AddAbility");
+        if added.is_none() && typed.is_empty() {
+            continue;
+        }
         // `Creature.YouCtrl`, `Ally.YouCtrl`, `Sliver`, `Creature.YouCtrl+HasCounters`, `Card.Self`,
         // `Creature.Sliver+YouCtrl` (a subtype it has).
         let mut covers_itself = None;
@@ -1507,17 +1642,24 @@ fn mana_lines<'a>(face: &'a Face, types: &Types, type_line: &str) -> Vec<ManaLin
             // One counter (`counters_GE1_P1P1`), not a Planet's twelve (`counters_GE12_CHARGE`).
             let one_counter = |p: &str| p == "counters_GE1" || p.starts_with("counters_GE1_");
             let counter = props.iter().any(|p| *p == "HasCounters" || one_counter(p));
-            let fits = props
-                .iter()
-                .all(|p| matches!(*p, "YouCtrl" | "Self" | "HasCounters") || one_counter(p) || words.contains(p));
+            let fits = props.iter().all(|p| {
+                matches!(*p, "YouCtrl" | "Self" | "HasCounters" | "!token") || one_counter(p) || words.contains(p)
+            });
             if is_one && fits {
                 covers_itself = Some(counter);
                 break;
             }
         }
         if let Some(needs_counter) = covers_itself {
-            let granted = |ability| ManaLine { ability, granted: true, needs_counter };
-            lines.extend(added.split('&').filter_map(|n| face.svar(n.trim())).map(granted));
+            let granted = |ability| ManaLine { ability, granted: true, needs_counter, colour_only: false };
+            lines.extend(added.unwrap_or("").split('&').filter_map(|n| face.svar(n.trim())).map(granted));
+            let colour_only = types.is(CardType::Land);
+            lines.extend(typed.into_iter().map(|ability| ManaLine {
+                ability,
+                granted: true,
+                needs_counter,
+                colour_only,
+            }));
         }
     }
     lines
@@ -1534,6 +1676,18 @@ fn self_entering(face: &Face) -> Vec<&str> {
             entering.then(|| face.svar(param(&p, "Execute")?)).flatten()
         })
         .collect()
+}
+
+/// Whether the trigger that does `exec` as this face enters waits for something on the game
+/// (`CheckSVar$`: an opponent with more lands).
+fn entering_waits(face: &Face, exec: &str) -> bool {
+    face.lines_with("T").any(|line| {
+        let p = params(line);
+        p.first() == Some(&("Mode", "ChangesZone"))
+            && param(&p, "ValidCard") == Some("Card.Self")
+            && param(&p, "CheckSVar").is_some()
+            && param(&p, "Execute").and_then(|e| face.svar(e)) == Some(exec)
+    })
 }
 
 /// What this face's triggers do when it's cast (Sowing Mycospawn), unkicked.
