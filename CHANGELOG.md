@@ -3,6 +3,25 @@
 What changed in each version, newest first. How versions are numbered: see *Versioning* in
 `AGENTS.md`.
 
+## 0.3.12
+
+- The mana goldfish reads the draw the third blind audit found it missed: becoming the monarch is
+  a card every turn (every Court, Queen Marchesa, Palace Jailer); a draw a card sets off itself
+  repeats (Call of the Ring, Fathom Mage); a card sacrificed for mana that draws as it dies draws
+  once (Chromatic Star, the Spellbombs, the Implements); one that gives itself to an opponent draws
+  once (Humble Defector). Cards discarded and drawn back "that many" net nothing (Daretti, Scrap
+  Savant; Brass's Tunnel-Grinder nets one), and a choice between a draw and something else counts
+  the better one, not both, unless it waits on opponents or on this turn (Heaven Sent,
+  Gravelighter).
+- Settled by the audit's rulings: revealing cards and keeping those of a type isn't a draw on a
+  permanent (Wrenn and Seven's +1, Goblin Ringleader), and a cascade isn't one at all (Call Forth
+  the Tempest).
+- A mana card's "makes more than counted" mark and note are right in more places: mana given to
+  other creatures (Esika, Cryptolith Rite) or to itself while something holds (Orochi
+  Merge-Keeper) is marked; a fixed amount under a condition (Ugin's Labyrinth, Ilysian Caryatid)
+  counts the lesser one, not as mana that grows, which gives Undermountain Adventurer its {G}{G};
+  a Station Planet's or Spacecraft's stationed mana is no longer noted as left out.
+
 ## 0.3.11
 
 - A `Power*` column next to Power, in the browser and `--plain`: the power level with each land

@@ -1527,3 +1527,148 @@ fn an_x_spell_cast_with_the_mana_left_draws_what_it_draws() {
         b.capacity[7]
     );
 }
+
+#[test]
+fn becoming_the_monarch_is_a_card_every_turn() {
+    // Court of Grace, Queen Marchesa: no opponent takes the crown from a goldfish.
+    let court = "T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigMonarch\n\
+                 SVar:TrigMonarch:DB$ BecomeMonarch\n";
+    assert_eq!(draw_read("Enchantment", "{1}{W}{W}", court), Effect::Engine);
+}
+
+#[test]
+fn a_draw_the_card_sets_off_itself_repeats() {
+    // Call of the Ring: each upkeep the Ring tempts you, and its own trigger draws for 2 life.
+    let ring = "T:Mode$ Phase | Phase$ Upkeep | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ TrigTempt\n\
+                SVar:TrigTempt:DB$ RingTemptsYou\n\
+                T:Mode$ RingTemptsYou | ValidCard$ Creature.YouCtrl | TriggerZones$ Battlefield | Execute$ TrigDraw\n\
+                SVar:TrigDraw:AB$ Draw | Cost$ PayLife<2>\n";
+    assert_eq!(draw_read("Enchantment", "{1}{B}", ring), Effect::Engine, "Call of the Ring");
+    // Fathom Mage: Evolve's counters set off its draw.
+    let mage = "K:Evolve\n\
+                T:Mode$ CounterAdded | ValidCard$ Card.Self | TriggerZones$ Battlefield | CounterType$ P1P1 | Execute$ FathomDraw | OptionalDecider$ You\n\
+                SVar:FathomDraw:DB$ Draw | Defined$ You | NumCards$ 1\n";
+    assert_eq!(draw_read("Creature — Human Wizard", "{2}{G}{U}", mage), Effect::Engine, "Fathom Mage");
+    let no_evolve = mage.replace("K:Evolve\n", "");
+    assert_eq!(
+        draw_read("Creature — Human Wizard", "{2}{G}{U}", &no_evolve),
+        Effect::Other,
+        "nothing puts counters on it"
+    );
+}
+
+#[test]
+fn a_draw_that_gives_the_card_to_an_opponent_is_once() {
+    // Humble Defector: draw two, then an opponent gains control of it.
+    let defector = "A:AB$ Draw | Cost$ T | NumCards$ 2 | SubAbility$ DBGainControl | PlayerTurn$ True\n\
+                    SVar:DBGainControl:DB$ GainControl | Defined$ Self | ValidTgts$ Opponent\n";
+    assert_eq!(draw_read("Creature — Human Rogue", "{1}{R}", defector), Effect::Draw { cards: 2 });
+}
+
+#[test]
+fn a_card_sacrificed_for_mana_that_draws_as_it_dies_draws_once() {
+    // Chromatic Star: sacrificed for mana; when it goes to the graveyard, draw a card.
+    let star = "A:AB$ Mana | Cost$ 1 T Sac<1/CARDNAME> | Produced$ Any\n\
+                T:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Graveyard | ValidCard$ Card.Self | Execute$ TrigDraw\n\
+                SVar:TrigDraw:DB$ Draw | Defined$ TriggeredCardController | NumCards$ 1\n";
+    assert_eq!(draw_read("Artifact", "{1}", star), Effect::Draw { cards: 1 });
+    let unsacrificed = star.replace(" Sac<1/CARDNAME>", "");
+    assert_eq!(draw_read("Artifact", "{1}", &unsacrificed), Effect::Other, "it needs a way to the graveyard");
+}
+
+#[test]
+fn cards_discarded_and_drawn_back_plus_one_net_one() {
+    // Brass's Tunnel-Grinder: discard any number, draw that many plus one.
+    let grinder = "T:Mode$ ChangesZone | ValidCard$ Card.Self | Origin$ Any | Destination$ Battlefield | Execute$ TrigDiscard\n\
+                   SVar:TrigDiscard:DB$ Discard | AnyNumber$ True | Optional$ True | Mode$ TgtChoose | RememberDiscarded$ True | SubAbility$ DBDraw\n\
+                   SVar:DBDraw:DB$ Draw | Defined$ You | NumCards$ Remembered$Amount/Plus.1\n";
+    assert_eq!(draw_read("Legendary Artifact", "{2}{R}", grinder), Effect::Draw { cards: 1 });
+}
+
+#[test]
+fn revealing_cards_and_keeping_those_of_a_type_isnt_a_draw() {
+    // Wrenn and Seven's +1: lands from the top four into hand, the rest into the graveyard.
+    let wrenn = "A:AB$ Dig | Cost$ AddCounter<1/LOYALTY> | Planeswalker$ True | DigNum$ 4 | Reveal$ True | ChangeNum$ All | ChangeValid$ Land | DestinationZone2$ Graveyard\n";
+    assert_eq!(draw_read("Legendary Planeswalker — Wrenn", "{3}{G}{G}", wrenn), Effect::Other);
+}
+
+#[test]
+fn a_cascade_isnt_a_draw() {
+    // Call Forth the Tempest: its cascades' cards are cast, not put into hand.
+    let c = Card {
+        tagged: true,
+        roles: Role::Draw.into(),
+        ..card(
+            "Tempest",
+            "Sorcery",
+            "{5}{R}{R}{R}",
+            "",
+            "Cascade, cascade\nCall Forth the Tempest deals damage to each creature your opponents control.",
+        )
+    };
+    let script = "Name:Tempest\nTypes:Sorcery\nK:Cascade\nK:Cascade\nA:SP$ DamageAll | NumDmg$ 3 | ValidCards$ Creature.OppCtrl\n";
+    assert_eq!(effect(&scripted(&c, script, "R")), &Effect::Other);
+}
+
+#[test]
+fn a_branch_draws_its_better_way_unless_that_waits_on_opponents() {
+    // Behold the Unspeakable-like: four with one card or fewer in hand, else two.
+    let script = "A:SP$ Branch | BranchConditionSVar$ X | BranchConditionSVarCompare$ LE1 | TrueSubAbility$ Four | FalseSubAbility$ Two\n\
+                  SVar:Four:DB$ Draw | NumCards$ 4\nSVar:Two:DB$ Draw | NumCards$ 2\nSVar:X:Count$ValidHand Card.YouOwn\n";
+    assert_eq!(draw_read("Sorcery", "{4}{U}", script), Effect::Draw { cards: 4 }, "the better branch, not both");
+    // Heaven Sent: seven only with an opponent at 0 life.
+    let heaven = script.replace("Count$ValidHand Card.YouOwn", "PlayerCountOpponents$LowestLifeTotal");
+    assert_eq!(draw_read("Sorcery", "{4}{U}", &heaven), Effect::Draw { cards: 2 }, "an opponent at 0 life never comes");
+    // Gravelighter: a draw only if a creature died this turn.
+    let died =
+        script.replace("Count$ValidHand Card.YouOwn", "Count$ThisTurnEntered_Graveyard_from_Battlefield_Creature");
+    assert_eq!(draw_read("Sorcery", "{4}{U}", &died), Effect::Draw { cards: 2 }, "nothing dies in a goldfish");
+}
+
+#[test]
+fn a_fixed_amount_under_a_condition_is_the_lesser_and_doesnt_grow() {
+    // Ugin's Labyrinth: {C}, or {C}{C} with a card exiled with it.
+    let c = card("Labyrinth", "Land", "", "C", "");
+    let script = "Name:Labyrinth\nTypes:Land\nA:AB$ Mana | Cost$ T | Produced$ C | Amount$ X\n\
+                  SVar:X:Count$Compare Y GE1.2.1\nSVar:Y:Count$ValidExile Card.ExiledWithSource\n";
+    let p = scripted(&c, script, "G");
+    assert_eq!(units(&land(&p).units), ["C"]);
+    assert!(p.undercounted, "it makes two with a card exiled");
+    assert_eq!(
+        p.fidelity,
+        Fidelity::Approximate("more mana while something holds counted as the lesser amount"),
+        "not mana that grows with the board"
+    );
+}
+
+#[test]
+fn mana_given_to_other_creatures_or_to_itself_under_a_condition_is_more_mana() {
+    // Esika, God of the Tree: other legendary creatures you control tap for any colour.
+    let c = card("Esika", "Legendary Creature — God", "{1}{G}", "WUBRG", "");
+    let script = "Name:Esika\nTypes:Legendary Creature God\nPT:1/4\nA:AB$ Mana | Cost$ T | Produced$ Any | Amount$ 1\n\
+                  S:Mode$ Continuous | Affected$ Creature.Legendary+Other+YouCtrl | AddAbility$ Mana\n\
+                  SVar:Mana:AB$ Mana | Cost$ T | Produced$ Any | Amount$ 1\n";
+    let p = scripted(&c, script, "G");
+    assert!(p.undercounted, "the other legends' mana is left out");
+    // Orochi Merge-Keeper: GG instead of G while it's modified.
+    let c = card("Keeper", "Creature — Snake Druid", "{1}{G}", "G", "");
+    let script = "Name:Keeper\nTypes:Creature Snake Druid\nPT:1/1\nA:AB$ Mana | Cost$ T | Produced$ G\n\
+                  S:Mode$ Continuous | AffectedDefined$ Self | Affected$ Card.modified | AddAbility$ ManaGG\n\
+                  SVar:ManaGG:AB$ Mana | Cost$ T | Produced$ G | Amount$ 2\n";
+    let p = scripted(&c, script, "G");
+    assert_eq!(rock_units(&p), ["G"]);
+    assert!(p.undercounted, "modified, it makes two");
+    assert_eq!(p.fidelity, Fidelity::Approximate("more mana it makes while something holds left out"));
+}
+
+#[test]
+fn a_stationed_mana_ability_isnt_left_out_as_a_goldfish_never_stations() {
+    // Evendo, Waking Haven: at twelve charge counters, {G}, {T}: G for each creature.
+    let c = card("Planet", "Land — Planet", "", "G", "");
+    let script = "Name:Planet\nTypes:Land Planet\nA:AB$ Mana | Cost$ T | Produced$ G\nK:Station:12\n\
+                  S:Mode$ Continuous | AffectedDefined$ Self | Affected$ Card.counters_GE12_CHARGE | AddAbility$ Grow\n\
+                  SVar:Grow:AB$ Mana | Cost$ G T | Produced$ G | Amount$ X\nSVar:X:Count$Valid Creature.YouCtrl\n";
+    let p = scripted(&c, script, "G");
+    assert_eq!(p.fidelity, Fidelity::Exact, "not mana it gives other permanents");
+    assert!(!p.undercounted);
+}

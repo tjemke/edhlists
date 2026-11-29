@@ -127,10 +127,20 @@ impl Reader {
                 Spell::new(cost, effect, multikick(face))
             })
         };
-        if script.faces.iter().any(gives_others_mana) {
-            // Chromatic Lantern, Abundant Growth: its own mana is read, what it gives the deck's
-            // lands (colours, mostly) isn't.
-            self.note("mana it gives other permanents left out");
+        match script.faces.iter().filter_map(granted_mana).max() {
+            // Chromatic Lantern, Abundant Growth: its own mana is read, the colours it gives the
+            // deck's lands aren't.
+            Some(Granted::Lands) => self.note("mana it gives other permanents left out"),
+            // Esika, God of the Tree: other legends tap for mana too.
+            Some(Granted::Others) => {
+                self.note("mana it gives other permanents left out");
+                self.undercounted = true;
+            }
+            Some(Granted::Itself) => {
+                self.note("more mana it makes while something holds left out");
+                self.undercounted = true;
+            }
+            None => {}
         }
         let fidelity = match self.notes.first() {
             Some(why) => Fidelity::Approximate(why),
@@ -350,6 +360,24 @@ impl Reader {
                 Some("Count$CardCounters.CHARGE") => 1,
                 // Storage lands' X: what was saved up.
                 Some("Count$xPaid") => return Some(None),
+                // A fixed amount, more while something holds (Ugin's Labyrinth: C, or CC with a
+                // card exiled; Ilysian Caryatid, Leafkin Druid): the lesser, which doesn't grow.
+                Some(x) if x.starts_with("Count$Compare ") => {
+                    let lesser = x
+                        .rsplit(' ')
+                        .next()
+                        .and_then(|t| {
+                            let mut n = t.split('.').skip(1).map(|n| n.parse::<usize>().ok());
+                            Some(n.next()??.min(n.next()??))
+                        })
+                        .unwrap_or(1);
+                    self.note("more mana while something holds counted as the lesser amount");
+                    self.undercounted = true;
+                    if lesser == 0 {
+                        return Some(None);
+                    }
+                    lesser
+                }
                 // Urza's lands, Cabal Coffers, Priest of Titania, Selvala: it counts itself, or
                 // the power of a creature.
                 Some(x) => {
@@ -709,8 +737,9 @@ const VARIABLE_DRAW: i32 = 3;
 
 /// What a face draws, by its script: a spell's cards, net of what it discards or puts back; a
 /// permanent's draw every turn ([`Effect::Engine`]: a trigger a goldfish sets off, an ability it
-/// can use every turn for a card more), or once (as it enters, or sacrificing itself); `Other` for
-/// a permanent whose draws need what a goldfish doesn't have (a death, life gained, an opponent).
+/// can use every turn for a card more, becoming the monarch), or once (as it enters, or sacrificing
+/// itself); `Other` for a permanent whose draws need what a goldfish doesn't have (a death, life
+/// gained, an opponent).
 /// `None` for a spell whose script shows no draw.
 fn draw(face: &Face, types: &Types) -> Option<Effect> {
     let cards = |n: i32| Effect::Draw { cards: n.clamp(0, i32::from(u8::MAX)) as u8 };
@@ -722,14 +751,28 @@ fn draw(face: &Face, types: &Types) -> Option<Effect> {
             // Insight), so not oracle text's draw either.
             return Some(Effect::Other);
         }
+        if !d.any && face.keywords().any(|k| k == "Cascade") {
+            // A cascade's card is cast, not put into hand (Call Forth the Tempest).
+            return Some(Effect::Other);
+        }
         return d.any.then(|| cards(d.net - discarded_in_cost(&params(start))));
     }
     let planeswalker = types.is(CardType::Planeswalker);
     for line in face.lines_with("T") {
         let p = params(line);
-        if every_turn(&p) && param(&p, "Execute").and_then(|e| face.svar(e)).is_some_and(|e| drawn(face, e).net > 0) {
+        let engine = |e| {
+            let d = drawn(face, e);
+            d.net > 0 || d.monarch
+        };
+        if every_turn(&p) && param(&p, "Execute").and_then(|e| face.svar(e)).is_some_and(engine) {
             return Some(Effect::Engine);
         }
+    }
+    // Evolve puts a counter on it as bigger creatures enter, every turn or so (Fathom Mage).
+    if face.keywords().any(|k| k == "Evolve")
+        && own_triggers(face, "CounterAdded").into_iter().any(|e| drawn(face, e).net > 0)
+    {
+        return Some(Effect::Engine);
     }
     let mut once = None;
     for line in face.lines_with("A") {
@@ -750,7 +793,7 @@ fn draw(face: &Face, types: &Types) -> Option<Effect> {
             continue;
         }
         let c = Cost::parse(cost);
-        if c.sacrifices_itself && !c.takes_more() {
+        if (c.sacrifices_itself || d.gives_itself_away) && !c.takes_more() {
             once.get_or_insert(d.net);
         } else if !planeswalker
             && !c.takes_more()
@@ -761,18 +804,36 @@ fn draw(face: &Face, types: &Types) -> Option<Effect> {
             return Some(Effect::Engine);
         }
     }
+    // Sacrificed for what it does (Chromatic Star's mana), then drawing as it goes to the graveyard.
+    let sacrificed = face.lines_with("A").any(|line| {
+        let c = Cost::parse(param(&params(line), "Cost").unwrap_or(""));
+        c.sacrifices_itself && !c.takes_more()
+    });
+    if sacrificed {
+        let dying = face.lines_with("T").filter_map(|line| {
+            let p = params(line);
+            let dies = p.first() == Some(&("Mode", "ChangesZone"))
+                && param(&p, "ValidCard") == Some("Card.Self")
+                && param(&p, "Origin") == Some("Battlefield")
+                && param(&p, "Destination") == Some("Graveyard");
+            dies.then(|| face.svar(param(&p, "Execute")?)).flatten()
+        });
+        if let Some(n) = dying.map(|e| drawn(face, e).net).find(|n| *n > 0) {
+            once.get_or_insert(n);
+        }
+    }
     // As it enters, or as it's cast (Kozilek, Butcher of Truth), or at a Saga's chapter (Summon:
-    // Bahamut's third), a turn or two later.
+    // Bahamut's third), a turn or two later. Made the monarch as it enters, a card every turn.
     let chapters = face
         .keywords()
         .filter_map(|k| k.strip_prefix("Chapter:")?.split(':').nth(1))
         .flat_map(|names| names.split(',').filter_map(|n| face.svar(n.trim())));
-    let entering = self_entering(face)
-        .into_iter()
-        .chain(on_casting(face))
-        .chain(chapters)
-        .map(|e| drawn(face, e).net)
-        .find(|n| *n > 0);
+    let entering: Vec<Drawn> =
+        self_entering(face).into_iter().chain(on_casting(face)).chain(chapters).map(|e| drawn(face, e)).collect();
+    if entering.iter().any(|d| d.monarch) {
+        return Some(Effect::Engine);
+    }
+    let entering = entering.iter().map(|d| d.net).find(|n| *n > 0);
     Some(entering.or(once).map_or(Effect::Other, cards))
 }
 
@@ -798,6 +859,11 @@ struct Drawn {
     /// Cards an earlier step remembers moving (Valakut Awakening: those put back), for
     /// `Count$RememberedSize`.
     remembered: Option<i32>,
+    /// It makes this deck the monarch (Court of Grace): a card at each end step, as no opponent
+    /// takes the crown from a goldfish.
+    monarch: bool,
+    /// It gives itself to an opponent (Humble Defector), so it draws once.
+    gives_itself_away: bool,
 }
 
 /// What `start` and the steps after it draw: its `SubAbility$` chain, what a trigger it sets up
@@ -845,7 +911,14 @@ fn drawn(face: &Face, start: &str) -> Drawn {
                 d.net += amount(face, param(&p, "NumCards"), d.remembered);
                 d.any = true;
             }
-            "Dig" if for_you(&p, &d) && param(&p, "DestinationZone").is_none_or(|z| z == "Hand") => {
+            // Not revealing cards and keeping those of a type (Wrenn and Seven's lands): sorting,
+            // not a draw.
+            "Dig"
+                if for_you(&p, &d)
+                    && param(&p, "DestinationZone").is_none_or(|z| z == "Hand")
+                    && !(param(&p, "ChangeNum") == Some("All")
+                        && param(&p, "ChangeValid").is_some_and(|v| v != "Card")) =>
+            {
                 let n = match param(&p, "ChangeNum") {
                     Some("All") => param(&p, "DigNum"),
                     n => n,
@@ -860,7 +933,12 @@ fn drawn(face: &Face, start: &str) -> Drawn {
             // controller).
             "Play" if param(&p, "Controller").is_some_and(|c| c != "You") => d.not_yours = true,
             "Discard" if for_you(&p, &d) && matches!(param(&p, "Mode"), Some("TgtChoose" | "Random") | None) => {
-                d.net -= amount(face, param(&p, "NumCards"), d.remembered);
+                let n = amount(face, param(&p, "NumCards"), d.remembered);
+                d.net -= n;
+                // Brass's Tunnel-Grinder draws as many as it discarded, plus one.
+                if param(&p, "RememberDiscarded") == Some("True") {
+                    d.remembered = Some(n);
+                }
             }
             // A hand thrown away for new cards (Wheel of Fortune, Timetwister): about three cards.
             "Discard" if for_you(&p, &d) && param(&p, "Mode") == Some("Hand") => d.net -= VARIABLE_DRAW,
@@ -893,6 +971,13 @@ fn drawn(face: &Face, start: &str) -> Drawn {
             // Not an opponent's edict (Archon of Cruelty).
             "Sacrifice" if param(&p, "Defined") != Some("Self") && for_you(&p, &d) => d.sacrifices_another = true,
             "ImmediateTrigger" | "DelayedTrigger" => next.extend(param(&p, "Execute").and_then(|e| face.svar(e))),
+            "BecomeMonarch" if for_you(&p, &d) => d.monarch = true,
+            "GainControl" if param(&p, "Defined") == Some("Self") => d.gives_itself_away = true,
+            // What it sets off in its own triggers: Call of the Ring's temptation, its draw.
+            "RingTemptsYou" => next.extend(own_triggers(face, "RingTemptsYou")),
+            "PutCounter" if param(&p, "Defined").is_none_or(|d| d == "Self") => {
+                next.extend(own_triggers(face, "CounterAdded"));
+            }
             // Each player chooses a number (Wheel of Misfortune): a deck can choose not to be the
             // lowest.
             "ChooseNumber" if param(&p, "Defined") == Some("Player") => {
@@ -911,10 +996,20 @@ fn drawn(face: &Face, start: &str) -> Drawn {
                     .any(|t| t.first().is_some_and(|(_, m)| m.starts_with("Damage") || m.starts_with("Attack")));
                 d.not_yours |= in_combat;
             }
-            // Either way it goes (Tribute to the World Tree: a draw or counters).
+            // The better way it goes (Tribute to the World Tree: a draw or counters), not one that
+            // waits on opponents (Heaven Sent's seven, with one at 0 life) or on what happened this
+            // turn (Gravelighter's draw, after a creature died): in a goldfish they don't.
             "Branch" => {
-                for b in ["TrueSubAbility", "FalseSubAbility"] {
-                    next.extend(param(&p, b).and_then(|s| face.svar(s)));
+                let waits = param(&p, "BranchConditionSVar")
+                    .and_then(|v| face.svar(v))
+                    .is_some_and(|x| x.contains("Opponent") || x.contains("ThisTurn"));
+                let ways = if waits { &["FalseSubAbility"][..] } else { &["TrueSubAbility", "FalseSubAbility"] };
+                let best =
+                    ways.iter().filter_map(|b| face.svar(param(&p, b)?)).map(|b| drawn(face, b)).max_by_key(|b| b.net);
+                if let Some(best) = best {
+                    d.net += best.net;
+                    d.any |= best.any;
+                    d.monarch |= best.monarch;
                 }
             }
             "Charm" => {
@@ -968,6 +1063,18 @@ fn for_you(p: &[(&str, &str)], d: &Drawn) -> bool {
     }
 }
 
+/// What this face's triggers of a mode do when it sets them off itself: its own counters
+/// (`CounterAdded` on `Card.Self`), the Ring tempting you (on any creature of yours).
+fn own_triggers<'a>(face: &'a Face, mode: &str) -> Vec<&'a str> {
+    face.lines_with("T")
+        .filter_map(|line| {
+            let p = params(line);
+            let mine = param(&p, "ValidCard").is_none_or(|c| c == "Card.Self" || c.ends_with("YouCtrl"));
+            (p.first() == Some(&("Mode", mode)) && mine).then(|| face.svar(param(&p, "Execute")?)).flatten()
+        })
+        .collect()
+}
+
 /// Whether a step's condition is only that the creature entering has a name no other has
 /// (Guardian Project): in a singleton deck, it holds.
 fn singleton_holds(face: &Face, p: &[(&str, &str)]) -> bool {
@@ -978,16 +1085,22 @@ fn singleton_holds(face: &Face, p: &[(&str, &str)]) -> bool {
     only && p.iter().filter(|(k, _)| k.starts_with("Condition")).all(|(k, _)| *k == "ConditionCheckSVar")
 }
 
-/// A number of cards: a number, X (as two), as many as an earlier step moved (`remembered`, plus
-/// some: Valakut Awakening's `Count$RememberedSize/Plus.1`), or something that depends on the game.
+/// A number of cards: a number, X (as two), as many as an earlier step moved or discarded
+/// (`remembered`, plus some: Valakut Awakening's `Count$RememberedSize/Plus.1`, Brass's
+/// Tunnel-Grinder's `Remembered$Amount/Plus.1`), or something that depends on the game.
 fn amount(face: &Face, n: Option<&str>, remembered: Option<i32>) -> i32 {
     match n {
         None => 1,
         Some(n) if n.chars().all(|c| c.is_ascii_digit()) => n.parse().unwrap_or(1),
-        Some(var) => match face.svar(var) {
+        // An svar, or the count itself (`Remembered$Amount/Plus.1`).
+        Some(var) => match face.svar(var).or(var.contains('$').then_some(var)) {
             Some("Count$xPaid") => 2,
-            Some(x) if x.starts_with("Count$RememberedSize") && remembered.is_some() => {
-                let plus = match x.strip_prefix("Count$RememberedSize") {
+            Some(x)
+                if (x.starts_with("Count$RememberedSize") || x.starts_with("Remembered$Amount"))
+                    && remembered.is_some() =>
+            {
+                let more = x.strip_prefix("Count$RememberedSize").or(x.strip_prefix("Remembered$Amount"));
+                let plus = match more {
                     Some("") => Some(0),
                     Some(more) => more.strip_prefix("/Plus.").and_then(|n| n.parse::<i32>().ok()),
                     None => None,
@@ -1327,19 +1440,45 @@ fn copies_tapped(face: &Face) -> bool {
     land_copy(face).is_some_and(|step| param(&params(step), "IntoPlayTapped") == Some("True"))
 }
 
-/// Whether a static ability gives a mana ability to other permanents (Chromatic Lantern: lands you
-/// control; Abundant Growth: the enchanted land), or to itself only while something holds (The
-/// World Tree, with six lands).
-fn gives_others_mana(face: &Face) -> bool {
-    face.lines_with("S").any(|line| {
-        let p = params(line);
-        let Some(added) = param(&p, "AddAbility") else { return false };
-        let others = param(&p, "Affected").is_some_and(|a| a != "Card.Self")
-            || param(&p, "AffectedDefined").is_some_and(|a| a != "Self");
-        p.first() == Some(&("Mode", "Continuous"))
-            && others
-            && added.split('&').filter_map(|n| face.svar(n.trim())).any(|a| a.starts_with("AB$ Mana"))
-    })
+/// Mana a static ability gives that the reader leaves out, by whom it goes to.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Granted {
+    /// To lands (Chromatic Lantern: lands you control; Abundant Growth: the enchanted land; The
+    /// World Tree, with six lands): their colours, no more mana.
+    Lands,
+    /// To other permanents that aren't lands (Esika, God of the Tree: other legendary creatures),
+    /// more mana.
+    Others,
+    /// To itself while something holds (Orochi Merge-Keeper, modified: GG), more mana.
+    Itself,
+}
+
+/// The mana a face's static abilities give that the reader leaves out, the most telling kind.
+/// Not a Station grant (Evendo, Waking Haven at twelve counters): a goldfish never stations.
+fn granted_mana(face: &Face) -> Option<Granted> {
+    let stations = face.keywords().any(|k| k.starts_with("Station:"));
+    face.lines_with("S")
+        .filter_map(|line| {
+            let p = params(line);
+            let added = param(&p, "AddAbility")?;
+            let mana = added.split('&').filter_map(|n| face.svar(n.trim())).any(|a| a.starts_with("AB$ Mana"));
+            if p.first() != Some(&("Mode", "Continuous")) || !mana {
+                return None;
+            }
+            let affected = param(&p, "Affected").unwrap_or("");
+            match param(&p, "AffectedDefined") {
+                Some("Self") if stations && affected.contains("counters_GE") => None,
+                // Its own ability under a condition; `Card.Self` alone is read with its own.
+                Some("Self") => Some(Granted::Itself),
+                // Abundant Growth, Enchant land.
+                Some("Enchanted") if face.keywords().any(|k| k.starts_with("Enchant:Land")) => Some(Granted::Lands),
+                Some(_) => Some(Granted::Others),
+                None if affected.is_empty() || affected == "Card.Self" => None,
+                None if affected.split(',').all(|a| a.starts_with("Land")) => Some(Granted::Lands),
+                None => Some(Granted::Others),
+            }
+        })
+        .max()
 }
 
 /// The face's mana abilities: its `A:` lines, and those its `S:Mode$ Continuous` abilities give

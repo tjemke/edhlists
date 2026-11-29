@@ -93,49 +93,17 @@ Possible next steps for the `-T` decklist filters. Phases 1–2 are done (the se
   Fact or Fiction's piles (left to oracle text: 1). Lodestone Bauble's draw for "that player"; a
   split card's second half (Expansion // Explosion's X draw); Struggle for Project Purity's upkeep
   draw (a mode chosen as it enters). *Small* each; none moves the corpus.
-- [ ] **A `Branch` step counts both branches' draws.** `drawn` (`forge_profile.rs`) adds the true and
-  false branches, so Heaven Sent (rank 12,461) reads draw 7, which comes only when an opponent is at
-  0 life, and Behold the Unspeakable (13,350) draw 6 (4 with one card or fewer in hand, else 2).
-  Reading Saga chapters (0.3.9) surfaced it. Take the better branch, or skip a branch gated on
-  opponents. *Small*; nothing in the corpus.
 - [ ] **Saga chapters are read one at a time.** `draw` (`forge_profile.rs`) takes the first chapter
   that nets a draw and ignores the others: The Flame of Keld (20,538) reads draw 2, though chapter I
   discards the hand first (a loss). Net the chapters together. Separately, `amount()` takes
   `Count$Compare` (a fixed number under a condition) as a variable 3: Nightmares and Daydreams
   (18,892) reads 3 where a goldfish gets 1 (twenty cards in a graveyard). *Small*; found checking
   0.3.9's Saga readings by hand (`notes/goldfish-audit/findings-2026-11-23.md`).
-- [ ] **Draw misreads the third blind audit found** (2026-11-25,
-  `notes/goldfish-audit/findings-2026-11-25.md`), all in `draw` in
-  `crates/edh-goldfish/src/forge_profile.rs`. In order of reach:
-  - `BecomeMonarch` is never a draw. In a goldfish nobody takes the crown, so it's an end-step
-    draw engine: every Court (Grace 1630, Garenbrig 2366, Ambition 2580, Cunning 2802), Queen
-    Marchesa (2746), Regal Behemoth, Palace Jailer. *Small.*
-  - A draw trigger the card sets off itself isn't traced: Call of the Ring (1432; its upkeep
-    `RingTemptsYou` feeds its own draw), Fathom Mage (1715; Evolve's counters feed
-    `CounterAdded`). *Small–medium.*
-  - A tap-to-draw ability followed by `GainControl Defined$ Self` to an opponent reads as an
-    engine; Humble Defector (1789) is a one-time draw 2. *Small.*
-  - Sacrificing itself for mana, then drawing as it goes to the graveyard, isn't read: Chromatic
-    Star (2841) should be draw 1 like Mishra's Bauble; Nihil Spellbomb probably too (unchecked).
-    *Small.*
-  - An inline `NumCards$ Remembered$Amount/Plus.1` is looked up as an svar and falls back to
-    `VARIABLE_DRAW`: Brass's Tunnel-Grinder (1621) reads draw 2, net 1. *Small.*
-- [ ] **Mana flags and notes the third blind audit found** (2026-11-25). No card's mana units are
-  wrong; only `undercounted` and the fidelity note. In `crates/edh-goldfish/src/forge_profile.rs`:
-  `gives_others_mana` (~1337) counts a Station grant with `AffectedDefined$ Self` as given to
-  others (Evendo 848, Uthros Titanic Godcore 1184, The Eternity Elevator 1434), and adds the
-  note for mana given to other creatures without setting `undercounted` (Esika 2506, Orochi
-  Merge-Keeper); `produced()` reads a `Count$Compare` amount (fixed, under a condition) as
-  growing mana (Ugin's Labyrinth 2726, Ilysian Caryatid 1741, Leafkin Druid, Tower Worker).
-  *Small.*
-- [ ] **Settle the audit rulings still open, and add the third audit's.** The second audit's
-  settled rulings are in `notes/goldfish-audit/brief.md` (2026-11-25), with half X and Windfall's
-  `{"refill": 3}`. Still open: exile-to-play on a Draw-role spell, where the brief's "not a draw"
-  and "card advantage without draw → 1" conflict (the census says 1; 7 disagreements in the third
-  audit); spree; wheels that depend on hand size; modal and cascade draw sizes; fetch lands that
-  enter tapped (Mountain Valley); `left_out` for per-turn Treasure makers. The third audit's
-  smaller rulings aren't in yet (`findings-2026-11-25.md`, "Rulings for brief.md": "up to N" is
-  N, X-only rocks, station never done, Wrenn and Seven, …). *Small*, docs; before the next run.
+- [ ] **Run the fourth blind audit.** The third audit's misreads are fixed (0.3.12) and every
+  ruling it left open is settled in `notes/goldfish-audit/brief.md` ("Rulings from the third
+  audit"), so the next run (workflow `goldfish-blind-audit`, ~850K tokens) shows what's left. The
+  third run's agent column (46 mana, 31 draw) came mostly from rulings missing from the brief;
+  expect it to drop sharply. *Medium* (tokens), then the follow-ups it lists.
 - [ ] **Let legendary Vehicles and Spacecraft lead decks everywhere.** `is:commander` now follows
   Scryfall and counts them (Esika's Chariot, Golden Argosy: 55 cards), but `Card::can_be_commander`
   (`edh-data/src/cards.rs`), which the commander list, the picker and `scout`'s lookup use, still
@@ -150,6 +118,13 @@ Possible next steps for the `-T` decklist filters. Phases 1–2 are done (the se
 
 ## Maybe
 
+- [ ] **A draw that hangs on the hand's size takes its better way.** `drawn`'s `Branch`
+  (`crates/edh-goldfish/src/forge_profile.rs`) takes the better of two ways unless the condition
+  is on opponents or this turn. Conditions on your own hand still take the better way: Flubs, the
+  Fool (6,218) reads as a draw engine, though with cards in hand it discards; Behold the
+  Unspeakable (13,350) reads 4 where a hand of two or more gets 2. Read `Count$ValidHand`
+  conditions as the hand a goldfish usually has (several cards). *Small*; nothing in the corpus,
+  both cards rarely played.
 - [ ] **Rank by Power\*.** The `Power*` column (power with each land worth the commander's average
   land) shows how much a deck's mana base lifts its power, but the target band and fit still go by
   EDHPowerLevel's power, so a deck of cheap spells and premium lands still counts as B3. A

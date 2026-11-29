@@ -558,7 +558,7 @@ dependencies = [
 
 [[package]]
 name = "edh-data"
-version = "0.3.11"
+version = "0.3.12"
 dependencies = [
  "anyhow",
  "directories",
@@ -575,7 +575,7 @@ dependencies = [
 
 [[package]]
 name = "edh-goldfish"
-version = "0.3.11"
+version = "0.3.12"
 dependencies = [
  "edh-data",
  "rayon",
@@ -585,7 +585,7 @@ dependencies = [
 
 [[package]]
 name = "edh-query"
-version = "0.3.11"
+version = "0.3.12"
 dependencies = [
  "anyhow",
  "edh-data",
@@ -594,7 +594,7 @@ dependencies = [
 
 [[package]]
 name = "edh-scout"
-version = "0.3.11"
+version = "0.3.12"
 dependencies = [
  "anyhow",
  "clap",
@@ -618,7 +618,7 @@ dependencies = [
 
 [[package]]
 name = "edh-store"
-version = "0.3.11"
+version = "0.3.12"
 dependencies = [
  "anyhow",
  "edh-data",
@@ -631,7 +631,7 @@ dependencies = [
 
 [[package]]
 name = "edhpl"
-version = "0.3.11"
+version = "0.3.12"
 dependencies = [
  "percent-encoding",
  "regex",

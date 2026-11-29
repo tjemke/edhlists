@@ -137,9 +137,10 @@ search for a land (Wayfarer's Bauble's `{2}`). Usually 0.
   from a trigger ("at the beginning of your precombat main phase, add {G}{G}"). They are ramp the
   goldfish doesn't play: effect `"other"` (or the draw it also has), `not_played` per roles,
   `left_out` `"engine"`.
-- **Not draws**: exiling cards to play them ("exile the top card; you may play it this turn") and
-  revealing the top card to put it somewhere by its type (Coiling Oracle) are not draws and not land
-  ramp: effect `"other"`.
+- **Not draws on a permanent**: exiling cards to play them ("exile the top card; you may play it
+  this turn") and revealing cards to keep those of a type (Coiling Oracle, Wrenn and Seven's +1,
+  Goblin Ringleader) are not draws and not land ramp: effect `"other"`. On a non-permanent with the
+  Draw role they are `{"draw": 1}` (below).
 - **Draw triggers that need something the goldfish doesn't do** are not engines: gaining life,
   discarding, sacrificing, a creature dying, attacking, combat damage, an opponent's action,
   Treasure. Triggers on casting your spells of a kind, or your creatures or lands entering, are
@@ -162,7 +163,9 @@ search for a land (Wayfarer's Bauble's `{2}`). Usually 0.
 - **`not_played` takes Ramp first**: roles say Ramp and it isn't read as a land, rock or land ramp →
   `"Ramp"`, even when it's read as a draw or draw engine.
 - **Card advantage without the word "draw"** (look at N and put one into your hand, discover, reveal
-  and put into hand) on a non-permanent with the Draw role: `{"draw": 1}`.
+  and put into hand, exile cards to play them: Jeska's Will, Light Up the Stage, Mulch) on a
+  non-permanent with the Draw role: `{"draw": 1}`. Cascade isn't (the card is cast, not put into
+  hand): Call Forth the Tempest is `"other"`.
 - **Draw only with the Draw role**: an effect `{"draw": n}` or `"draw engine"` only when `roles`
   include `Draw`; otherwise `"other"` (Big Score's rummage, Tagger calls it ramp only).
 - **A hand thrown away for a fixed number of new cards** (Wheel of Fortune) counts as three cards
@@ -206,6 +209,46 @@ search for a land (Wayfarer's Bauble's `{2}`). Usually 0.
   (Black Market Connections, Gleaming Splendor).
 - **Cycling on a spell** is `{"draw": 1}`. **A Class level-up draw** isn't counted. **An extra land
   drop** is `left_out` `"engine"`.
+
+## Rulings from the third audit, 2026-11-25 (apply these)
+
+- **Draw size is the cards that end up in your hand**: Stock Up and Dig Through Time are
+  `{"draw": 2}`, a modal spell's best mode (Kozilek's Command: `{"draw": 1}`). Cards discarded
+  and drawn back "that many" net nothing; "that many plus one" nets one (Brass's Tunnel-Grinder).
+- **A choice between two outcomes** (draw if your hand is empty, else something else) takes the
+  better one, unless it waits on opponents (Heaven Sent's seven at an opponent's 0 life) or on
+  what happened this turn (Gravelighter's draw after a creature died): then the other.
+- **Becoming the monarch** is a `"draw engine"`: no opponent takes the crown from a goldfish (every
+  Court, Queen Marchesa, Palace Jailer).
+- **A draw the card sets off itself** repeats: Call of the Ring (the Ring tempts you each upkeep,
+  which draws) and Fathom Mage (Evolve's counters) are `"draw engine"`.
+- **A draw ability that gives the card to an opponent** (Humble Defector) is a one-time `{"draw":
+  2}`. **A card sacrificed for mana or an effect that draws as it dies** (Chromatic Star, the
+  Spellbombs) is `{"draw": 1}`, like Mishra's Bauble.
+- **"Choose a player to draw"** (Gluntch) is no draw. **Draw 0** is written `"other"`. **An ETB draw
+  paid by sacrificing another creature** (Disciple of Bolas) is no draw.
+- **Wheels that depend on hand size** (Tolarian Winds: discard your hand, draw that many) net
+  nothing: `"other"`.
+- **Spree** is read at its base cost, with the best mode's effect and `extra` 0 (Insatiable
+  Avarice: `{"draw": 3}`).
+- **Repeatable land-from-the-top abilities** (Shigeki) are `"other"`, `not_played` `"Ramp"`,
+  `left_out` `"other"`. A library search paid with counters on the card (Fertilid) is land ramp,
+  with its activation.
+- **A fetch land that enters tapped itself** (Mountain Valley) is a fetch like any other; its own
+  tapped entry is ignored.
+- **Per-turn Treasure makers** (Smothering Tithe, Monologue Tax, Pirate's Pillage) are `left_out`
+  `"one-shot"`: each Treasure is mana once.
+- **"Search for up to N"** is N, not X (Reshape the Earth: `to_battlefield` 10).
+- **A rock with an X-only cost** takes its whole cost at X = 1 as `extra` (Astral Cornucopia: 3).
+- **Restricted mana counts** like any other, even when it's the ability making the most (Eldrazi
+  Temple: CC).
+- **`not_played` follows roles** even for a card with no mana cost (Sol Talisman: `"Ramp"`).
+- **Station is never done**: abilities at 3+ or 12+ counters are absent (Uthros Research Craft is
+  `"other"`; the Planets make only their base colour, `undercounted: false`).
+- **`undercounted` is about the amount of mana**: colours given to lands aren't more (Chromatic
+  Lantern: false); mana given to other creatures (Esika) or more mana while something holds
+  (Ugin's Labyrinth's CC with a card exiled, Orochi Merge-Keeper modified) is (true). A fixed
+  amount under a condition counts the lesser one (Ugin's Labyrinth: C).
 
 ## Fields you're unsure of
 
