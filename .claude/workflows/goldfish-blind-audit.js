@@ -1,13 +1,13 @@
 export const meta = {
   name: 'goldfish-blind-audit',
   description: 'Blind-read the ~1,500 most played mana and draw cards and triage where the goldfish reads them differently',
-  whenToUse: 'After a Forge release or a change to the goldfish card readers (crates/edh-goldfish), to find misreads. About 850K tokens. Ends with a drafted report: write it to the path it returns (notes/goldfish-audit/findings-DATE.md), then do the follow-ups it lists.',
+  whenToUse: 'After a Forge release or a change to the goldfish card readers (crates/edh-goldfish), to find misreads. About 850K tokens. Ends with a drafted report: write it to the path it returns (crates/edh-goldfish/notes/audit/findings-DATE.md), then do the follow-ups it lists.',
   phases: [
     { title: 'Census', detail: 'sync if needed, build the census into a fresh run folder, split the population into batches' },
     { title: 'Read', detail: 'blind readers, one per batch (Sonnet)', model: 'sonnet' },
     { title: 'Triage', detail: 'compare with the census, classify every mana disagreement and a draw sample' },
     { title: 'Check', detail: 'recount from the raw files, verify each real misread against the code' },
-    { title: 'Report', detail: 'draft the findings file for notes/goldfish-audit' },
+    { title: 'Report', detail: 'draft the findings file for crates/edh-goldfish/notes/audit' },
   ],
 }
 
@@ -19,7 +19,7 @@ const A = args || {}
 const BASE = A.base || '/home/agent/goldfish-audit'
 const K = A.pilot ? 1 : (A.batches || 7)
 const TARGET = A.target || '/home/agent/edh-target'
-const NOTES = '/work/notes/goldfish-audit'
+const NOTES = '/work/crates/edh-goldfish/notes/audit'
 
 phase('Census')
 const prep = await agent(
@@ -173,7 +173,7 @@ ${JSON.stringify({ per_batch: triage.per_batch, disagreements: triage.disagreeme
 1. Recount: run python3 -I ${NOTES}/compare.py ${OUT}/census <each out*.jsonl> yourself (to your own file names, not over the triage's) and split.py, and check every per-batch count, the totals, the left_out-only count and the format slips.
 2. Check the draw sample: are the sampled cards the most played of the non-slip draw disagreements, as its bounds say, and is every card outside it in \`untriaged\`? Is any card called real actually outside the sample (say so)?
 3. For every card called real, check the stated cause against the card's script (census cards.jsonl) and /work/crates/edh-goldfish/src/forge_profile.rs. A cause that doesn't hold, or that's only a guess ("probably"), is a correction. Check that each class's cards share the cause.
-4. Check the triage's claims about earlier runs and TODO.md against ${NOTES}/findings*.md and /work/TODO.md.
+4. Check the triage's claims about earlier runs and TODO.md against ${NOTES}/findings*.md and /work/crates/edh-goldfish/TODO.md.
 Don't change any file under /work. Return every correction, each with what the triage said and what's true.`,
   {
     label: 'check',
@@ -209,7 +209,7 @@ Use this outline:
 6. Where this run's verdicts differ from earlier runs'.
 7. Rulings for brief.md, saying which are settled and which need a decision.
 8. What the check corrected or couldn't verify.
-Don't change any file. Also return the TODO.md items the findings call for (each in TODO.md's form: bold title, files, size, why), naming any existing TODO.md item each one extends.`,
+Don't change any file. Also return the crates/edh-goldfish/TODO.md items the findings call for (each in that TODO.md's form: bold title, files, size, why), naming any existing TODO.md item each one extends.`,
   {
     label: 'report',
     phase: 'Report',
@@ -226,7 +226,7 @@ Don't change any file. Also return the TODO.md items the findings call for (each
 
 return {
   report: report && { path, markdown: report.markdown, todo: report.todo },
-  next: `Write report.markdown to ${path}, check it against the run folder, add a line for it to ${NOTES}/README.md, and file report.todo in TODO.md.`,
+  next: `Write report.markdown to ${path}, check it against the run folder, add a line for it to ${NOTES}/README.md, and file report.todo in /work/crates/edh-goldfish/TODO.md.`,
   census: prep,
   readers: done.length,
   missing,

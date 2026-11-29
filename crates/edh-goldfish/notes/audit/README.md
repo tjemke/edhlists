@@ -29,4 +29,5 @@ code, and a drafted report; about 850K tokens. Each run writes to a folder of it
 **After a run, write the report.** Subagents can't write report files, so the workflow returns the
 draft (`report.markdown`) and its path (`findings-<date>.md` here). Save it, check its counts and
 untriaged list against the run folder, add a line for it to the list above, and file `report.todo`
-in TODO.md. The run folder doesn't outlive the machine, so the findings file is all that's kept.
+in the crate's own `TODO.md` (`crates/edh-goldfish/TODO.md`). The run folder doesn't outlive the
+machine, so the findings file is all that's kept.

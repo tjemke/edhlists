@@ -8,6 +8,9 @@ under *Worth doing*, *Maybe* or *Considered, probably not*, and say which files 
 how big it is, and why (with measurements, if there are any). Tick off or remove items once they're
 done.
 
+The mana goldfish keeps its own: its items go in `crates/edh-goldfish/TODO.md`, and its notes
+(the blind audits, the plan its script reader was built from) in `crates/edh-goldfish/notes`.
+
 ## Tests
 
 Tests are named after the behaviour they protect, and their messages say what went wrong. When one
