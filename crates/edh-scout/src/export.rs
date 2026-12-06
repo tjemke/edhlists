@@ -193,7 +193,7 @@ pub fn write_report(dir: &Path, input: &ReportInput) -> Result<PathBuf> {
                 )
             }
         )?;
-        for m in &a.matches {
+        for m in a.matches.iter().filter(|m| m.tells()) {
             let names: Vec<String> = m
                 .cards
                 .iter()

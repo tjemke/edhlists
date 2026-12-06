@@ -160,9 +160,11 @@ pub fn detail_lines(
     out.push(Line::from(sub));
     out.push(Line::default());
 
-    // What the -T card filters counted
-    if !a.matches.is_empty() {
-        out.extend(a.matches.iter().enumerate().map(|(i, m)| matched_line(m, i)));
+    // What the -T card filters counted, but for the quiet ones (one Urza's Saga, no sagas)
+    let told: Vec<Line<'static>> =
+        a.matches.iter().enumerate().filter(|(_, m)| m.tells()).map(|(i, m)| matched_line(m, i)).collect();
+    if !told.is_empty() {
+        out.extend(told);
         out.push(Line::default());
     }
 
@@ -857,6 +859,7 @@ mod tests {
             cards: vec![("Bonesplitter".into(), 1), ("Sword of Fire and Ice".into(), 1), ("Lizard Blades".into(), 1)],
             wanted: Some("2+".into()),
             passes: true,
+            quiet: false,
         };
         assert_eq!(
             text(&wrap_lines(vec![matched_line(&m, 0)], 40)),
@@ -872,6 +875,7 @@ mod tests {
             cards: vec![("Mountain".into(), 12)],
             wanted: None,
             passes: true,
+            quiet: false,
         };
         assert_eq!(text(&[matched_line(&q, 1)]), [r#"Q2         12  o:"create a treasure"  12 Mountain"#]);
         let short = Matched { label: "ramp".into(), count: 7, wanted: Some("10+".into()), ..Default::default() };

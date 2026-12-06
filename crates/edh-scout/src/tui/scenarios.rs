@@ -631,6 +631,45 @@ fn a_narrow_header_gives_up_what_says_least_first() {
 }
 
 #[test]
+fn a_t_whose_line_would_tell_a_deck_nothing_is_left_out_of_the_details_unless_missed() {
+    let w = World::new();
+    let has: &[&str] = &["Bonesplitter", "Lizard Blades", "Sol Ring"];
+    let misses: &[&str] = &["Bonesplitter", "Grizzly Bears"];
+    let args = ["equipment=1+", "name:\"Sol Ring\"=1", "bear=0", "t:artifact=3"];
+    let mut b = Browser::open_counting(&w, &args, &[("has", has), ("misses", misses)]);
+    while b.selected().as_deref() != Some("has") {
+        b.press("j");
+    }
+    // Below the header, which names every filter when it has the room.
+    let details = b.text(240, 30)[1..].to_vec();
+    assert!(
+        shows(&details, "equip      2   equipment  Bonesplitter · Lizard Blades"),
+        "a range still gets its line: {details:#?}"
+    );
+    assert!(
+        shows(&details, "t:artifact  Bonesplitter · Lizard Blades · Sol Ring"),
+        "a single count of a search many cards match should still say which cards: {details:#?}"
+    );
+    assert!(
+        !shows(&details, "name:\"Sol Ring\"") && !shows(&details, "bear"),
+        "a single count with nothing to name but the one card the search can match (Sol Ring), or \
+         no card at all (no bears), tells this deck nothing: {details:#?}"
+    );
+    b.press("enter");
+    assert_eq!(b.marks("Sol Ring").len(), 2, "without a line, the filter naming Sol Ring should still mark it");
+    assert_eq!(b.marks("Lizard Blades").len(), 2, "equipment and t:artifact both mark Lizard Blades");
+    b.press("enter");
+    while b.selected().as_deref() != Some("misses") {
+        b.press("j");
+    }
+    let details = b.text(240, 30)[1..].to_vec();
+    assert!(
+        shows(&details, "wants 1  name:\"Sol Ring\""),
+        "a deck that misses it (as `check` can show) should say so: {details:#?}"
+    );
+}
+
+#[test]
 fn a_t_that_only_counts_though_it_looks_like_a_filter_says_so() {
     let w = World::new();
     let deck: &[&str] = &["Bonesplitter", "Grizzly Bears"];

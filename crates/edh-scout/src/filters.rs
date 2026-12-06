@@ -536,6 +536,17 @@ pub struct Matched {
     pub wanted: Option<String>,
     /// Is the count within that range? (Always, without one.)
     pub passes: bool,
+    /// Does a deck that passes the filter learn nothing from its line? See
+    /// [`CompiledFilter::quiet`].
+    #[serde(default)]
+    pub quiet: bool,
+}
+
+impl Matched {
+    /// Worth showing for this deck: anything but a quiet filter it passes.
+    pub fn tells(&self) -> bool {
+        !(self.quiet && self.passes)
+    }
 }
 
 /// A [`CardFilter`] checked against every card in the database.
@@ -550,7 +561,12 @@ impl CompiledFilter {
     /// The deck's matching cards among the 99. Cards the database doesn't know never count.
     pub fn count(&self, deck: &Deck, cards: &CardDb) -> Matched {
         let f = &self.filter;
-        let mut m = Matched { label: f.label.clone(), wanted: range_text(f.min, f.max), ..Default::default() };
+        let mut m = Matched {
+            label: f.label.clone(),
+            wanted: range_text(f.min, f.max),
+            quiet: self.quiet(),
+            ..Default::default()
+        };
         for (name, &qty) in &deck.cards {
             if cards.position(name).is_some_and(|i| self.matching.get(i) == Some(&true)) {
                 m.count += qty;
@@ -559,6 +575,19 @@ impl CompiledFilter {
         }
         m.passes = f.passes(m.count);
         m
+    }
+
+    /// Would its line tell a deck that passes it nothing? So with a single count let through and
+    /// no cards to name: none (`sagas=0`), or only the one card the search can match
+    /// (`name:"urza's saga"=1`). `sagas=2` still says which sagas.
+    pub fn quiet(&self) -> bool {
+        match self.filter.exact() {
+            Some(0) => true,
+            Some(_) => {
+                !matches!(self.filter.counted, Counted::Table(_)) && self.matching.iter().filter(|m| **m).count() == 1
+            }
+            None => false,
+        }
     }
 
     /// The one card this filter asks for at least one of (`name:aetherspark=1`), if it matches

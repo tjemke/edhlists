@@ -635,6 +635,7 @@ impl<'a> App<'a> {
         let Some((_, r)) = self.selected() else { return };
         // Cards a -T filter counted are marked, in the filter's colour: one slot per filter that
         // counted any card here, so a card several count has several marks, always in the same order.
+        // Quiet filters too (one Urza's Saga): they have no detail line, but the card is still worth finding.
         let matches = &self.pool.decks[r.index].matches;
         let slots: Vec<usize> = (0..matches.len()).filter(|&i| !matches[i].cards.is_empty()).collect();
         let counted_by = |name: &str| -> Vec<bool> {

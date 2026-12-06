@@ -146,7 +146,9 @@ the cards it counted, and the decklist marks them with `▸`, each filter in a c
 card several count gets a mark for each). EDHREC's counts are counted in the decklist for this too,
 filing each card under its main type the way EDHREC does; they still filter on EDHREC's own count. A
 `-T` that lets a single count through (`sagas=2`, `lands=36`) gets no column, since every deck shown
-has that count, and the header names it only when there's room.
+has that count, and the header names it only when there's room. If its line would say nothing either
+(none: `sagas=0`; or only the one card the search can match: `name:"urza's saga"=1`), it gets no
+line in the details either (the decklist still marks the card).
 
 The deck table still helps pick which decks to fetch for a minimum. Matching cards only sit in some
 of its type columns (equipment are counted as artifacts, or creatures for the few that are both),
