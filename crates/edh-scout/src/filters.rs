@@ -164,6 +164,17 @@ fn parse_range(range: &str, whole: &str) -> Result<(Option<u32>, Option<u32>)> {
     })
 }
 
+/// A range as `-T` takes it: `10+`, `..5`, `25-40`, `36`; `None` for no range.
+fn range_arg(min: Option<u32>, max: Option<u32>) -> Option<String> {
+    match (min, max) {
+        (Some(lo), None) => Some(format!("{lo}+")),
+        (None, Some(hi)) => Some(format!("..{hi}")),
+        (Some(lo), Some(hi)) if lo == hi => Some(lo.to_string()),
+        (Some(lo), Some(hi)) => Some(format!("{lo}-{hi}")),
+        (None, None) => None,
+    }
+}
+
 fn in_range(n: u32, min: Option<u32>, max: Option<u32>) -> bool {
     min.is_none_or(|m| n >= m) && max.is_none_or(|m| n <= m)
 }
@@ -204,13 +215,7 @@ impl TypeFilter {
 
     /// The range as `-T` takes it: `10+`, `..5`, `25-40`, `36`.
     pub fn range_arg(&self) -> String {
-        match (self.min, self.max) {
-            (Some(lo), None) => format!("{lo}+"),
-            (None, Some(hi)) => format!("..{hi}"),
-            (Some(lo), Some(hi)) if lo == hi => lo.to_string(),
-            (Some(lo), Some(hi)) => format!("{lo}-{hi}"),
-            (None, None) => "0+".to_string(),
-        }
+        range_arg(self.min, self.max).unwrap_or_else(|| "0+".to_string())
     }
 
     /// The one count it lets through, if its range has only one (`lands=36`).
@@ -366,7 +371,14 @@ impl CardFilter {
                     }
                 }
                 if !matching.contains(&true) {
-                    let hint = if is_word(&self.label) {
+                    let hint = if let Some(phrase) = q.unquoted_phrase() {
+                        let range = range_arg(self.min, self.max).map(|r| format!("={r}")).unwrap_or_default();
+                        format!(
+                            " (without quotes around the phrase, each word after the first searches card \
+                             names, as on Scryfall; to search for the phrase, quote the whole argument for the \
+                             shell: -T '{phrase}{range}')"
+                        )
+                    } else if is_word(&self.label) {
                         format!(
                             " (as a type: no card has '{0}' on its type line; for card names use name:{0})",
                             self.label
@@ -1078,6 +1090,11 @@ mod tests {
         assert!(err("mv=3").contains("matches no card"));
         assert!(err("o:dragon=2+").contains("after the last '='"));
         assert!(err("otag:ramp=10+").contains("sync"));
+        let lost = err("o:the ring tempts=1+");
+        assert!(
+            lost.contains(r#"-T 'o:"the ring tempts"=1+'"#),
+            "a phrase whose quotes the shell ate should get them back, with its range: {lost}"
+        );
     }
 
     fn ranked(mut c: Card, rank: u32) -> Card {

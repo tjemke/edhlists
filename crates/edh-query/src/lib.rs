@@ -571,6 +571,28 @@ impl Query {
 }
 
 impl Query {
+    /// A text key whose phrase lost its quotes, often to the shell: in `o:the ring tempts` only
+    /// `the` goes with `o:`, and each word after it searches card names (Scryfall reads it the
+    /// same way). Returns the term with those words quoted back in (`o:"the ring tempts"`), for
+    /// the first such key.
+    pub fn unquoted_phrase(&self) -> Option<String> {
+        let toks = tokenize(&self.source).ok()?;
+        toks.iter().enumerate().find_map(|(i, t)| {
+            let Tok::Term(key, Op::Colon | Op::Eq, Val::Plain(first)) = t else { return None };
+            if !matches!(key.as_str(), "t" | "type" | "o" | "oracle" | "fo" | "fulloracle" | "name") {
+                return None;
+            }
+            let rest: Vec<&str> = toks[i + 1..]
+                .iter()
+                .map_while(|t| match t {
+                    Tok::Word(Val::Plain(w)) => Some(w.as_str()),
+                    _ => None,
+                })
+                .collect();
+            (!rest.is_empty()).then(|| format!("{key}:\"{first} {}\"", rest.join(" ")))
+        })
+    }
+
     /// The text it looks for in type lines and rules text, not negated (and not regexes or `~`):
     /// "equipment" for `t:equipment`, "create a treasure" for `o:"create a treasure"`.
     pub fn texts(&self) -> Vec<String> {
@@ -2057,6 +2079,17 @@ mod tests {
         assert!(Query::parse(r#"o:"create a treasure""#).unwrap().words().is_empty());
         let q = Query::parse(r#"(t:equipment or o:"create a treasure") -t:creature o:/x/ o:"~ deals""#).unwrap();
         assert_eq!(q.texts(), vec!["equipment", "create a treasure"]);
+    }
+
+    #[test]
+    fn a_phrase_that_lost_its_quotes_is_spotted() {
+        let guess = |s: &str| Query::parse(s).unwrap().unquoted_phrase();
+        assert_eq!(guess("o:the ring tempts").as_deref(), Some(r#"o:"the ring tempts""#));
+        assert_eq!(guess("t:creature fo:create a treasure").as_deref(), Some(r#"fo:"create a treasure""#));
+        assert_eq!(guess("o:draw t:creature"), None, "keys side by side are meant as separate terms");
+        assert_eq!(guess(r#"o:"the ring tempts""#), None, "already quoted");
+        assert_eq!(guess("o:treasure"), None, "a single word needs no quotes");
+        assert_eq!(guess("mv:2 bolt"), None, "only text keys take phrases");
     }
 
     #[test]

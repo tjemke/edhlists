@@ -9,6 +9,9 @@ What changed in each version, newest first. How versions are numbered: see *Vers
   quietly matching no deck: a theme EDHREC doesn't have is an error naming the closest ones
   (`-t 'ring tempts'`: did you mean The Ring?), and one that looks like a count
   (`-t 'o:treasure=5+'`) points at `-T`. A theme's page slug works too (`-t plus-1-plus-1-counters`).
+- A `-T` search that matches nothing because a phrase lost its quotes, usually to the shell
+  (`-T "o:the ring tempts"=1+` reaches it as `o:the` plus two card-name words), says so and shows
+  the argument quoted so the phrase survives: `-T 'o:"the ring tempts"=1+'`.
 
 ## 0.3.13
 
