@@ -99,7 +99,7 @@ sees 30 Mountains). EDHREC files each card under one main type, so `artifacts=10
 `t:artifact=10+` (everything with Artifact on its type line, artifact creatures included) can
 differ. Cards missing from the card database don't count.
 
-Searches run locally against the card database (no requests, `--offline` works) and understand
+Searches run locally against the card database (`--offline` works) and understand
 [Scryfall's syntax](https://scryfall.com/docs/syntax), as far as it's about cards rather than
 printings:
 
@@ -188,10 +188,7 @@ as they're scored, starting from every commander's rate, worth 6 decks), so the 
 exclusion of the rest. Decks you already have count towards that share: a commander with 40 stored
 decks waits while the others are fetched up to their share. The ranking interleaves commanders the
 same way, each giving its best remaining deck in turn (decks in the target still come first). `m`
-in the browser, or `--no-mix`, ranks by score alone instead. Cost: one request for the theme list (when a decklist filter asks for a
-minimum) and one per theme and per card page (all cached for a week), one per deck table scanned (cached for a day),
-two per commander that ends up with decks (synergy and combo votes, cached for a week), plus the
-usual deck budget.
+in the browser, or `--no-mix`, ranks by score alone instead.
 
 In the browser: `↑↓` move · `⏎` decklist/details · `J/K` scroll · `r` cycle ranking ·
 `f` only decks in the target · `*` mark the selected deck as a favorite (or unmark it) ·
@@ -215,8 +212,8 @@ and exports mark them with ★ too. `F` narrows the list to them (`f` and `F` co
 A favorite only shows up in a scout whose decks it's among: the same commander, passing the `-T`
 filters and the deck-table checks (bracket, salt ceiling, `--max-price`, …). `edh-scout favorites`
 lists every favorite whatever its commander, with the same ranking options, `--plain`, `--top` and
-`--export`, and no deck fetching: just each commander's synergy and combo votes, two requests
-(cached for a week) per commander. It ranks by score alone; `--mix` (or `m`) interleaves
+`--export`, and no deck fetching: just each commander's synergy and combo votes
+(cached for a week). It ranks by score alone; `--mix` (or `m`) interleaves
 commanders.
 
 ### Config file
@@ -288,7 +285,7 @@ its source page and a prefilled EDHPowerLevel check.
 | Signal | Meaning |
 |---|---|
 | **Power** | EDHPowerLevel's 0–10 score (card prices & popularity, scaled by curve efficiency). |
-| **Power\*** | The same score with each land worth an average land, so an expensive mana base doesn't count: duals, fetches and shocks score up to 6× a basic, though what they buy is colour. `--lands` (`lands` in the config) picks the average: by default the newest 1,000 of the commander's stored decks once 100 are stored, before that EDHREC's average deck (one more request); or always the stored decks, always EDHREC's average deck, or Wizards' precons of the commander's colours, which run more basics (about 0.3–1 power lower). Without one it shows "–". Not EDHPowerLevel's. |
+| **Power\*** | The same score with each land worth an average land, so an expensive mana base doesn't count: duals, fetches and shocks score up to 6× a basic, though what they buy is colour. `--lands` (`lands` in the config) picks the average: by default the newest 1,000 of the commander's stored decks once 100 are stored, before that EDHREC's average deck; or always the stored decks, always EDHREC's average deck, or Wizards' precons of the commander's colours, which run more basics (about 0.3–1 power lower). Without one it shows "–". Not EDHPowerLevel's. |
 | **Bracket** | EDHPowerLevel's bracket: the higher of its rules floor (extra turns, land denial, Game Changers, early/late 2-card combos) and the bracket the power level implies. |
 | **Salt** | EDHREC's deck salt (sum of its cards' salt). The detail view lists the saltiest cards. |
 | **Structure** | Closeness to a ~36 land / 10 ramp / 10 draw / 8 removal / 2 wipe template, using Scryfall Tagger's community card tags. |
@@ -333,7 +330,7 @@ signal. Salt and synergy are scored relative to the decks being compared.
 Press `r` in the browser to cycle.
 
 **Which decks get fetched.** EDHREC lists tens of thousands of decks for popular commanders with
-no quality signal, so the deck table (one request) is filtered first: incomplete lists, decks
+no quality signal, so the deck table is filtered first: incomplete lists, decks
 declared outside the target, and duplicates are dropped; a salt ceiling is calibrated
 from the decks whose owners declared a target bracket (their 90th percentile; with `--price` a
 price ceiling too; `--max-salt` and `--max-price` replace them); the fetch budget
@@ -342,19 +339,19 @@ reused for free, so repeated runs grow the pool.
 
 ## Data sources and politeness
 
-| Source | Used for | Requests |
-|---|---|---|
-| EDHREC | deck tables, deck pages, commander synergy, combo votes, top-salt list, theme list and pages, card pages | 1 table + 2 side pages per commander and 1 salt list (cached 1–14 days); 1 per new deck (kept for good); 1 per theme (+1 for the theme list) and per card a `-T` asks for when searching across commanders |
-| Scryfall | `default_cards` bulk (cheapest printing prices, Game Changers, oracle text, where each card was printed), `oracle_tags` bulk (card roles, `otag:` searches) and the set list (`b:`, `g:` searches) | 5 per `sync` |
-| Commander Spellbook | full combo dump | 1 per `sync` |
-| Forge (GitHub) | card scripts for the mana goldfish, from the latest release's source | 1 per `sync` (its latest release), +1 when there's a new one (~250 MB) |
-| MTGJSON | the lands of Wizards' Commander precons, for `--lands precon` | 1 per `sync` (the deck list), +1 per precon not seen before (~210 the first time, ~170 KB each, about 3½ minutes) |
-| EDHPowerLevel | nothing — scored locally; links go to the site | 0 |
+| Source | Used for |
+|---|---|
+| EDHREC | deck tables, deck pages, commander synergy, combo votes, top-salt list, theme list and pages, card pages |
+| Scryfall | `default_cards` bulk (cheapest printing prices, Game Changers, oracle text, where each card was printed), `oracle_tags` bulk (card roles, `otag:` searches) and the set list (`b:`, `g:` searches), on `sync` |
+| Commander Spellbook | full combo dump, on `sync` |
+| Forge (GitHub) | card scripts for the mana goldfish, from the latest release's source, on `sync` (~250 MB when there's a new release) |
+| MTGJSON | the lands of Wizards' Commander precons, for `--lands precon`, on `sync` (about 3½ minutes the first time) |
+| EDHPowerLevel | nothing — scored locally; links go to the site |
 
-Requests are strictly sequential with a per-host minimum gap (2 s for EDHREC deck pages, 1 s for
-EDHREC JSON, 150 ms for Scryfall), `Retry-After` is honoured, and a host that rate-limits twice is
-left alone for the rest of the run. Every run ends with a count of the requests it made. `--offline`
-never touches the network.
+edh-scout asks these sites for as little as it can: everything is cached, decks are kept for good,
+and requests are sequential with a per-host minimum gap (2 s for EDHREC deck pages, 1 s for EDHREC
+JSON, 150 ms for Scryfall). `Retry-After` is honoured, and a host that rate-limits twice is left
+alone for the rest of the run. `--offline` never touches the network.
 
 Where things live (XDG):
 
@@ -362,7 +359,7 @@ Where things live (XDG):
 |---|---|---|
 | `$XDG_CACHE_HOME/edh-scout` (`~/.cache/…`) | bulk downloads, the card/combo databases and Forge's scripts built from them, EDHREC pages that expire anyway | re-downloaded by the next `sync` / run |
 | `$XDG_CACHE_HOME/edh-scout/pages` | the deck pages as fetched, `<urlhash>.html.gz` (~35 KB each) | nothing lost: the database has every deck |
-| `$XDG_STATE_HOME/edh-scout/decks.sqlite` (`~/.local/state/…`) | every fetched decklist, parsed, with EDHREC's deck data it was read from (~5 KB a deck), and its score; your favorites | rebuilt from the page cache while that lasts; otherwise each deck costs a request again. The favorites are lost |
+| `$XDG_STATE_HOME/edh-scout/decks.sqlite` (`~/.local/state/…`) | every fetched decklist, parsed, with EDHREC's deck data it was read from (~5 KB a deck), and its score; your favorites | rebuilt from the page cache while that lasts; otherwise each deck is fetched again. The favorites are lost |
 | `$XDG_CONFIG_HOME/edh-scout/config.toml` (`~/.config/…`) | optional settings, see [Config file](#config-file) | defaults apply |
 
 Override with `--cache-dir` / `--state-dir` (or `EDH_SCOUT_CACHE` / `EDH_SCOUT_STATE`). On macOS and
@@ -378,10 +375,10 @@ are read into it once, on the first run (~25k pages: about 14 s on two threads),
 move to the cache; when the cache is on another filesystem they stay put, and the run says how
 much space deleting them frees.
 
-A first `scout` for a commander costs about 64 requests (≈2 minutes at the default pace), but you
-don't wait for them: the browser opens as soon as the deck table is in, with the decks already on
+A first `scout` for a commander fetches for about 2 minutes at the default pace, but you
+don't wait for it: the browser opens as soon as the deck table is in, with the decks already on
 disk, and new decks slot into the ranking as they arrive (the header shows the progress; quitting
-stops the fetching). Left open, it keeps fetching past the budget at one deck per 2 s. Running it again within a day costs no requests at all.
+stops the fetching). Left open, it keeps fetching past the budget at one deck per 2 s. Running it again within a day fetches nothing new.
 
 ## Development
 

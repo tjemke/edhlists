@@ -11,7 +11,7 @@ use edh_data::config::Paths;
 use edh_data::deck::{BracketRange, Deck, parse_decklist};
 use edh_data::edhrec::{self, ListedCommander};
 use edh_data::forge::ForgeSource;
-use edh_data::http::{Http, OfflineMiss, summarize_counts};
+use edh_data::http::{Http, OfflineMiss};
 use edh_data::precons::PreconDb;
 use edh_data::progress::{Lines, Progress};
 use edh_data::sync::{SyncWhat, ensure_databases, sync};
@@ -650,10 +650,9 @@ fn start_single<'a>(
     };
     let scoring = if backlog.is_empty() { String::new() } else { format!(", {} more being scored", backlog.len()) };
     status.note(&format!(
-        "  {} stored deck(s) ready{skipped}{scoring}, {} to fetch in the background{later} · {}",
+        "  {} stored deck(s) ready{skipped}{scoring}, {} to fetch in the background{later}",
         pool.decks.len(),
         to_fetch.len(),
-        summarize_counts(&http.request_counts())
     ));
     if keep_fetching {
         to_fetch.extend(more);
@@ -917,14 +916,14 @@ fn finish(http: &Arc<Http>, session: Session, show: &Show, target: Target) -> Re
                 eprintln!("  stopped fetching early: {why}");
             }
             let summary = source.unwrap_or_else(|| stats.summary());
-            eprintln!("  {summary} · {}", summarize_counts(&http.request_counts()));
+            eprintln!("  {summary}");
             return Ok(());
         }
         if let Some(f) = feed {
             pool.drain(f);
         }
         let columns = plain::Columns { price: output.price, commander: show_commander, counts: count_columns };
-        print_plain(http, &pool, show, &title, &target, &columns, source.as_deref(), &export_dir)
+        print_plain(&pool, show, &title, &target, &columns, source.as_deref(), &export_dir)
     })
 }
 
@@ -932,7 +931,6 @@ fn finish(http: &Arc<Http>, session: Session, show: &Show, target: Target) -> Re
 /// the decks came from, instead of the EDHREC counts.
 #[allow(clippy::too_many_arguments)]
 fn print_plain(
-    http: &Http,
     pool: &Pool,
     show: &Show,
     title: &str,
@@ -946,7 +944,7 @@ fn print_plain(
         eprintln!("  stopped fetching early: {why}");
     }
     let summary = source.map_or_else(|| pool.stats.summary(), String::from);
-    eprintln!("  {summary} · {}", summarize_counts(&http.request_counts()));
+    eprintln!("  {summary}");
     let checked_after = "-T card filters are checked once a deck is fetched; run again to look at more decks \
                          (decks already fetched cost nothing)";
     if pool.decks.is_empty() {
@@ -1153,12 +1151,7 @@ fn main() -> ExitCode {
                     use_existing_raw: args.rebuild,
                 };
                 sync(&http, &paths, what, &Lines)?;
-                eprintln!(
-                    "{} · cache in {} · decks in {}",
-                    summarize_counts(&http.request_counts()),
-                    paths.root.display(),
-                    paths.decks_db().display()
-                );
+                eprintln!("cache in {} · decks in {}", paths.root.display(), paths.decks_db().display());
                 Ok(())
             }
         }

@@ -294,16 +294,6 @@ impl Http {
     }
 }
 
-/// Render "edhrec.com 61, json.edhrec.com 2" for the end-of-run summary.
-pub fn summarize_counts(counts: &BTreeMap<String, u32>) -> String {
-    if counts.is_empty() {
-        return "no network requests (everything was cached)".into();
-    }
-    let total: u32 = counts.values().sum();
-    let parts: Vec<String> = counts.iter().map(|(h, n)| format!("{h} {n}")).collect();
-    format!("{total} network request(s): {}", parts.join(", "))
-}
-
 pub fn ensure_online(http: &Http, what: &str) -> Result<()> {
     if http.offline() {
         bail!("{what} needs the network, but --offline is set");
