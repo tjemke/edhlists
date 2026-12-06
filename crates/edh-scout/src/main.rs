@@ -106,7 +106,8 @@ struct ScoutArgs {
     /// planeswalkers, battles, lands (planeswalkers=10+, creatures=..5). Anything else is counted
     /// in the 99 once a deck is fetched: a type-line word (equipment=10+, legendary=25+), a role
     /// (ramp=15+, draw, removal, wipes) or a Scryfall search ('o:"create a treasure"=6+',
-    /// 'otag:sweeper=4+'). Ranges: 10+, ..5, 25-40, 36; without one (-T equipment) a decklist
+    /// 'otag:sweeper=4+'). Ranges: 10+, ..5, 25-40, 36; q or quiet after one (=1q) filters without
+    /// a column or a line in the details. Without a range (-T equipment) a decklist
     /// count only adds a column (so does c=w, whose = is the search's: c=w=1+ filters). With a commander it narrows that commander's decks; without one
     /// it searches across commanders.
     #[arg(short = 'T', long = "type", value_name = "WHAT[=RANGE]")]

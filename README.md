@@ -75,6 +75,11 @@ Without a range (`-T equipment`, `-T 'otag:sweeper'`) a decklist count only adds
 doesn't filter. That includes searches whose `=` is their own (`c=w`, `mv<=2`): `-T c=w` counts
 mono-white cards, `-T 'c=w=1+'` requires one, and a note says so when the range is missing. `check` takes the same `-T` to count a local list, marking counts outside a range.
 
+A filter you only want to filter, not to read about, can be quiet: `q` or `quiet` after the range
+(`-T 'name:Jin-Gitaxias=1q'`, `-T otag:removal=10+quiet`) keeps it out of the count columns and
+the details. It still filters, the decklist still marks its cards, and the header names it when
+there's room.
+
 | `WHAT` | Counts | Checked |
 |---|---|---|
 | `creatures`, `instants`, `sorceries`, `spells` (instants + sorceries), `artifacts`, `enchantments`, `planeswalkers`, `battles`, `lands` | EDHREC's per-deck counts | from the deck table: free, before any deck is fetched |
@@ -147,8 +152,8 @@ card several count gets a mark for each). EDHREC's counts are counted in the dec
 filing each card under its main type the way EDHREC does; they still filter on EDHREC's own count. A
 `-T` that lets a single count through (`sagas=2`, `lands=36`) gets no column, since every deck shown
 has that count, and the header names it only when there's room. If its line would say nothing either
-(none: `sagas=0`; or only the one card the search can match: `name:"urza's saga"=1`), it gets no
-line in the details either (the decklist still marks the card).
+(none: `sagas=0`; or only the one card the search can match: `name:"urza's saga"=1`), it's quiet on
+its own: no line in the details (the decklist still marks the card).
 
 The deck table still helps pick which decks to fetch for a minimum. Matching cards only sit in some
 of its type columns (equipment are counted as artifacts, or creatures for the few that are both),

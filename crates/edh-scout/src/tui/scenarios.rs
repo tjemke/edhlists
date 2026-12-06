@@ -670,6 +670,22 @@ fn a_t_whose_line_would_tell_a_deck_nothing_is_left_out_of_the_details_unless_mi
 }
 
 #[test]
+fn a_t_asked_to_be_quiet_gets_no_column_or_line_but_still_marks_its_cards() {
+    let w = World::new();
+    let deck: &[&str] = &["Bonesplitter", "Lizard Blades", "Sol Ring"];
+    for quiet in ["t:artifact=2+q", "t:artifact=2+quiet"] {
+        let mut b = Browser::open_counting(&w, &["equipment=1+", quiet], &[("a", deck)]);
+        assert_eq!(b.count_columns(), ["equip"], "-T {quiet} should get no column");
+        let header = b.header(240);
+        assert!(header.contains("2+ t:artifact"), "with room, the header should still name it: {header:?}");
+        let details = b.text(240, 30)[1..].to_vec();
+        assert!(!shows(&details, "t:artifact"), "-T {quiet} should get no line in the details: {details:#?}");
+        b.press("enter");
+        assert_eq!(b.marks("Sol Ring").len(), 1, "-T {quiet} should still mark the cards it counted");
+    }
+}
+
+#[test]
 fn a_t_that_only_counts_though_it_looks_like_a_filter_says_so() {
     let w = World::new();
     let deck: &[&str] = &["Bonesplitter", "Grizzly Bears"];

@@ -9,10 +9,12 @@ What changed in each version, newest first. How versions are numbered: see *Vers
   piece at a time: the EDHREC tally, then a `-T` that lets a single count through
   (`name:"urza's saga"=1`; every deck shown has it), the program's name, the ranking and the
   target. The commanders, the other filters, the fetching progress and the deck count stay.
-- A `-T` whose line would tell a deck nothing no longer gets one in the details or the exported
-  report: a single count of a search only one card matches (`name:"urza's saga"=1`), or of none
-  (`sagas=0`). `sagas=2` still says which sagas. A deck that misses it (one `check` reads) still
-  shows it, with what it wants.
+- Quiet filters: `q` or `quiet` after a `-T`'s range (`-T 'name:Jin-Gitaxias=1q'`) keeps it out
+  of the count columns, the details and the exported report's deck lines. It still filters, its
+  cards are still marked in the decklist, and the header names it when there's room.
+- A `-T` whose line would tell a deck nothing is quiet on its own: a single count of a search only
+  one card matches (`name:"urza's saga"=1`), or of none (`sagas=0`). `sagas=2` still says which
+  sagas. A deck that misses it (one `check` reads) still shows it, with what it wants.
 
 ## 0.3.12
 

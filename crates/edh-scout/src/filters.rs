@@ -257,6 +257,9 @@ pub struct CardFilter {
     alternatives: Vec<Query>,
     pub min: Option<u32>,
     pub max: Option<u32>,
+    /// Asked to stay out of the way (`=1q`, `=1quiet`): no column, no line in the details. It
+    /// still filters, marks its cards in the decklist, and the header names it when there's room.
+    pub quiet: bool,
 }
 
 fn role_named(word: &str) -> Option<Role> {
@@ -330,6 +333,7 @@ impl CardFilter {
             alternatives: vec![],
             min: None,
             max: None,
+            quiet: false,
         }
     }
 
@@ -436,13 +440,15 @@ const COMPARING_KEYS: [&str; 32] = [
 /// One `-T` argument.
 #[derive(Clone, Debug)]
 pub enum Filter {
-    Table(TypeFilter),
+    /// One of EDHREC's counts, and whether it was asked to be quiet.
+    Table(TypeFilter, bool),
     Cards(CardFilter),
 }
 
 impl FromStr for Filter {
     type Err = anyhow::Error;
-    /// `WHAT=RANGE`, or just `WHAT` to count without filtering. The range is whatever follows the
+    /// `WHAT=RANGE`, or just `WHAT` to count without filtering; `q` or `quiet` after the range
+    /// keeps it out of the columns and details (`=1q`). The range is whatever follows the
     /// last `=` (a range never contains one, a search may), unless that `=` belongs to the search
     /// (`mv<=2`, `mv=3`, `c=rg`). `WHAT` is one of EDHREC's nine counts, a role (`ramp`, `draw`,
     /// `removal`, `wipes`), a type-line word, or a Scryfall-style search.
@@ -454,12 +460,20 @@ impl FromStr for Filter {
             !what.ends_with(['<', '>', '!']) && !COMPARING_KEYS.contains(&last.to_lowercase().as_str())
         });
         let (what, range) = match split {
-            Some((what, range)) => (what.trim(), Some(range)),
+            Some((what, range)) => (what.trim(), Some(range.trim())),
             None => (s.trim(), None),
         };
         if what.is_empty() {
             bail!("nothing to count in '{s}' (expected WHAT=RANGE like equipment=10+)");
         }
+        let quiet = range.and_then(|r| r.strip_suffix("quiet").or_else(|| r.strip_suffix('q')));
+        if quiet.is_some_and(|r| r.trim().is_empty()) {
+            bail!("'{s}': quiet needs a range before it, like {what}=1q");
+        }
+        let (range, quiet) = match quiet {
+            Some(r) => (Some(r), true),
+            None => (range, false),
+        };
         let (min, max) = match range {
             Some(r) => match parse_range(r, s) {
                 Ok(range) => range,
@@ -472,9 +486,13 @@ impl FromStr for Filter {
             if range.is_none() {
                 bail!("EDHREC's {} count needs a range, like {}=10+", field.name(), field.name());
             }
-            return Ok(Filter::Table(TypeFilter { field, min, max }));
+            return Ok(Filter::Table(TypeFilter { field, min, max }, quiet));
         }
-        Self::cards(what, min, max)
+        let mut filter = Self::cards(what, min, max)?;
+        if let Filter::Cards(c) = &mut filter {
+            c.quiet = quiet;
+        }
+        Ok(filter)
     }
 }
 
@@ -488,7 +506,7 @@ impl Filter {
         } else {
             (Counted::Query(what.parse()?), vec![])
         };
-        Ok(Filter::Cards(CardFilter { label: what.to_string(), counted, alternatives, min, max }))
+        Ok(Filter::Cards(CardFilter { label: what.to_string(), counted, alternatives, min, max, quiet: false }))
     }
 }
 
@@ -500,9 +518,9 @@ pub fn split(filters: Vec<Filter>) -> (Vec<TypeFilter>, Vec<CardFilter>) {
     let mut cards = Vec::new();
     for f in filters {
         match f {
-            Filter::Table(t) => {
+            Filter::Table(t, quiet) => {
                 table.push(t);
-                cards.push(CardFilter::table_count(t));
+                cards.push(CardFilter { quiet, ..CardFilter::table_count(t) });
             }
             Filter::Cards(c) => cards.push(c),
         }
@@ -577,10 +595,13 @@ impl CompiledFilter {
         m
     }
 
-    /// Would its line tell a deck that passes it nothing? So with a single count let through and
-    /// no cards to name: none (`sagas=0`), or only the one card the search can match
-    /// (`name:"urza's saga"=1`). `sagas=2` still says which sagas.
+    /// Would its line tell a deck that passes it nothing? So if asked to be quiet (`=1q`), or with
+    /// a single count let through and no cards to name: none (`sagas=0`), or only the one card the
+    /// search can match (`name:"urza's saga"=1`). `sagas=2` still says which sagas.
     pub fn quiet(&self) -> bool {
+        if self.filter.quiet {
+            return true;
+        }
         match self.filter.exact() {
             Some(0) => true,
             Some(_) => {
@@ -760,14 +781,14 @@ pub fn merge_candidates(
 
 /// The filters, as the title says them (EDHREC's counts once, with their range).
 pub fn describe(table: &[TypeFilter], cards: &[CompiledFilter]) -> String {
-    describe_where(table, cards, |_| true)
+    describe_where(table, cards, |_, _| true)
 }
 
 /// [`describe`], leaving out the filters that let only one count through (`1 name:"urza's saga"`,
-/// `36 lands`), since every deck shown has that count: what the header keeps of the title when it
-/// runs short of room.
+/// `36 lands`), since every deck shown has that count, and the quiet ones (`=10+q`): what the
+/// header keeps of the title when it runs short of room.
 pub fn describe_main(table: &[TypeFilter], cards: &[CompiledFilter]) -> String {
-    describe_where(table, cards, |exact| exact.is_none())
+    describe_where(table, cards, |exact, quiet| exact.is_none() && !quiet)
 }
 
 /// The title for `lead` (the commanders) narrowed by these filters, and a shorter one without the
@@ -779,12 +800,16 @@ pub fn titles(lead: &str, table: &[TypeFilter], cards: &[CompiledFilter]) -> (St
     (title, short)
 }
 
-/// The filters `keep(exact count)` keeps, as the title says them.
-fn describe_where(table: &[TypeFilter], cards: &[CompiledFilter], keep: impl Fn(Option<u32>) -> bool) -> String {
-    let table = table.iter().filter(|t| keep(t.exact())).map(ToString::to_string);
+/// The filters `keep(exact count, quiet)` keeps, as the title says them.
+fn describe_where(table: &[TypeFilter], cards: &[CompiledFilter], keep: impl Fn(Option<u32>, bool) -> bool) -> String {
+    // An EDHREC count's quietness is kept with its decklist count.
+    let quiet = |t: &TypeFilter| {
+        cards.iter().any(|c| c.filter.quiet && matches!(&c.filter.counted, Counted::Table(x) if x == t))
+    };
+    let table = table.iter().filter(|t| keep(t.exact(), quiet(t))).map(ToString::to_string);
     let cards = cards
         .iter()
-        .filter(|c| !matches!(c.filter.counted, Counted::Table(_)) && keep(c.filter.exact()))
+        .filter(|c| !matches!(c.filter.counted, Counted::Table(_)) && keep(c.filter.exact(), c.filter.quiet))
         .map(|c| c.filter.to_string());
     table.chain(cards).collect::<Vec<_>>().join(", ")
 }
@@ -805,12 +830,13 @@ impl CountColumn {
 }
 
 /// The deck tables' count columns: one per `-T`, EDHREC's counts included, except those that let
-/// only one count through (`sagas=2`, `lands=36`), since every deck shown has that count.
+/// only one count through (`sagas=2`, `lands=36`), since every deck shown has that count, and the
+/// quiet ones (`=10+q`).
 pub fn count_columns(filters: &[CompiledFilter]) -> Vec<CountColumn> {
     filters
         .iter()
         .enumerate()
-        .filter(|(_, f)| f.filter.exact().is_none())
+        .filter(|(_, f)| f.filter.exact().is_none() && !f.filter.quiet)
         .map(|(i, f)| CountColumn { filter: i, label: short_label(&f.filter.label, i) })
         .collect()
 }
@@ -967,14 +993,14 @@ mod tests {
     fn cards_filter(s: &str) -> CardFilter {
         match s.parse::<Filter>().unwrap() {
             Filter::Cards(c) => c,
-            Filter::Table(t) => panic!("{s} parsed as the table count {t}"),
+            Filter::Table(t, _) => panic!("{s} parsed as the table count {t}"),
         }
     }
 
     #[test]
     fn what_left_of_the_last_equals_means() {
-        assert!(matches!("artifacts=10+".parse::<Filter>().unwrap(), Filter::Table(_)));
-        assert!(matches!("Creature=..5".parse::<Filter>().unwrap(), Filter::Table(_)));
+        assert!(matches!("artifacts=10+".parse::<Filter>().unwrap(), Filter::Table(_, false)));
+        assert!(matches!("Creature=..5".parse::<Filter>().unwrap(), Filter::Table(_, false)));
         assert!(matches!(cards_filter("ramp=15+").counted, Counted::Role(Role::Ramp)));
         assert!(matches!(cards_filter("wipes=3+").counted, Counted::Role(Role::Wipe)));
         let eq = cards_filter("equipment=10+");
@@ -1178,6 +1204,34 @@ mod tests {
         assert_eq!(notice(&["equipment"]), None, "a bare word plainly only counts");
         assert_eq!(notice(&["c=w=1+", "mv<=2=5+", "equipment=10+"]), None, "these have ranges");
         assert_eq!(notice(&["planeswalkers=10+"]), None, "EDHREC's counts filter on the deck table");
+    }
+
+    #[test]
+    fn q_or_quiet_after_the_range_makes_a_filter_quiet() {
+        for s in ["equipment=1q", "equipment=1quiet", "equipment=1+q", "equipment=..2 quiet", "equipment=3-4q"] {
+            let f = cards_filter(s);
+            assert!(f.quiet, "{s} should be quiet");
+            assert!(f.has_range(), "{s} should keep its range");
+        }
+        assert_eq!(cards_filter("equipment=1+q").min, Some(1));
+        assert_eq!(cards_filter("equipment=3-4quiet").max, Some(4));
+        assert!(!cards_filter("equipment=1+").quiet);
+        assert!(
+            matches!("lands=36q".parse::<Filter>().unwrap(), Filter::Table(t, true) if t.exact() == Some(36)),
+            "one of EDHREC's counts can be quiet too"
+        );
+        let err = "equipment=q".parse::<Filter>().unwrap_err().to_string();
+        assert!(err.contains("needs a range"), "a lone q should ask for a range: {err}");
+
+        let db = db();
+        let compiled: Vec<CompiledFilter> =
+            ["equipment=1+q", "o:\"treasure\""].iter().map(|x| cards_filter(x).compile(&db, None).unwrap()).collect();
+        assert_eq!(
+            count_columns(&compiled).iter().map(|c| c.filter).collect::<Vec<_>>(),
+            vec![1],
+            "a quiet filter gets no column"
+        );
+        assert_eq!(titles("Alpha", &[], &compiled).1.as_deref(), Some(r#"Alpha · any o:"treasure""#));
     }
 
     #[test]
