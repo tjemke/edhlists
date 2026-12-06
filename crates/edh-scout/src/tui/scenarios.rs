@@ -1,7 +1,7 @@
 //! The browser as a user drives it: keys in, what the list shows out.
 //!
 //! Scenarios talk to the browser only through [`Browser`] (`press`, `arrive`, `ids`, `starred`,
-//! `selected`, `status`, `count_columns`, `marks`, `text`) and never compare whole screens. When the browser's internals
+//! `selected`, `status`, `header`, `count_columns`, `marks`, `text`) and never compare whole screens. When the browser's internals
 //! change, fix the driver, not the scenarios; when its look changes, nothing here should break.
 //! What any screen must get right, at any size, is checked by
 //! `the_screen_holds_together_at_every_size`. See "When a test fails" in AGENTS.md.
@@ -195,6 +195,8 @@ impl<'a> Browser<'a> {
     ) -> Self {
         let counts = counting(world, args);
         let count_columns = filters::count_columns(&counts);
+        let (types, _) = filters::split(args.iter().map(|a| a.parse().unwrap()).collect());
+        let (title, short_title) = filters::titles("Alpha One", &types, &counts);
         let mut pool =
             Pool::new(&world.cards, &world.combos, HashMap::new(), PoolStats::default()).with_filters(counts.clone());
         if stored {
@@ -218,7 +220,8 @@ impl<'a> Browser<'a> {
             pool.decks.push(Entry { deck, score, matches });
         }
         let settings = Settings {
-            title: "test".into(),
+            title,
+            short_title,
             target: Target::new(edh_data::deck::BracketRange::new(2, 3), None),
             mode: RankMode::Fit,
             weights: Weights::default(),
@@ -322,7 +325,9 @@ impl<'a> Browser<'a> {
     fn marks(&mut self, card: &str) -> Vec<Color> {
         let buf = self.screen(240, 30);
         let text = lines(&buf);
-        let (y, line) = text.iter().enumerate().find(|(_, l)| l.contains(card)).expect("the card in the decklist");
+        // Below the header, which can name a card in a filter.
+        let (y, line) =
+            text.iter().enumerate().skip(1).find(|(_, l)| l.contains(card)).expect("the card in the decklist");
         // Every cell here holds one character, so a character's index is its column.
         let start = line[..line.find(card).unwrap()].chars().count();
         let quantity = line.chars().take(start - 1).collect::<Vec<_>>();
@@ -359,6 +364,11 @@ impl<'a> Browser<'a> {
             })
             .collect::<Vec<_>>()
             .join("\n")
+    }
+
+    /// The header (the screen's top line) at `width`.
+    fn header(&mut self, width: u16) -> String {
+        self.text(width, 20)[0].trim_end().to_string()
     }
 
     /// The message in the status line, if there is one.
@@ -577,6 +587,47 @@ fn every_t_gets_a_count_column_in_the_order_given() {
         shows(&details, "creats     2   creatures  Grizzly Bears · Lizard Blades"),
         "counted as EDHREC files cards, an artifact creature is a creature: {details:#?}"
     );
+}
+
+#[test]
+fn a_narrow_header_gives_up_what_says_least_first() {
+    let w = World::new();
+    let deck: &[&str] = &["Bonesplitter", "Sol Ring"];
+    let mut b = Browser::open_counting(&w, &["equipment=1+", "name:\"Sol Ring\"=1"], &[("a", deck)]);
+    let wide = b.header(240);
+    for part in
+        ["edh-scout", "Alpha One · 1+ equipment, 1 name:\"Sol Ring\"", "target", "rank:", "1 decks", "on EDHREC"]
+    {
+        assert!(wide.contains(part), "with room for everything, the header should show {part:?}: {wide:?}");
+    }
+    // Each piece goes only once everything less telling has: where the decks came from, a filter
+    // every deck shown passes the same way, the name of the program, the ranking, the target.
+    let order = [
+        ("on EDHREC", "where the decks came from"),
+        ("1 name:", "the filter every deck passes"),
+        ("edh-scout", "the program's name"),
+        ("rank:", "the ranking"),
+        ("target", "the target"),
+    ];
+    for width in 20..240 {
+        let header = b.header(width);
+        let shown: Vec<bool> = order.iter().map(|(text, _)| header.contains(text)).collect();
+        for i in 1..order.len() {
+            assert!(
+                !shown[i - 1] || shown[i],
+                "at {width} columns the header shows {} but not {}: {header:?}",
+                order[i - 1].1,
+                order[i].1
+            );
+        }
+        if width >= 60 {
+            assert!(header.contains("1+ equipment"), "at {width} columns the title should keep its ranges: {header:?}");
+            assert!(
+                header.contains("1 decks, 1 fit"),
+                "at {width} columns the header should count the decks: {header:?}"
+            );
+        }
+    }
 }
 
 #[test]

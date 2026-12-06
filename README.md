@@ -138,14 +138,15 @@ typo. The range is whatever follows the *last* `=`, unless that `=` belongs to t
 alone counts mana value 3 cards, `mv=3=10+` filters on them.
 
 **Fetching.** The deck table doesn't say what's in a deck, so decklist filters are checked as each
-deck arrives: decks that fail are left out and counted (`12 didn't match` in the header). They stay
-in the deck store, so any later search reads them for free. `-n` still counts decks fetched, not
-matches; the browser keeps fetching past it, and a plain run tells you when running again would
-help. In the browser, each `-T` gets a count column (except one that lets a single count through,
-like `sagas=0` or `lands=36`, since every deck shown has it), the detail pane lists the cards it
-counted, and the decklist marks them with `▸`, each filter in a colour of its own (a card several
-count gets a mark for each). EDHREC's counts are counted in the decklist for this too, filing each
-card under its main type the way EDHREC does; they still filter on EDHREC's own count.
+deck arrives: decks that fail are left out and counted (`12 didn't match` in the header, if it's
+wide enough). They stay in the deck store, so any later search reads them for free. `-n` still
+counts decks fetched, not matches; the browser keeps fetching past it, and a plain run tells you
+when running again would help. In the browser, each `-T` gets a count column, the detail pane lists
+the cards it counted, and the decklist marks them with `▸`, each filter in a colour of its own (a
+card several count gets a mark for each). EDHREC's counts are counted in the decklist for this too,
+filing each card under its main type the way EDHREC does; they still filter on EDHREC's own count. A
+`-T` that lets a single count through (`sagas=2`, `lands=36`) gets no column, since every deck shown
+has that count, and the header names it only when there's room.
 
 The deck table still helps pick which decks to fetch for a minimum. Matching cards only sit in some
 of its type columns (equipment are counted as artifacts, or creatures for the few that are both),

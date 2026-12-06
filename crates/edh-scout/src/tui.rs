@@ -28,6 +28,21 @@ use crate::view::{
     power_color, score_color, wrap_lines,
 };
 
+/// What the header leaves out when it runs short of room, in the order it does.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum HeaderDrop {
+    Source,
+    ExactFilters,
+    Name,
+    Rank,
+    Target,
+}
+
+impl HeaderDrop {
+    const ALL: [HeaderDrop; 5] =
+        [HeaderDrop::Source, HeaderDrop::ExactFilters, HeaderDrop::Name, HeaderDrop::Rank, HeaderDrop::Target];
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Pane {
     Details,
@@ -37,6 +52,9 @@ enum Pane {
 /// Everything the browser shows that isn't the decks themselves.
 pub struct Settings {
     pub title: String,
+    /// The title without the filters every deck shown passes the same way (`1 name:"urza's
+    /// saga"`), for a header short of room.
+    pub short_title: Option<String>,
     pub target: Target,
     pub mode: RankMode,
     pub weights: Weights,
@@ -410,18 +428,38 @@ impl<'a> App<'a> {
     }
 
     fn draw_header(&self, frame: &mut Frame, area: Rect) {
+        // Short of room, the header gives up what says least first, one piece at a time: where
+        // the decks came from (a long tally), the filters every deck shown passes the same way, its
+        // own name, how they're ranked, the target. What's going on and how many decks there are stay.
+        let line = (0..=HeaderDrop::ALL.len())
+            .map(|n| self.header_line(&HeaderDrop::ALL[..n]))
+            .find(|l| l.width() <= usize::from(area.width))
+            .unwrap_or_else(|| self.header_line(&HeaderDrop::ALL));
+        frame.render_widget(Paragraph::new(line), area);
+    }
+
+    fn header_line(&self, dropped: &[HeaderDrop]) -> Line<'static> {
+        let keeps = |piece| !dropped.contains(&piece);
         let fits = self.ranking.iter().filter(|r| r.fits).count();
         let st = &self.pool.stats;
-        let summary = self.settings.source.clone().unwrap_or_else(|| st.summary());
-        let mut spans = vec![
-            Span::styled(" edh-scout ", Style::new().reversed().bold().fg(ACCENT)),
-            Span::styled(format!(" {} ", self.settings.title), Style::new().bold()),
-            Span::styled(format!(" target {} ", self.settings.target.describe()), Style::new().fg(GOOD)),
-            Span::styled(
+        let mut spans = Vec::new();
+        if keeps(HeaderDrop::Name) {
+            spans.push(Span::styled(" edh-scout ", Style::new().reversed().bold().fg(ACCENT)));
+        }
+        let title = match &self.settings.short_title {
+            Some(short) if !keeps(HeaderDrop::ExactFilters) => short,
+            _ => &self.settings.title,
+        };
+        spans.push(Span::styled(format!(" {title} "), Style::new().bold()));
+        if keeps(HeaderDrop::Target) {
+            spans.push(Span::styled(format!(" target {} ", self.settings.target.describe()), Style::new().fg(GOOD)));
+        }
+        if keeps(HeaderDrop::Rank) {
+            spans.push(Span::styled(
                 format!(" rank: {}{} ", self.settings.mode.label(), if self.mixing() { ", mixed" } else { "" }),
                 Style::new().fg(ACCENT),
-            ),
-        ];
+            ));
+        }
         if self.feed.is_some() {
             let spin = SPINNER[self.spinner_frame() % SPINNER.len()];
             let progress = if st.scoring > 0 {
@@ -436,11 +474,12 @@ impl<'a> App<'a> {
             spans.push(Span::styled(progress, Style::new().bold().fg(OK)));
         }
         let favorites = if self.favorite_count > 0 { format!(", {} ★", self.favorite_count) } else { String::new() };
-        spans.push(Span::styled(
-            format!(" {} decks, {fits} fit{favorites} · {summary}", self.pool.decks.len()),
-            Style::new().fg(DIM),
-        ));
-        frame.render_widget(Paragraph::new(Line::from(spans)), area);
+        let mut counts = format!(" {} decks, {fits} fit{favorites}", self.pool.decks.len());
+        if keeps(HeaderDrop::Source) {
+            counts += &format!(" · {}", self.settings.source.clone().unwrap_or_else(|| st.summary()));
+        }
+        spans.push(Span::styled(counts, Style::new().fg(DIM)));
+        Line::from(spans)
     }
 
     fn draw_table(&mut self, frame: &mut Frame, area: Rect) {

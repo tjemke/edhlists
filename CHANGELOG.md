@@ -3,6 +3,13 @@
 What changed in each version, newest first. How versions are numbered: see *Versioning* in
 `AGENTS.md`.
 
+## 0.3.13
+
+- The browser's header fits the terminal: short of room, it leaves out what says least first, one
+  piece at a time: the EDHREC tally, then a `-T` that lets a single count through
+  (`name:"urza's saga"=1`; every deck shown has it), the program's name, the ranking and the
+  target. The commanders, the other filters, the fetching progress and the deck count stay.
+
 ## 0.3.12
 
 - The mana goldfish reads the draw the third blind audit found it missed: becoming the monarch is

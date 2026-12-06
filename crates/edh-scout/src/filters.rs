@@ -731,12 +731,33 @@ pub fn merge_candidates(
 
 /// The filters, as the title says them (EDHREC's counts once, with their range).
 pub fn describe(table: &[TypeFilter], cards: &[CompiledFilter]) -> String {
-    table
+    describe_where(table, cards, |_| true)
+}
+
+/// [`describe`], leaving out the filters that let only one count through (`1 name:"urza's saga"`,
+/// `36 lands`), since every deck shown has that count: what the header keeps of the title when it
+/// runs short of room.
+pub fn describe_main(table: &[TypeFilter], cards: &[CompiledFilter]) -> String {
+    describe_where(table, cards, |exact| exact.is_none())
+}
+
+/// The title for `lead` (the commanders) narrowed by these filters, and a shorter one without the
+/// filters [`describe_main`] leaves out, if there are any.
+pub fn titles(lead: &str, table: &[TypeFilter], cards: &[CompiledFilter]) -> (String, Option<String>) {
+    let with = |filters: String| if filters.is_empty() { lead.to_string() } else { format!("{lead} · {filters}") };
+    let title = with(describe(table, cards));
+    let short = Some(with(describe_main(table, cards))).filter(|short| *short != title);
+    (title, short)
+}
+
+/// The filters `keep(exact count)` keeps, as the title says them.
+fn describe_where(table: &[TypeFilter], cards: &[CompiledFilter], keep: impl Fn(Option<u32>) -> bool) -> String {
+    let table = table.iter().filter(|t| keep(t.exact())).map(ToString::to_string);
+    let cards = cards
         .iter()
-        .map(ToString::to_string)
-        .chain(cards.iter().filter(|c| !matches!(c.filter.counted, Counted::Table(_))).map(|c| c.filter.to_string()))
-        .collect::<Vec<_>>()
-        .join(", ")
+        .filter(|c| !matches!(c.filter.counted, Counted::Table(_)) && keep(c.filter.exact()))
+        .map(|c| c.filter.to_string());
+    table.chain(cards).collect::<Vec<_>>().join(", ")
 }
 
 /// A count column in the deck tables: the card filter it shows (its index in
@@ -755,8 +776,7 @@ impl CountColumn {
 }
 
 /// The deck tables' count columns: one per `-T`, EDHREC's counts included, except those that let
-/// only one count through (`sagas=0`, `lands=36`), since every deck shown has that count. The
-/// detail view still lists them.
+/// only one count through (`sagas=2`, `lands=36`), since every deck shown has that count.
 pub fn count_columns(filters: &[CompiledFilter]) -> Vec<CountColumn> {
     filters
         .iter()
@@ -1176,6 +1196,11 @@ mod tests {
         assert_eq!(count(3).count, 30);
         assert!(count(0).passes && count(2).passes, "EDHREC's count picked the deck; the decklist's doesn't filter");
         assert_eq!(describe(&table, &compiled), "10+ planeswalkers, ≤2 artifacts, 36 lands, 1+ equipment");
+        assert_eq!(
+            describe_main(&table, &compiled),
+            "10+ planeswalkers, ≤2 artifacts, 1+ equipment",
+            "a short title leaves out the counts every deck shown has"
+        );
         assert_eq!(
             count_columns(&compiled).iter().map(|c| (c.filter, c.label.as_str())).collect::<Vec<_>>(),
             vec![(0, "walkers"), (1, "equip"), (2, "artifacts")],
