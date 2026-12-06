@@ -19,8 +19,10 @@
 
 use std::collections::{BTreeMap, HashSet};
 
+use anyhow::{Result, bail};
 use edh_data::deck::{Bracket, BracketRange};
-use edh_data::edhrec::TableRow;
+use edh_data::edhrec::{TableRow, Theme};
+use edh_data::text::slugify;
 
 use crate::filters::{Prior, TypeFilter};
 
@@ -45,6 +47,38 @@ pub struct SelectOptions {
     pub priors: Vec<Prior>,
     /// How many not-yet-cached decks we may fetch.
     pub budget: usize,
+}
+
+/// A `-t` theme as decks are tagged with it: one of EDHREC's themes, by name (`+1/+1 counters`)
+/// or page slug (`plus-1-plus-1-counters`). Anything else would quietly match no deck, so it's an
+/// error, with the closest themes or, for what looks like a `-T` count, a pointer there.
+pub fn theme_named(typed: &str, known: &[Theme]) -> Result<String> {
+    let slug = slugify(typed);
+    if let Some(t) = known.iter().find(|t| t.name.eq_ignore_ascii_case(typed.trim()) || t.slug == slug) {
+        return Ok(t.name.clone());
+    }
+    if typed.contains([':', '=']) {
+        bail!("-t '{typed}' isn't an EDHREC theme: -t picks decks by theme; to count cards, use -T instead");
+    }
+    // Close: a word of one starts a word of the other (`token` -> Tokens, `ring tempts` -> The Ring).
+    let words = |s: &str| s.split('-').filter(|w| w.len() >= 3 && *w != "the").map(String::from).collect::<Vec<_>>();
+    let typed_words = words(&slug);
+    let mut close: Vec<&Theme> = known
+        .iter()
+        .filter(|t| {
+            words(&t.slug)
+                .iter()
+                .any(|w| typed_words.iter().any(|x| w.starts_with(x.as_str()) || x.starts_with(w.as_str())))
+        })
+        .collect();
+    close.sort_by_key(|t| std::cmp::Reverse(t.num_decks));
+    let hint = if close.is_empty() {
+        "see edhrec.com/tags for the list".to_string()
+    } else {
+        let names: Vec<&str> = close.iter().take(5).map(|t| t.name.as_str()).collect();
+        format!("did you mean {}?", names.join(", "))
+    };
+    bail!("-t '{typed}' isn't an EDHREC theme; {hint}")
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -257,6 +291,33 @@ mod tests {
             tags: tags.iter().map(|s| s.to_string()).collect(),
             ..Default::default()
         }
+    }
+
+    fn theme(name: &str, num_decks: u64) -> Theme {
+        Theme { name: name.into(), slug: slugify(name), num_decks }
+    }
+
+    #[test]
+    fn tags_must_be_edhrec_themes() {
+        let known = [
+            theme("+1/+1 Counters", 9000),
+            theme("Tokens", 20000),
+            theme("Treasure", 3000),
+            theme("The Ring", 800),
+            theme("Offspring", 500),
+        ];
+        assert_eq!(theme_named("tokens", &known).unwrap(), "Tokens", "names match whatever the case");
+        assert_eq!(theme_named("plus-1-plus-1-counters", &known).unwrap(), "+1/+1 Counters", "so do slugs");
+        assert_eq!(theme_named("+1/+1 counters", &known).unwrap(), "+1/+1 Counters");
+
+        let err = |s: &str| theme_named(s, &known).unwrap_err().to_string();
+        let count = err("o:the ring tempt=0+");
+        assert!(count.contains("use -T"), "what looks like a count should point at -T: {count}");
+        let close = err("ring tempts");
+        assert!(close.contains("did you mean The Ring?"), "a near miss should name the theme, and only it: {close}");
+        let token = err("token");
+        assert!(token.contains("did you mean Tokens?"), "{token}");
+        assert!(err("xyzzy").contains("edhrec.com/tags"), "no near miss should point at the list");
     }
 
     fn opts(budget: usize) -> SelectOptions {

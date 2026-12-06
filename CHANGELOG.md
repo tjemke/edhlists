@@ -3,6 +3,13 @@
 What changed in each version, newest first. How versions are numbered: see *Versioning* in
 `AGENTS.md`.
 
+## 0.3.14
+
+- `-t` checks its theme against EDHREC's theme list (1 request, cached for a week) instead of
+  quietly matching no deck: a theme EDHREC doesn't have is an error naming the closest ones
+  (`-t 'ring tempts'`: did you mean The Ring?), and one that looks like a count
+  (`-t 'o:treasure=5+'`) points at `-T`. A theme's page slug works too (`-t plus-1-plus-1-counters`).
+
 ## 0.3.13
 
 - The browser's header fits the terminal: short of room, it leaves out what says least first, one

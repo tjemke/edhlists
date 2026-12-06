@@ -25,7 +25,7 @@ use edh_scout::rank::{RankMode, Target, Weights, hoist, mix, parse_range, rank};
 use edh_scout::scout::{
     Feed, Fetcher, Pool, PoolStats, Prepared, ScoutOptions, SearchOptions, load_commander_sources, load_salt, prepare,
 };
-use edh_scout::select::SelectOptions;
+use edh_scout::select::{self, SelectOptions};
 use edh_scout::status::Status;
 use edh_scout::{mana, picker, plain, tui, view};
 use edh_store::{DeckStore, Retired};
@@ -411,6 +411,7 @@ fn run_scout(http: &Arc<Http>, paths: &Paths, config: &Config, args: ScoutArgs) 
     let (cards, combos) = ensure_databases(http, paths, &status)?;
     let lands = lands_from(&args.lands, search, paths, &status);
     let card_filters = compile_filters(card_filters, &cards, paths, &status)?;
+    let tags = theme_tags(http, &args.tags, &status)?;
     http.set_min_gap("edhrec.com", std::time::Duration::from_secs_f64(args.deck_delay.max(2.0)));
     let select = SelectOptions {
         brackets: target.brackets,
@@ -418,7 +419,7 @@ fn run_scout(http: &Arc<Http>, paths: &Paths, config: &Config, args: ScoutArgs) 
         max_price: args.max_price.or(search.max_price),
         price_ceiling: args.output.price,
         max_salt: args.max_salt.or(search.max_salt),
-        tags: args.tags.clone(),
+        tags,
         since,
         types,
         priors: card_filters.iter().filter_map(|f| f.prior(&cards)).collect(),
@@ -524,6 +525,24 @@ fn open_store(paths: &Paths, status: &Status) -> Result<DeckStore> {
     }
     store.reparse(status)?;
     Ok(store)
+}
+
+/// The `-t` themes as decks are tagged with them, checked against EDHREC's theme list (1 request,
+/// cached for a week): a theme it doesn't have would match no deck. Without the list they're used
+/// as typed.
+fn theme_tags(http: &Http, typed: &[String], status: &Status) -> Result<Vec<String>> {
+    if typed.is_empty() {
+        return Ok(Vec::new());
+    }
+    status.step("loading EDHREC's theme list");
+    match edhrec::themes(http) {
+        Ok(known) if !known.is_empty() => typed.iter().map(|t| select::theme_named(t, &known)).collect(),
+        Ok(_) => Ok(typed.to_vec()),
+        Err(e) => {
+            status.note(&format!("  note: couldn't load EDHREC's theme list to check -t ({e:#})"));
+            Ok(typed.to_vec())
+        }
+    }
 }
 
 /// Check the `-T` card filters against the card database (and, for `otag:`, Scryfall Tagger's
