@@ -205,6 +205,11 @@ impl<'a> App<'a> {
             changed = true;
         }
         changed |= self.mana.as_mut().is_some_and(|m| m.poll());
+        // As `check` says it on stderr: the Mana line can only say the cards were read without them.
+        if let Some(why) = self.mana.as_mut().and_then(|m| m.take_missing_scripts()) {
+            self.status = Some((format!("note: {why}; the mana goldfish reads cards from their oracle text"), true));
+            changed = true;
+        }
         changed
     }
 

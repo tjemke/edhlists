@@ -44,6 +44,23 @@ impl Goldfish {
         }
     }
 
+    /// Playing with no scripts, for this reason (tests).
+    #[cfg(test)]
+    pub fn without_scripts(games: u32, why: &str) -> Self {
+        Goldfish {
+            games,
+            source: ForgeSource::Download,
+            db: PathBuf::new(),
+            raw: PathBuf::new(),
+            scripts: Arc::new(OnceLock::from(Err(why.to_string()))),
+        }
+    }
+
+    /// Why there are no scripts, once they've been looked for; `None` before then, without waiting.
+    fn missing(&self) -> Option<&str> {
+        self.scripts.get().and_then(|r| r.as_ref().err()).map(String::as_str)
+    }
+
     /// Forge's card scripts, or why there are none (read on first use, which takes a moment).
     pub fn scripts(&self) -> Result<&ForgeDb, &str> {
         let loaded = self.scripts.get_or_init(|| match self.source.load(&self.db, &self.raw) {
@@ -89,6 +106,10 @@ struct Job {
 /// list never waits for it. Reports are kept per deck id for as long as the browser is open.
 pub struct Background {
     games: u32,
+    /// The thread's goldfish, sharing its scripts, to say why there are none.
+    goldfish: Goldfish,
+    /// Whether that's been said (it's said once).
+    told_missing: bool,
     jobs: Sender<Job>,
     done: Receiver<(String, ManaReport)>,
     reports: HashMap<String, ManaReport>,
@@ -102,6 +123,7 @@ impl Background {
         if games == 0 {
             return None;
         }
+        let shared = goldfish.clone();
         let (jobs, todo) = channel::<Job>();
         let (finished, done) = channel();
         std::thread::Builder::new()
@@ -119,7 +141,15 @@ impl Background {
                 }
             })
             .expect("starting the goldfish thread");
-        Some(Background { games, jobs, done, reports: HashMap::new(), asked: None })
+        Some(Background {
+            games,
+            goldfish: shared,
+            told_missing: false,
+            jobs,
+            done,
+            reports: HashMap::new(),
+            asked: None,
+        })
     }
 
     pub fn games(&self) -> u32 {
@@ -149,6 +179,17 @@ impl Background {
             any = true;
         }
         any
+    }
+
+    /// Why the goldfish plays without Forge's scripts, the first time it's asked once the thread
+    /// has looked for them; `None` after that, and while they're there.
+    pub fn take_missing_scripts(&mut self) -> Option<String> {
+        if self.told_missing {
+            return None;
+        }
+        let why = self.goldfish.missing()?.to_string();
+        self.told_missing = true;
+        Some(why)
     }
 
     /// Wait for the deck asked for last (tests drive the browser without its event loop).

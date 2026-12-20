@@ -109,11 +109,6 @@ The mana goldfish keeps its own list: `crates/edh-goldfish/TODO.md`.
   Below some share listed, its synergy could count as unknown in `rank.rs`. *Small*; changes
   rankings, so pick the share from stored decks first.
 
-- [ ] **Show why the goldfish has no Forge scripts in the browser.** `check` notes it on stderr
-  (a configured directory that can't be read, or no `sync --forge` yet); the browser's Mana line
-  only says the cards were read without them. The background thread (`edh-scout/src/mana.rs`,
-  `Background`) could hand the reason to the status line once. *Small.*
-
 - [ ] **Mark rough and poor goldfish numbers in the deck list too.** Only the details pane,
   `check` and the report show them; a `≈` after the power value would let the list be scanned
   for them, but the goldfish plays one deck at a time (about 0.1 s each), so the list would fill

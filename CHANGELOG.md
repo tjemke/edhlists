@@ -17,6 +17,8 @@ What changed in each version, newest first. How versions are numbered: see *Vers
 - A deck's details say how many of its nonland cards are on the commander's EDHREC page, next to
   its synergy: `Synergy −0.1% (4 of 64 cards on EDHREC's page)`. Unlisted cards count as 0, so a
   deck on another plan than the page reads as about 0%, and now it shows why.
+- The browser's status line says once why the mana goldfish plays without Forge's card scripts (no
+  `sync --forge` yet, or a configured directory that can't be read), as `check` already did.
 - The card and combo databases load faster: `check` on a local list takes 0.33 s instead of 0.52 s.
 
 ## 0.3.14

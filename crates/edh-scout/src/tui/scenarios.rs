@@ -344,6 +344,12 @@ impl<'a> Browser<'a> {
         marks
     }
 
+    /// The goldfish plays without Forge's scripts, for this reason.
+    fn without_scripts(mut self, why: &str) -> Self {
+        self.app.mana = crate::mana::Background::start(crate::mana::Goldfish::without_scripts(200, why));
+        self
+    }
+
     /// What the details say about the selected deck's mana, once the goldfish has played it: the
     /// lines from "Mana" on, as one string.
     fn mana(&mut self) -> String {
@@ -351,6 +357,7 @@ impl<'a> Browser<'a> {
         if let Some(m) = self.app.mana.as_mut() {
             m.wait();
         }
+        self.app.pump();
         let text = self.text(240, 60);
         let at = text.iter().position(|l| l.contains("Mana ")).expect("a Mana line in the details");
         let mut out = vec![text[at].clone()];
@@ -427,6 +434,17 @@ fn the_details_say_how_the_selected_decks_mana_develops() {
     b.press("j");
     let next = b.mana();
     assert!(next.contains("mana on T4"), "the next deck gets its own: {next}");
+}
+
+#[test]
+fn the_status_line_says_once_why_the_goldfish_has_no_forge_scripts() {
+    let w = World::new();
+    let mut b = Browser::open(&w, &[("a", 6.2), ("b", 6.0)]).without_scripts("no Forge card scripts yet");
+    b.mana();
+    assert!(b.status().contains("no Forge card scripts yet"), "the first deck played should say why: {}", b.status());
+    b.press("j");
+    b.mana();
+    assert!(!b.status().contains("Forge"), "it's said once, not for every deck: {}", b.status());
 }
 
 #[test]
