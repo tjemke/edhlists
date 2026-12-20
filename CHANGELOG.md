@@ -8,6 +8,9 @@ What changed in each version, newest first. How versions are numbered: see *Vers
 - Legendary Vehicles and Spacecraft with power and toughness lead decks everywhere, as they
   already did in `is:commander`: `scout esika's chariot`, the commander picker and the commander
   list find them.
+- `--max-price any`, `--max-salt any` and `--since any` lift a cap or date set in the config's
+  `[search]` for one run, without a made-up big number. `any` on `--max-price` or `--max-salt` also
+  lifts the percentile ceiling, as a big number did.
 
 ## 0.3.14
 

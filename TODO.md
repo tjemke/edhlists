@@ -107,12 +107,6 @@ The mana goldfish keeps its own list: `crates/edh-goldfish/TODO.md`.
   Markov, …: 27 of Scryfall's 3,697 differ). Only worth it if someone counts with it. Touches
   `edh-query/src/lib.rs`. *Small, but the list needs keeping up by hand.*
 
-- [ ] **Let one run lift a configured `max_price`, `max_salt` or `since`.** Since 0.3.8 these
-  can be set in `[search]`, and an option replaces them, but nothing on the command line removes
-  them: a run without the cap needs a big number (`--max-price 100000`, `--since 100000`). An
-  `any`/`none` value for the three options would do (`crates/edh-scout/src/main.rs`, and
-  `since_date` in `crates/edh-data/src/text.rs`). *Small*. Nobody has asked yet.
-
 - [ ] **Put the hand-written `[default: …]` hints where clap puts its own.** In `--help` (the
   long form), clap prints a `default_value` in a paragraph of its own under the help text, while
   the hints written into doc comments (most of `scout`'s options since 0.3.8 moved their

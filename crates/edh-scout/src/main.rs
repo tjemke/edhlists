@@ -149,15 +149,15 @@ struct ScoutArgs {
     /// Seconds between deck page requests to EDHREC (minimum 2).
     #[arg(long, default_value_t = 2.0, value_name = "SECS")]
     deck_delay: f64,
-    /// Skip decks priced above this (USD, EDHREC's estimate) [default: the config's
-    /// search.max_price, else no cap; with --price, the 90th percentile of the decks declared in
-    /// the target brackets].
-    #[arg(long, value_name = "USD")]
+    /// Skip decks priced above this (USD, EDHREC's estimate), or `any` for no cap at all [default:
+    /// the config's search.max_price, else no cap; with --price, the 90th percentile of the decks
+    /// declared in the target brackets].
+    #[arg(long, value_name = "USD", value_parser = cap)]
     max_price: Option<f64>,
-    /// Skip decks with an EDHREC salt score above this [default: the config's search.max_salt,
-    /// else the 90th percentile of the decks declared in the target brackets, once there are 20 of
-    /// them].
-    #[arg(long, value_name = "SALT")]
+    /// Skip decks with an EDHREC salt score above this, or `any` for no cap at all [default: the
+    /// config's search.max_salt, else the 90th percentile of the decks declared in the target
+    /// brackets, once there are 20 of them].
+    #[arg(long, value_name = "SALT", value_parser = cap)]
     max_salt: Option<f64>,
     /// Only decks tagged with this EDHREC theme (repeatable).
     #[arg(short, long = "tag", value_name = "THEME")]
@@ -170,8 +170,8 @@ struct ScoutArgs {
     /// search.declared_only.
     #[arg(long, overrides_with = "declared_only")]
     no_declared_only: bool,
-    /// Only decks saved since this date (YYYY-MM-DD) or within this many days [default: the
-    /// config's search.since, else any].
+    /// Only decks saved since this date (YYYY-MM-DD) or within this many days, or `any` for decks
+    /// of any age [default: the config's search.since, else any].
     #[arg(long, value_name = "DATE|DAYS")]
     since: Option<String>,
     #[command(flatten)]
@@ -387,6 +387,37 @@ fn goldfish(config: &Config, paths: &Paths) -> mana::Goldfish {
     mana::Goldfish::new(config.goldfish.games, paths, config.goldfish.forge_cards.as_deref())
 }
 
+/// `any` or `none`: an option's way to lift a limit the config sets.
+fn no_limit(s: &str) -> bool {
+    matches!(s.trim().to_ascii_lowercase().as_str(), "any" | "none")
+}
+
+/// A `--max-price` or `--max-salt`: a number, or `any` for no cap, which replaces the config's
+/// and the percentile ceiling as a big number would.
+fn cap(s: &str) -> std::result::Result<f64, String> {
+    if no_limit(s) {
+        return Ok(f64::INFINITY);
+    }
+    match s.trim().parse::<f64>() {
+        Ok(n) if n.is_finite() => Ok(n),
+        _ => Err(format!("takes a number or `any`, got '{s}'")),
+    }
+}
+
+/// The date `--since` asks for, else the config's search.since; `--since any` lifts the config's.
+fn since_from(arg: Option<&str>, search: &SearchConfig) -> Result<Option<String>> {
+    let Some(s) = arg.map(str::to_string).or_else(|| search.since.as_ref().map(|s| s.arg())) else {
+        return Ok(None);
+    };
+    if no_limit(&s) {
+        return Ok(None);
+    }
+    match since_date(&s) {
+        Some(date) => Ok(Some(date)),
+        None => bail!("--since takes YYYY-MM-DD, a number of days or `any`, got '{s}'"),
+    }
+}
+
 fn run_scout(http: &Arc<Http>, paths: &Paths, config: &Config, args: ScoutArgs) -> Result<()> {
     let search = &config.search;
     let target = target_from(&args.target, search)?;
@@ -394,13 +425,7 @@ fn run_scout(http: &Arc<Http>, paths: &Paths, config: &Config, args: ScoutArgs) 
     let keep_fetching = config.tui.keep_fetching && interactive(args.output.plain) && !http.offline();
     let rank = args.rank.unwrap_or(search.rank);
     let weights = weights_from(args.weights.as_deref(), search)?;
-    let since = match args.since.clone().or_else(|| search.since.as_ref().map(|s| s.arg())) {
-        Some(s) => match since_date(&s) {
-            Some(date) => Some(date),
-            None => bail!("--since takes YYYY-MM-DD or a number of days, got '{s}'"),
-        },
-        None => None,
-    };
+    let since = since_from(args.since.as_deref(), search)?;
     let parsed: Vec<Filter> = args.types.iter().map(|t| t.parse()).collect::<Result<_>>().context("-T")?;
     let (types, card_filters) = filters::split(parsed);
     let notice = filters::count_only_notice(&card_filters);
@@ -1216,6 +1241,35 @@ mod tests {
         assert_eq!(
             target_from(&scout(&["krenko"]).target, &defaults.search).unwrap(),
             Target::new(BracketRange::new(2, 3), None)
+        );
+    }
+
+    #[test]
+    fn any_lifts_a_configured_cap_or_since() {
+        let config = Config::parse("[search]\nmax_price = 300\nmax_salt = 40\nsince = \"2026-01-01\"\n").unwrap();
+        let search = &config.search;
+        let a = scout(&["krenko", "--max-price", "any", "--max-salt", "NONE", "--since", "any"]);
+        assert_eq!(
+            a.max_price.or(search.max_price),
+            Some(f64::INFINITY),
+            "--max-price any should let every price through"
+        );
+        assert_eq!(
+            a.max_salt.or(search.max_salt),
+            Some(f64::INFINITY),
+            "--max-salt none should let every salt through"
+        );
+        assert_eq!(since_from(a.since.as_deref(), search).unwrap(), None, "--since any should drop the config's date");
+        assert_eq!(since_from(None, search).unwrap().as_deref(), Some("2026-01-01"), "the config's date still applies");
+        let a = scout(&["krenko", "--max-price", "120"]);
+        assert_eq!(a.max_price, Some(120.0), "a number is still a number");
+        assert!(
+            Cli::try_parse_from(["edh-scout", "scout", "krenko", "--max-salt", "lots"]).is_err(),
+            "a word other than any is an error"
+        );
+        assert!(
+            Cli::try_parse_from(["edh-scout", "scout", "krenko", "--max-price", "inf"]).is_err(),
+            "use any, not inf"
         );
     }
 
