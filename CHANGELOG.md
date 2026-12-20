@@ -3,6 +3,12 @@
 What changed in each version, newest first. How versions are numbered: see *Versioning* in
 `AGENTS.md`.
 
+## 0.3.15
+
+- Legendary Vehicles and Spacecraft with power and toughness lead decks everywhere, as they
+  already did in `is:commander`: `scout esika's chariot`, the commander picker and the commander
+  list find them.
+
 ## 0.3.14
 
 - `-t` checks its theme against EDHREC's theme list (cached for a week) instead of quietly

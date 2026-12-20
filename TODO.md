@@ -86,12 +86,6 @@ The mana goldfish keeps its own list: `crates/edh-goldfish/TODO.md`.
   commanders, most with no 15-walker decks; Bolas, Carth, Jace and Chandra now wait in reserve
   and are scanned once the search widens.
 
-- [ ] **Let legendary Vehicles and Spacecraft lead decks everywhere.** `is:commander` now follows
-  Scryfall and counts them (Esika's Chariot, Golden Argosy: 55 cards), but `Card::can_be_commander`
-  (`edh-data/src/cards.rs`), which the commander list, the picker and `scout`'s lookup use, still
-  doesn't, so `scout esika's chariot` finds no commander. Check EDHREC has pages for them first.
-  *Small.*
-
 - [ ] **A deck `check` fetched from EDHREC has no declared bracket.** Only the commander's deck
   table says what bracket the owner declared (`finish_deck` in `edh-scout/src/scout.rs` adds it to
   scouted decks), so the details of a linked deck never show it. `run_check` (`main.rs`) could load

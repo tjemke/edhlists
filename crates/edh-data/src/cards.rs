@@ -226,10 +226,17 @@ impl Card {
     pub fn primary_type(&self) -> Option<CardType> {
         self.types().primary()
     }
+    /// Can it lead a deck, as Scryfall's `is:commander` reads the rules: a legendary creature or
+    /// Background, a legendary Vehicle or Spacecraft with power and toughness (Esika's Chariot,
+    /// Golden Argosy), or a card that says it can be your commander.
     pub fn can_be_commander(&self) -> bool {
         let t = self.types();
-        let background = self.front_type_line().split_once('—').is_some_and(|(_, sub)| sub.contains("Background"));
-        (t.supertypes.contains(Supertype::Legendary) && (t.is(CardType::Creature) || background))
+        let mut subtypes = self.front_type_line().split_once('—').map_or("", |(_, sub)| sub).split_whitespace();
+        let legendary = t.supertypes.contains(Supertype::Legendary);
+        let background = subtypes.clone().any(|s| s == "Background");
+        let vehicle = subtypes.any(|s| s == "Vehicle" || s == "Spacecraft")
+            && self.stats.first().is_some_and(|f| f.power.is_some());
+        (legendary && (t.is(CardType::Creature) || background || vehicle))
             || self.oracle.iter().any(|o| o.contains("can be your commander"))
     }
     pub fn oracle_joined(&self) -> String {
@@ -318,8 +325,7 @@ impl CardDb {
         self.get(name).map(|c| c.name.as_str())
     }
 
-    /// Every card that can lead a deck (legendary creatures, backgrounds, "can be your commander"),
-    /// most popular first.
+    /// Every card that can lead a deck ([`Card::can_be_commander`]), most popular first.
     pub fn commanders(&self) -> Vec<&Card> {
         let mut v: Vec<&Card> = self.cards.iter().filter(|c| c.can_be_commander() && !c.banned).collect();
         v.sort_by(|a, b| a.rank.unwrap_or(u32::MAX).cmp(&b.rank.unwrap_or(u32::MAX)).then(a.name.cmp(&b.name)));
@@ -864,6 +870,14 @@ mod tests {
         assert!(!leads("Legendary Planeswalker — Jace", ""));
         assert!(!leads("Creature — Elf", ""), "not legendary");
         assert!(!leads("Legendary Artifact", ""));
+        let with_power = |type_line: &str, power: Option<&str>| {
+            let stats = vec![FaceStats { power: power.map(Into::into), ..Default::default() }];
+            Card { type_line: type_line.into(), stats, ..Default::default() }.can_be_commander()
+        };
+        assert!(with_power("Legendary Artifact — Vehicle", Some("4")), "Esika's Chariot leads a deck");
+        assert!(with_power("Legendary Artifact — Spacecraft", Some("6")), "a legendary Spacecraft leads a deck");
+        assert!(!with_power("Legendary Artifact — Spacecraft", None), "a Spacecraft without power is no creature");
+        assert!(!with_power("Artifact — Vehicle", Some("3")), "not legendary");
     }
 
     #[test]

@@ -1013,13 +1013,9 @@ fn format_index(format: &str) -> usize {
 }
 
 /// Can it lead a deck, as Scryfall's `is:commander` reads the rules: what
-/// [`Card::can_be_commander`] says, legendary Vehicles and Spacecraft too, and not a meld result.
+/// [`Card::can_be_commander`] says, and not a meld result.
 fn commander(card: &Card) -> bool {
-    let front = card.types();
-    let vehicle = front.supertypes.contains(Supertype::Legendary)
-        && subtypes(card.front_type_line()).any(|s| s == "Vehicle" || s == "Spacecraft")
-        && card.stats.first().is_some_and(|f| f.power.is_some());
-    (card.can_be_commander() || vehicle) && !card.meld_result
+    card.can_be_commander() && !card.meld_result
 }
 
 /// A line of rules text (reminder text left out) that only lists keyword abilities: "flying,
