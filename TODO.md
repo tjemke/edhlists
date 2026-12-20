@@ -1,7 +1,6 @@
 # TODO
 
-Possible next steps for the `-T` decklist filters. Phases 1–2 are done (the seven commits after
-`d172f0e`). Nothing below is started.
+Possible next steps for edh-scout. An item that has been started says what's done so far.
 
 The mana goldfish keeps its own list: `crates/edh-goldfish/TODO.md`.
 
@@ -22,8 +21,6 @@ The mana goldfish keeps its own list: `crates/edh-goldfish/TODO.md`.
   filter that is flat across decks doesn't hide one that isn't: rank by the product of
   per-filter pass estimates, or leave out filters whose score barely varies within the table.
   Seen with `scout -T planeswalkers=15+ -T equipment=10+ -T name:aetherspark=1`. *Small.*
-- [ ] **Browser header overflow.** Long filter descriptions push the run summary off the header
-  ("5 didn't m" at 200 columns); shorten or wrap it in `tui.rs` `draw_header`. *Small.*
 - [ ] **Keep a commander's favorites past the deck-table checks.** A favorite only shows up in
   `scout` while `select` (`select.rs`) still finds it eligible, and some of that isn't up to the
   user: the salt ceiling is recalibrated from the deck table on every run, the duplicate check
@@ -152,10 +149,6 @@ The mana goldfish keeps its own list: `crates/edh-goldfish/TODO.md`.
   near-square terminal. Crossterm's `terminal::window_size()` gives the pixel size where the
   terminal reports it (many report 0); use that when it's there. *Small; only if the guess is
   wrong in practice.*
-- [ ] **More search keys** in `edh-query/src/lib.rs`: `pow`/`tou` and mana cost (`m:`). Needs
-  those fields on `Card` and a `CARDS_SCHEMA` bump (rebuilds from the raw file, no download).
-  *Small; only if wanted.*
-
 - [ ] **`-T` for `edh-scout favorites`.** Decklist filters would just work (the pool applies
   them); EDHREC's own counts (`creatures=..5`) need the deck-table row, which isn't stored, so
   they'd be an error as in `check`, or counted from the type line. Touches `run_favorites` in
