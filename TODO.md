@@ -7,13 +7,6 @@ The mana goldfish keeps its own list: `crates/edh-goldfish/TODO.md`.
 
 ## Worth doing
 
-- [ ] **Load the databases faster.** `check` on a local list takes ~0.49 s, nearly all of it
-  loading the two databases, which now load side by side, so the combo database alone sets the
-  pace (`ComboDb::load`, ~0.4 s, 120k combos; `CardDb::load` ~0.15 s alongside). Options:
-  `read_json_gz` (`edh-data/src/storage.rs`) parses through `from_reader`, and reading into a
-  buffer first is usually faster; or the combos could load in the background, since only scoring
-  needs them. *Small each; measure first.*
-
 - [ ] **Change filters live in the browser.** Keep every fetched deck in the pool (today
   `Pool::add` in `scout.rs` drops decks that fail a card filter) and let a key add, edit or remove
   a `-T` filter without new requests; a toggle shows failing decks dimmed. The commander picker
@@ -141,6 +134,10 @@ The mana goldfish keeps its own list: `crates/edh-goldfish/TODO.md`.
   a first line that can lead a deck as the commander when nothing else names one, saying so
   (`parse_decklist` in `edh-data/src/deck.rs`, `run_check` in `main.rs`). *Small.*
 
+- [ ] **Load the combo database in the background.** Since 0.3.15 the databases are parsed from a
+  buffer and `check` on a local list takes ~0.33 s (was ~0.49–0.52 s), most of it still the two
+  databases loading side by side (`ensure_databases` in `edh-data/src/sync.rs`). Only scoring needs
+  the combos, so they could load while the rest starts. *Small; measure what's left first.*
 - [ ] **Score each deck faster still.** Scoring takes ~150-180 µs a deck since combos are looked up
   under their rarest card (it was ~285-435 µs). `edhpl::bracket` lowercases and regex-matches every
   card's oracle text for every deck (~40 µs a deck); those results depend only on the card, so

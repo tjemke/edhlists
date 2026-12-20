@@ -58,9 +58,12 @@ pub fn write_json_gz<T: Serialize>(path: &Path, value: &T) -> Result<()> {
     })
 }
 
+/// Read JSON, gzipped or not. The whole file is decompressed into memory first: serde_json
+/// parses a slice several times faster than a reader.
 pub fn read_json_gz<T: DeserializeOwned>(path: &Path) -> Result<T> {
-    let r = open_maybe_gz(path)?;
-    serde_json::from_reader(r).with_context(|| format!("parsing {}", path.display()))
+    let mut bytes = Vec::new();
+    open_maybe_gz(path)?.read_to_end(&mut bytes).with_context(|| format!("reading {}", path.display()))?;
+    serde_json::from_slice(&bytes).with_context(|| format!("parsing {}", path.display()))
 }
 
 /// Age of a file in whole days, if it exists.

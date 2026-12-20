@@ -11,6 +11,7 @@ What changed in each version, newest first. How versions are numbered: see *Vers
 - `--max-price any`, `--max-salt any` and `--since any` lift a cap or date set in the config's
   `[search]` for one run, without a made-up big number. `any` on `--max-price` or `--max-salt` also
   lifts the percentile ceiling, as a big number did.
+- The card and combo databases load faster: `check` on a local list takes 0.33 s instead of 0.52 s.
 
 ## 0.3.14
 
