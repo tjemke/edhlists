@@ -11,6 +11,9 @@ What changed in each version, newest first. How versions are numbered: see *Vers
 - `--max-price any`, `--max-salt any` and `--since any` lift a cap or date set in the config's
   `[search]` for one run, without a made-up big number. `any` on `--max-price` or `--max-salt` also
   lifts the percentile ceiling, as a big number did.
+- `check` on an EDHREC deck link shows the bracket its owner declared, with the deck table's price
+  and salt, as a scouted deck does (1 more request, cached for days and usually already cached
+  after a `scout`).
 - The card and combo databases load faster: `check` on a local list takes 0.33 s instead of 0.52 s.
 
 ## 0.3.14

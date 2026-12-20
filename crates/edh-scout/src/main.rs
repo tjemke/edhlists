@@ -23,7 +23,8 @@ use edh_scout::export::{self, ExportFormat, ReportInput};
 use edh_scout::filters::{self, CardFilter, CompiledFilter, CountColumn, Filter};
 use edh_scout::rank::{RankMode, Target, Weights, hoist, mix, parse_range, rank};
 use edh_scout::scout::{
-    Feed, Fetcher, Pool, PoolStats, Prepared, ScoutOptions, SearchOptions, load_commander_sources, load_salt, prepare,
+    self as scout, Feed, Fetcher, Pool, PoolStats, Prepared, ScoutOptions, SearchOptions, load_commander_sources,
+    load_salt, prepare,
 };
 use edh_scout::select::{self, SelectOptions};
 use edh_scout::status::Status;
@@ -1078,6 +1079,13 @@ fn run_check(http: &Http, paths: &Paths, config: &Config, args: CheckArgs) -> Re
     }
     let canonical: Vec<String> = deck.commanders.iter().map(|c| cards.canonical(c).unwrap_or(c).to_string()).collect();
     let slug = (!canonical.is_empty()).then(|| commander_slug(&canonical));
+    let deck = match (&slug, &store) {
+        (Some(slug), Some(_)) => {
+            status.step(&format!("loading EDHREC's deck table for {slug}"));
+            scout::with_table_row(http, slug, deck)
+        }
+        _ => deck,
+    };
     let title = format!("{} ({})", deck.id, deck.commanders.join(" + "));
     status.step("loading EDHREC's salt scores");
     let lands = lands_from(&args.lands, &config.search, paths, &status);

@@ -170,6 +170,24 @@ fn finish_deck(mut deck: Deck, row: &TableRow, commanders: &[String]) -> Deck {
     deck
 }
 
+/// A deck `check` fetched on its own, with what the commander's deck table knows about it (the
+/// bracket its owner declared, price and salt), as a scouted deck has: 1 request, cached for days,
+/// and usually cached already after a `scout`. Unchanged when the table can't be loaded or doesn't
+/// list the deck.
+pub fn with_table_row(http: &Http, slug: &str, deck: Deck) -> Deck {
+    let table = match edhrec::deck_table(http, slug) {
+        Ok(t) => t,
+        Err(e) => {
+            warn(http, "EDHREC's deck table, which says what bracket the owner declared", e);
+            return deck;
+        }
+    };
+    match table.table.iter().find(|r| r.urlhash == deck.id) {
+        Some(row) => finish_deck(deck, row, &[]),
+        None => deck,
+    }
+}
+
 /// These table rows' decks from the deck database (one query), with what the table knows added.
 fn stored_decks(store: &DeckStore, rows: &[&TableRow], commanders: &[String]) -> Result<Vec<Deck>> {
     let ids: Vec<&str> = rows.iter().map(|r| r.urlhash.as_str()).collect();

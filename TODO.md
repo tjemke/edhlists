@@ -79,12 +79,6 @@ The mana goldfish keeps its own list: `crates/edh-goldfish/TODO.md`.
   commanders, most with no 15-walker decks; Bolas, Carth, Jace and Chandra now wait in reserve
   and are scanned once the search widens.
 
-- [ ] **A deck `check` fetched from EDHREC has no declared bracket.** Only the commander's deck
-  table says what bracket the owner declared (`finish_deck` in `edh-scout/src/scout.rs` adds it to
-  scouted decks), so the details of a linked deck never show it. `run_check` (`main.rs`) could load
-  the table (1 request, cached for days, and usually cached already after a `scout`) and copy the
-  row's bracket, price and salt as `finish_deck` does. *Small.*
-
 ## Maybe
 
 - [ ] **Rank by Power\*.** The `Power*` column (power with each land worth the commander's average
