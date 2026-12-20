@@ -102,14 +102,12 @@ The mana goldfish keeps its own list: `crates/edh-goldfish/TODO.md`.
   separate `help`/`long_help` strings per option (`crates/edh-scout/src/main.rs`). *Small*;
   cosmetic only.
 
-- [ ] **Say how much of a deck synergy could see.** Cards missing from the commander's EDHREC
-  page count as 0, so a deck on a different plan from the page reads as about 0% with nothing
-  saying why. Grand Arbiter Augustin IV deck `WsFaOHEZG81j3vpcqtUclA` (equipment and auras, the
-  page being mostly stax): 4 of its 64 nonland cards are on the page, all mana rocks (−0.05 to
-  +0.05), so it averages −0.09% and shows as "−0.1%". Keep a listed-card count in `Synergy`
-  (`analysis.rs`) and show it next to the average in the detail view (`view.rs`), e.g.
-  "−0.1% (4/64 cards on EDHREC's page)"; perhaps leave a deck out of the synergy percentile
-  below some share listed. *Small*; the percentile part changes rankings.
+- [ ] **Leave a deck that synergy barely sees out of the synergy percentile.** Since 0.3.15 the
+  details say how many of a deck's nonland cards are on the commander's EDHREC page
+  (`Synergy::listed`, `analysis.rs`), but the ranking still takes the average as it is: Grand
+  Arbiter Augustin IV deck `WsFaOHEZG81j3vpcqtUclA` (4 of 64 listed) ranks as a deck at about 0%.
+  Below some share listed, its synergy could count as unknown in `rank.rs`. *Small*; changes
+  rankings, so pick the share from stored decks first.
 
 - [ ] **Show why the goldfish has no Forge scripts in the browser.** `check` notes it on stderr
   (a configured directory that can't be read, or no `sync --forge` yet); the browser's Mana line

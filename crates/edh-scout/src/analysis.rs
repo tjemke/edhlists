@@ -118,6 +118,13 @@ pub struct Synergy {
     pub average: f64,
     /// Cards notably more common with this commander than elsewhere (synergy >= 0.15).
     pub signature: Vec<(String, f64)>,
+    /// How many of the nonland cards the average is over are on the commander's EDHREC page: the
+    /// rest count as 0, so a deck on another plan than the page reads as about 0% with few listed.
+    #[serde(default)]
+    pub listed: u32,
+    /// The nonland cards the average is over (commanders left out).
+    #[serde(default)]
+    pub cards: u32,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -345,17 +352,20 @@ pub fn analyze(deck: &Deck, ctx: &Context) -> Analysis {
     let synergy = ctx.commander.map(|page| {
         let mut sum = 0.0;
         let mut n = 0u32;
+        let mut listed = 0u32;
         let mut signature = Vec::new();
         for e in entries.iter().filter(|e| !e.commander && !e.card.is_land()) {
-            let syn = page.cards.get(front_face(&e.card.name)).map(|s| s.synergy).unwrap_or(0.0);
+            let stat = page.cards.get(front_face(&e.card.name));
+            let syn = stat.map(|s| s.synergy).unwrap_or(0.0);
             sum += syn * f64::from(e.qty);
             n += e.qty;
+            listed += if stat.is_some() { e.qty } else { 0 };
             if syn >= 0.15 {
                 signature.push((front_face(&e.card.name).to_string(), syn));
             }
         }
         signature.sort_by(|a, b| b.1.total_cmp(&a.1));
-        Synergy { average: if n > 0 { sum / f64::from(n) } else { 0.0 }, signature }
+        Synergy { average: if n > 0 { sum / f64::from(n) } else { 0.0 }, signature, listed, cards: n }
     });
 
     let mut salty_cards: Vec<(String, f64)> = entries
@@ -412,6 +422,43 @@ mod tests {
             identity: ColorSet::of(Color::G),
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn synergy_says_how_many_of_the_deck_s_cards_the_page_lists() {
+        use edh_data::edhrec::CardStat;
+        let cards = CardDb::new(vec![
+            card("Omnath, Locus of Mana", 3.0, 1.5, 2000, "Legendary Creature — Elemental", ""),
+            card("Llanowar Elves", 1.0, 0.3, 80, "Creature — Elf Druid", "{T}: Add {G}."),
+            card("Time Warp", 5.0, 9.0, 600, "Sorcery", ""),
+            card("Forest", 0.0, 0.1, 1, "Basic Land — Forest", ""),
+        ]);
+        let stat = |synergy: f64| CardStat { synergy, ..Default::default() };
+        let page = CommanderPage {
+            cards: HashMap::from([("Llanowar Elves".to_string(), stat(0.4)), ("Forest".to_string(), stat(0.1))]),
+            ..Default::default()
+        };
+        let (combos, salt) = (ComboDb::empty(), HashMap::new());
+        let ctx = Context {
+            cards: &cards,
+            combos: &combos,
+            commander: Some(&page),
+            salt: &salt,
+            edhrec_combos: &[],
+            lands: None,
+        };
+        let deck = Deck {
+            commanders: vec!["Omnath, Locus of Mana".into()],
+            cards: [("Llanowar Elves".to_string(), 2), ("Time Warp".to_string(), 1), ("Forest".to_string(), 30)].into(),
+            ..Default::default()
+        };
+        let syn = analyze(&deck, &ctx).synergy.expect("a commander page gives a synergy");
+        assert_eq!(
+            (syn.listed, syn.cards),
+            (2, 3),
+            "two Elves of three nonland cards are on the page; the commander and lands aren't counted"
+        );
+        assert!((syn.average - 0.8 / 3.0).abs() < 1e-9, "unlisted Time Warp still counts as 0, got {}", syn.average);
     }
 
     /// If this fails after a change to scoring, bump [`SCORER_VERSION`] (so stored scores are

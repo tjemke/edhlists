@@ -270,7 +270,11 @@ pub fn detail_lines(
 
     // Synergy
     if let Some(syn) = &a.synergy {
-        let mut l = vec![label("Synergy"), Span::styled(format!("{:.1}%", syn.average * 100.0), Style::new().bold())];
+        let mut l = vec![
+            label("Synergy"),
+            Span::styled(format!("{:.1}%", syn.average * 100.0), Style::new().bold()),
+            Span::styled(format!(" ({} of {} cards on EDHREC's page)", syn.listed, syn.cards), Style::new().fg(DIM)),
+        ];
         if let Some(r) = ranked {
             l.push(Span::styled(
                 format!("   more on-plan than {} of this pool", pct(r.scores.synergy)),
