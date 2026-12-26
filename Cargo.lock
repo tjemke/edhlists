@@ -557,11 +557,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "edh-brackets"
+version = "0.3.15"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "edh-data"
 version = "0.3.15"
 dependencies = [
  "anyhow",
  "directories",
+ "edh-brackets",
  "flate2",
  "regex",
  "serde",

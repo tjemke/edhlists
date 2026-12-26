@@ -8,6 +8,7 @@ rust-version.workspace = true
 
 [dependencies]
 anyhow.workspace = true
+edh-brackets.workspace = true
 directories.workspace = true
 flate2.workspace = true
 regex.workspace = true
