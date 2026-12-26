@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     CMC_CEILING, CMC_FLOOR, DeckCard, EFFICIENCY_LIMITS, FAVOR_PRICE, LAND, POP_CURVE, POWER_CURVE, PRICE_CURVE,
-    Quirks, RESERVED, curve_with, overrides,
+    Quirks, RESERVED, curve, overrides,
 };
 
 const BASICS: &[&str] = &[
@@ -57,7 +57,7 @@ impl PowerLevel {
     /// efficiency, so only the impact changes.
     pub fn with_lands_at(&self, per_land: f64) -> f64 {
         let impact = self.impact - self.land_impact + f64::from(self.plain_lands) * per_land;
-        curve_with(impact * self.efficiency, &POWER_CURVE, 1.0, self.quirks)
+        curve(impact * self.efficiency, &POWER_CURVE, 1.0, self.quirks)
     }
 }
 
@@ -83,14 +83,9 @@ fn bump(buckets: &mut Vec<f64>, index: usize, amount: f64) {
     buckets[index] += amount;
 }
 
-/// Score a deck the way edhpowerlevel.com does.
-pub fn power_level(cards: &[DeckCard]) -> PowerLevel {
-    power_level_with(cards, Quirks::SITE)
-}
-
-/// [`power_level`], repeating the site's mistakes or not.
-pub fn power_level_with(cards: &[DeckCard], quirks: Quirks) -> PowerLevel {
-    let curve = |v, c: &[f64], s| curve_with(v, c, s, quirks);
+/// Score a deck the way edhpowerlevel.com does, repeating its mistakes or not.
+pub fn power_level(cards: &[DeckCard], quirks: Quirks) -> PowerLevel {
+    let on_curve = |v, c: &[f64], s| curve(v, c, s, quirks);
     let mut total_cmc = 0.0;
     let mut total_impact = 0.0;
     let (mut land_impact, mut plain_lands) = (0.0, 0u32);
@@ -117,7 +112,7 @@ pub fn power_level_with(cards: &[DeckCard], quirks: Quirks) -> PowerLevel {
         // A missing rank is the site's `false`: 27000 - false = 27000, which scores 0.
         let pop = POP_CURVE[10] - card.edhrec_rank.map(f64::from).unwrap_or(0.0);
         let mut impact =
-            (curve(price, &PRICE_CURVE, 1.0 + FAVOR_PRICE) + curve(pop, &POP_CURVE, 1.0 - FAVOR_PRICE)) * qty;
+            (on_curve(price, &PRICE_CURVE, 1.0 + FAVOR_PRICE) + on_curve(pop, &POP_CURVE, 1.0 - FAVOR_PRICE)) * qty;
         if let Some(o) = o {
             if let Some(m) = o.impact {
                 impact *= m;
@@ -180,7 +175,7 @@ pub fn power_level_with(cards: &[DeckCard], quirks: Quirks) -> PowerLevel {
     let efficiency = lo + (hi - lo) * ratio;
     let score = total_impact * efficiency;
     PowerLevel {
-        level: curve(score, &POWER_CURVE, 1.0),
+        level: on_curve(score, &POWER_CURVE, 1.0),
         score,
         impact: total_impact,
         efficiency,
@@ -198,6 +193,8 @@ pub fn power_level_with(cards: &[DeckCard], quirks: Quirks) -> PowerLevel {
 mod tests {
     use super::*;
     use crate::curve;
+
+    const SITE: Quirks = Quirks::SITE;
 
     #[test]
     fn to_fixed_rounds_half_up_like_javascript() {
@@ -226,10 +223,10 @@ mod tests {
         let mut forest = card("Forest", 0.0, 0.1, None, &["G"], "Basic Land — Forest");
         forest.quantity = 10;
         let sol = card("Sol Ring", 1.0, 1.5, Some(1), &[], "Artifact");
-        let pl = power_level(&[forest, sol]);
+        let pl = power_level(&[forest, sol], SITE);
         assert_eq!((pl.lands, pl.nonlands), (10, 1));
         // basics are a flat 2 impact each; Sol Ring's price is multiplied by 8 (12 -> curve 6.4*1.25)
-        let sol_impact = curve(12.0, &PRICE_CURVE, 1.25) + curve(26999.0, &POP_CURVE, 0.75);
+        let sol_impact = curve(12.0, &PRICE_CURVE, 1.25, SITE) + curve(26999.0, &POP_CURVE, 0.75, SITE);
         assert!((pl.impact - (20.0 + sol_impact)).abs() < 1e-9);
         assert_eq!(pl.avg_cmc, 1.0);
     }
@@ -240,7 +237,7 @@ mod tests {
             (0..60).map(|i| card(&format!("Spell {i}"), 3.0, 4.0, Some(2000 + i), &["U"], "Instant")).collect();
         let mut forest = card("Forest", 0.0, 0.1, None, &["G"], "Basic Land — Forest");
         forest.quantity = 30;
-        let basics = power_level(&[spells.clone(), vec![forest.clone()]].concat());
+        let basics = power_level(&[spells.clone(), vec![forest.clone()]].concat(), SITE);
         assert!((basics.with_lands_at(2.0) - basics.level).abs() < 1e-9, "a deck of basics loses nothing as basics");
         assert!(basics.with_lands_at(5.0) > basics.level, "pricier lands should raise the level");
 
@@ -248,7 +245,7 @@ mod tests {
         dual.reserved = true;
         dual.quantity = 10;
         forest.quantity = 20;
-        let duals = power_level(&[spells.clone(), vec![forest.clone(), dual]].concat());
+        let duals = power_level(&[spells.clone(), vec![forest.clone(), dual]].concat(), SITE);
         assert!(duals.level > basics.level, "duals should raise the site's level: {duals:?}");
         assert!(
             (duals.with_lands_at(5.0) - basics.with_lands_at(5.0)).abs() < 1e-9,
@@ -259,7 +256,7 @@ mod tests {
 
         let mut mdfc = card("Valakut Awakening // Valakut Stoneforge", 3.0, 5.0, Some(900), &["R"], "Instant // Land");
         mdfc.layout = "modal_dfc".into();
-        let with_mdfc = power_level(&[spells, vec![forest, mdfc]].concat());
+        let with_mdfc = power_level(&[spells, vec![forest, mdfc]].concat(), SITE);
         assert_eq!(with_mdfc.plain_lands, 20, "an MDFC is a spell too, so it shouldn't count as a land to replace");
         assert!(
             (with_mdfc.with_lands_at(2.0) - with_mdfc.level).abs() < 1e-9,

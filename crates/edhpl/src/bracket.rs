@@ -7,7 +7,7 @@ use edh_brackets::{Bracket, Combos, ExtraTurns, Rules, System};
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 
-use crate::{Combo, DeckCard, Quirks, bracket_from_level_with};
+use crate::{Combo, DeckCard, Quirks, bracket_from_level};
 
 /// JavaScript's `.`: anything but a line terminator. (The regex crate's `.` only stops at `\n`.)
 macro_rules! dot {
@@ -435,11 +435,7 @@ fn listed(list: &[&str], name: &str) -> bool {
 
 /// The Commander Spellbook combos (Spellbook's "included") the site counts as 2-card combos under
 /// `system`, with the mana each needs.
-pub fn two_card_combos(cards: &[DeckCard], included: &[Combo], system: System) -> Vec<ComboHit> {
-    two_card_combos_with(cards, included, system, Quirks::SITE)
-}
-
-fn two_card_combos_with(cards: &[DeckCard], included: &[Combo], system: System, quirks: Quirks) -> Vec<ComboHit> {
+pub fn two_card_combos(cards: &[DeckCard], included: &[Combo], system: System, quirks: Quirks) -> Vec<ComboHit> {
     let (producers, prereqs) = match system {
         System::Feb2026 => (PRODUCER_FEATURES_2025, &PREREQS_2025),
         System::Dec2026 => (PRODUCER_FEATURES_DEC_2026, &PREREQS_DEC_2026),
@@ -499,35 +495,20 @@ fn two_card_combos_with(cards: &[DeckCard], included: &[Combo], system: System, 
 
 /// Sort Spellbook's "included" combos into early and late 2-card combos, as the site did under
 /// [`System::Feb2026`].
-pub fn classify_combos(cards: &[DeckCard], included: &[Combo]) -> (Vec<ComboHit>, Vec<ComboHit>) {
-    classify_combos_with(cards, included, Quirks::SITE)
+pub fn classify_combos(cards: &[DeckCard], included: &[Combo], quirks: Quirks) -> (Vec<ComboHit>, Vec<ComboHit>) {
+    two_card_combos(cards, included, System::Feb2026, quirks).into_iter().partition(|h| h.mana <= 7.0)
 }
 
-fn classify_combos_with(cards: &[DeckCard], included: &[Combo], quirks: Quirks) -> (Vec<ComboHit>, Vec<ComboHit>) {
-    two_card_combos_with(cards, included, System::Feb2026, quirks).into_iter().partition(|h| h.mana <= 7.0)
-}
-
-/// The bracket the site would show for this deck under `system`. `included` are the Commander
-/// Spellbook combos whose cards are all in the deck (what Spellbook's find-my-combos calls
-/// "included"); `level` is the deck's power level.
-pub fn bracket(cards: &[DeckCard], included: &[Combo], level: f64, system: System) -> BracketReport {
-    bracket_with(cards, included, level, system, Quirks::SITE)
-}
-
-/// [`bracket`], repeating the site's mistakes or not.
-pub fn bracket_with(
-    cards: &[DeckCard],
-    included: &[Combo],
-    level: f64,
-    system: System,
-    quirks: Quirks,
-) -> BracketReport {
+/// The bracket the site would show for this deck under `system`, repeating its mistakes or not.
+/// `included` are the Commander Spellbook combos whose cards are all in the deck (what
+/// Spellbook's find-my-combos calls "included"); `level` is the deck's power level.
+pub fn bracket(cards: &[DeckCard], included: &[Combo], level: f64, system: System, quirks: Quirks) -> BracketReport {
     let mut r = match system {
         System::Feb2026 => rules_2025(cards, included, quirks),
         System::Dec2026 => rules_dec_2026(cards, included, quirks),
     };
     r.system = system;
-    r.from_level = bracket_from_level_with(level, quirks);
+    r.from_level = bracket_from_level(level, quirks);
     r.bracket = r.from_level.max(r.floor);
     r
 }
@@ -564,7 +545,7 @@ fn rules_2025(cards: &[DeckCard], included: &[Combo], quirks: Quirks) -> Bracket
             }
         }
     }
-    let (early, late) = classify_combos_with(cards, included, quirks);
+    let (early, late) = classify_combos(cards, included, quirks);
     r.early_combos = early;
     r.late_combos = late;
     let na = [
@@ -637,7 +618,7 @@ fn rules_dec_2026(cards: &[DeckCard], included: &[Combo], quirks: Quirks) -> Bra
     if !r.extra_turns.is_empty() {
         r.extra_turn_copies = copies;
     }
-    r.combos = two_card_combos_with(cards, included, System::Dec2026, quirks);
+    r.combos = two_card_combos(cards, included, System::Dec2026, quirks);
     let na = [
         rule_level(r.combos.len(), &combo_maxes(S, false), 0, 0),
         rule_level(r.effective_extra_turns(), &turn_maxes(S), r.extra_turns_chainable.len(), turns_restricted_under(S)),
@@ -674,8 +655,8 @@ mod tests {
     fn taxes_are_not_land_denial_once_put_right() {
         let thorn = vec![spell("Thorn of Amethyst", "Noncreature spells cost {1} more to cast.")];
         let armageddon = vec![spell("Armageddon", "Destroy all lands.")];
-        let site = |d: &[DeckCard]| bracket_with(d, &[], 1.0, System::Dec2026, Quirks::SITE).floor;
-        let ours = |d: &[DeckCard]| bracket_with(d, &[], 1.0, System::Dec2026, Quirks::EDH_SCOUT).floor;
+        let site = |d: &[DeckCard]| bracket(d, &[], 1.0, System::Dec2026, Quirks::SITE).floor;
+        let ours = |d: &[DeckCard]| bracket(d, &[], 1.0, System::Dec2026, Quirks::EDH_SCOUT).floor;
         assert_eq!(site(&thorn), 5, "the site takes a tax for mass land denial");
         assert_eq!(ours(&thorn), 1);
         assert_eq!(ours(&armageddon), 5, "destroying all lands still is");
@@ -689,20 +670,20 @@ mod tests {
             spell("Archmage Emeritus", EMERITUS),
             spell("Archmage of Echoes", EMERITUS),
         ];
-        let site = bracket_with(&deck, &[], 1.0, System::Dec2026, Quirks::SITE);
+        let site = bracket(&deck, &[], 1.0, System::Dec2026, Quirks::SITE);
         assert_eq!(site.extra_turn_copies.len(), 2, "the site takes magecraft for copying");
-        let ours = bracket_with(&deck, &[], 1.0, System::Dec2026, Quirks::EDH_SCOUT);
+        let ours = bracket(&deck, &[], 1.0, System::Dec2026, Quirks::EDH_SCOUT);
         assert!(ours.extra_turn_copies.is_empty(), "{:?}", ours.extra_turn_copies);
         assert_eq!(ours.floor, 1);
         let twincast = vec![spell("Time Warp", TIME_WARP), spell("Twincast", TWINCAST), spell("Reverberate", TWINCAST)];
-        assert_eq!(bracket_with(&twincast, &[], 1.0, System::Dec2026, Quirks::EDH_SCOUT).floor, 4, "real copies count");
+        assert_eq!(bracket(&twincast, &[], 1.0, System::Dec2026, Quirks::EDH_SCOUT).floor, 4, "real copies count");
     }
 
     #[test]
     fn magistrates_scepter_is_restricted_once_put_right() {
         let deck = vec![spell("Magistrate's Scepter", "{4}, {T}: Put a charge counter on this artifact.")];
-        assert_eq!(bracket_with(&deck, &[], 1.0, System::Dec2026, Quirks::SITE).floor, 1);
-        assert_eq!(bracket_with(&deck, &[], 1.0, System::Dec2026, Quirks::EDH_SCOUT).floor, 4);
+        assert_eq!(bracket(&deck, &[], 1.0, System::Dec2026, Quirks::SITE).floor, 1);
+        assert_eq!(bracket(&deck, &[], 1.0, System::Dec2026, Quirks::EDH_SCOUT).floor, 4);
     }
 
     #[test]
@@ -768,7 +749,7 @@ mod tests {
     }
 
     fn floor(deck: &[DeckCard], combos: &[Combo], system: System) -> u8 {
-        bracket(deck, combos, 1.0, system).floor
+        bracket(deck, combos, 1.0, system, Quirks::SITE).floor
     }
 
     const TIME_WARP: &str = "Target player takes an extra turn after this one.";
@@ -790,14 +771,14 @@ mod tests {
         let generic = [needing("1", "A", 1)];
         let untapper = [needing("2", "B", 28)];
         let fixed = Quirks::EDH_SCOUT;
-        assert!(two_card_combos_with(&deck, &generic, System::Dec2026, Quirks::SITE).is_empty(), "the site's quirk");
-        assert_eq!(two_card_combos_with(&deck, &generic, System::Dec2026, fixed).len(), 1, "a piece like a card");
+        assert!(two_card_combos(&deck, &generic, System::Dec2026, Quirks::SITE).is_empty(), "the site's quirk");
+        assert_eq!(two_card_combos(&deck, &generic, System::Dec2026, fixed).len(), 1, "a piece like a card");
         assert!(
-            two_card_combos_with(&deck, &untapper, System::Dec2026, fixed).is_empty(),
+            two_card_combos(&deck, &untapper, System::Dec2026, fixed).is_empty(),
             "the site's `requirements` (template 28) keep a combo out"
         );
         let two_cards_and_a_template = [Combo { cards: two_card("3", "A", "B", 999).cards, ..needing("3", "A", 1) }];
-        assert!(two_card_combos_with(&deck, &two_cards_and_a_template, System::Dec2026, fixed).is_empty(), "3 pieces");
+        assert!(two_card_combos(&deck, &two_cards_and_a_template, System::Dec2026, fixed).is_empty(), "3 pieces");
     }
 
     #[test]
@@ -806,10 +787,10 @@ mod tests {
         let early = two_card("1", "A", "B", 999);
         let late = two_card("2", "C", "D", 999);
         let mana_only = two_card("3", "A", "C", 7); // feature 7 is in the producer list
-        let (e, l) = classify_combos(&deck, &[early, late, mana_only]);
+        let (e, l) = classify_combos(&deck, &[early, late, mana_only], Quirks::SITE);
         assert_eq!(e.iter().map(|h| h.id.as_str()).collect::<Vec<_>>(), vec!["1"]);
         assert_eq!(l.iter().map(|h| h.id.as_str()).collect::<Vec<_>>(), vec!["2"]);
-        let r = bracket(&deck, &[two_card("1", "A", "B", 999)], 6.0, System::Feb2026);
+        let r = bracket(&deck, &[two_card("1", "A", "B", 999)], 6.0, System::Feb2026, Quirks::SITE);
         assert_eq!((r.floor, r.from_level, r.bracket), (4, 2, 4));
     }
 
@@ -818,7 +799,7 @@ mod tests {
         let deck = vec![creature("C", 5.0), creature("D", 5.0)];
         let late = [two_card("2", "C", "D", 999)];
         assert_eq!(floor(&deck, &late, System::Feb2026), 3, "2025: a late combo was fine in bracket 3");
-        let r = bracket(&deck, &late, 1.0, System::Dec2026);
+        let r = bracket(&deck, &late, 1.0, System::Dec2026, Quirks::SITE);
         assert_eq!(r.floor, 4, "December 2026: no two-card combos below bracket 4");
         assert_eq!(r.combos.len(), 1);
         assert_eq!(r.combos[0].mana, 10.0, "the mana is still worked out, for display");
@@ -839,11 +820,11 @@ mod tests {
         let deck = vec![creature("A", 2.0), creature("B", 3.0)];
         let needs = |prereq: &str| Combo { notable_prerequisites: prereq.into(), ..two_card("1", "A", "B", 999) };
         let tapper = [needs("Some creatures you control can tap to produce mana.")];
-        assert_eq!(two_card_combos(&deck, &tapper, System::Feb2026).len(), 1);
-        assert!(two_card_combos(&deck, &tapper, System::Dec2026).is_empty());
+        assert_eq!(two_card_combos(&deck, &tapper, System::Feb2026, Quirks::SITE).len(), 1);
+        assert!(two_card_combos(&deck, &tapper, System::Dec2026, Quirks::SITE).is_empty());
         let ballista = [needs("Walking Ballista has at least two +1/+1 counters on it.")];
-        assert_eq!(two_card_combos(&deck, &ballista, System::Feb2026)[0].mana, 9.0);
-        assert_eq!(two_card_combos(&deck, &ballista, System::Dec2026)[0].mana, 5.0);
+        assert_eq!(two_card_combos(&deck, &ballista, System::Feb2026, Quirks::SITE)[0].mana, 9.0);
+        assert_eq!(two_card_combos(&deck, &ballista, System::Dec2026, Quirks::SITE)[0].mana, 5.0);
     }
 
     #[test]
@@ -861,7 +842,7 @@ mod tests {
             3,
             "three Game Changers are fine in bracket 3"
         );
-        let r = bracket(&deck(FastMana.into()), &[], 1.0, System::Dec2026);
+        let r = bracket(&deck(FastMana.into()), &[], 1.0, System::Dec2026, Quirks::SITE);
         assert_eq!(r.floor, 4, "but not a fast-mana one");
         assert_eq!(r.fast_mana, ["Mana Vault"]);
         assert_eq!(r.reasons(), ["3 Game Changer(s)", "1 fast-mana Game Changer(s)"]);
@@ -871,7 +852,7 @@ mod tests {
     #[test]
     fn only_a_fastmana_category_counts_as_fast_mana() {
         let deck = vec![game_changer("Mana Vault", true), creature("A", 2.0)];
-        let r = bracket(&deck, &[], 1.0, System::Dec2026);
+        let r = bracket(&deck, &[], 1.0, System::Dec2026, Quirks::SITE);
         assert!(r.fast_mana.is_empty(), "card data without categories has no fast mana: {:?}", r.fast_mana);
         assert_eq!(r.floor, 3);
     }
@@ -898,10 +879,13 @@ mod tests {
     fn one_extra_turn_card_is_allowed_everywhere_and_two_are_bracket_4() {
         let one = vec![spell("Temporal Mastery", TEMPORAL_MASTERY)];
         assert_eq!(floor(&one, &[], System::Dec2026), 1);
-        assert!(bracket(&one, &[], 1.0, System::Dec2026).reasons().is_empty(), "one extra turn raises nothing");
+        assert!(
+            bracket(&one, &[], 1.0, System::Dec2026, Quirks::SITE).reasons().is_empty(),
+            "one extra turn raises nothing"
+        );
         assert_eq!(floor(&one, &[], System::Feb2026), 2);
         let two = vec![spell("Temporal Mastery", TEMPORAL_MASTERY), spell("Time Warp", TIME_WARP)];
-        let r = bracket(&two, &[], 1.0, System::Dec2026);
+        let r = bracket(&two, &[], 1.0, System::Dec2026, Quirks::SITE);
         assert_eq!(r.floor, 4);
         assert_eq!(r.reasons(), ["2 extra-turn cards"]);
         assert!(r.extra_turns_chainable.is_empty(), "Time Warp is no longer restricted");
@@ -911,11 +895,11 @@ mod tests {
     #[test]
     fn copies_of_an_extra_turn_count_beyond_the_first() {
         let mut deck = vec![spell("Temporal Mastery", TEMPORAL_MASTERY), spell("Twincast", TWINCAST)];
-        let r = bracket(&deck, &[], 1.0, System::Dec2026);
+        let r = bracket(&deck, &[], 1.0, System::Dec2026, Quirks::SITE);
         assert_eq!((r.floor, r.effective_extra_turns()), (1, 1), "one copy effect is incidental");
         assert_eq!(r.extra_turn_copies, ["Twincast"]);
         deck.push(spell("Reverberate", TWINCAST));
-        let r = bracket(&deck, &[], 1.0, System::Dec2026);
+        let r = bracket(&deck, &[], 1.0, System::Dec2026, Quirks::SITE);
         assert_eq!((r.floor, r.effective_extra_turns()), (4, 2), "the second copy effect is another extra turn");
         assert_eq!(r.reasons(), ["extra turns copied or recurred"]);
         assert_eq!(floor(&deck, &[], System::Feb2026), 2, "2025 didn't look for copies");
@@ -924,7 +908,7 @@ mod tests {
     #[test]
     fn copy_effects_without_an_extra_turn_card_count_for_nothing() {
         let deck = vec![spell("Twincast", TWINCAST), spell("Reverberate", TWINCAST), spell("Regrowth", REGROWTH)];
-        let r = bracket(&deck, &[], 1.0, System::Dec2026);
+        let r = bracket(&deck, &[], 1.0, System::Dec2026, Quirks::SITE);
         assert_eq!(r.floor, 1);
         assert!(r.extra_turn_copies.is_empty() && r.extra_turn_recursion.is_empty(), "{r:?}");
     }
@@ -934,21 +918,36 @@ mod tests {
         let recursion = [spell("Regrowth", REGROWTH), spell("Archaeomancer", ARCHAEOMANCER)];
         let mut warp = vec![spell("Time Warp", TIME_WARP)];
         warp.extend(recursion.iter().cloned());
-        let r = bracket(&warp, &[], 1.0, System::Dec2026);
+        let r = bracket(&warp, &[], 1.0, System::Dec2026, Quirks::SITE);
         assert_eq!(r.extra_turns_recurring, ["Time Warp"]);
         assert_eq!(r.extra_turn_recursion, ["Regrowth", "Archaeomancer"]);
         assert_eq!((r.floor, r.effective_extra_turns()), (4, 2));
         let mut mastery = vec![spell("Temporal Mastery", TEMPORAL_MASTERY)];
         mastery.extend(recursion.iter().cloned());
-        let r = bracket(&mastery, &[], 1.0, System::Dec2026);
+        let r = bracket(&mastery, &[], 1.0, System::Dec2026, Quirks::SITE);
         assert!(r.extra_turn_recursion.is_empty(), "quirk: Temporal Mastery isn't on the recurring list");
         assert_eq!(r.floor, 1);
     }
 
     #[test]
+    fn recursion_counts_with_any_extra_turn_card_once_the_recurring_list_is_put_aside() {
+        let deck = vec![
+            spell("Temporal Mastery", TEMPORAL_MASTERY),
+            spell("Regrowth", REGROWTH),
+            spell("Archaeomancer", ARCHAEOMANCER),
+        ];
+        let r = bracket(&deck, &[], 1.0, System::Dec2026, Quirks::EDH_SCOUT);
+        assert!(r.extra_turn_recursion.is_empty(), "edh-scout keeps the site's recurring list");
+        let any_card = Quirks { recursion_list: false, ..Quirks::EDH_SCOUT };
+        let r = bracket(&deck, &[], 1.0, System::Dec2026, any_card);
+        assert_eq!(r.extra_turn_recursion, ["Regrowth", "Archaeomancer"]);
+        assert_eq!(r.floor, 4);
+    }
+
+    #[test]
     fn copies_and_recursion_add_up() {
         let deck = vec![spell("Time Warp", TIME_WARP), spell("Twincast", TWINCAST), spell("Regrowth", REGROWTH)];
-        let r = bracket(&deck, &[], 1.0, System::Dec2026);
+        let r = bracket(&deck, &[], 1.0, System::Dec2026, Quirks::SITE);
         assert_eq!((r.floor, r.effective_extra_turns()), (4, 2));
     }
 
@@ -958,7 +957,7 @@ mod tests {
         assert_eq!(floor(&nexus, &[], System::Dec2026), 4);
         // Its "−10: Take two extra turns after this one." isn't what the turns regex looks for.
         let teferi = vec![spell("Teferi, Master of Time", "−10: Take two extra turns after this one.")];
-        let r = bracket(&teferi, &[], 1.0, System::Dec2026);
+        let r = bracket(&teferi, &[], 1.0, System::Dec2026, Quirks::SITE);
         assert!(r.extra_turns.is_empty());
         assert_eq!((r.floor, r.reasons()), (4, vec!["chainable extra turns".to_string()]));
         let scepter = vec![spell("Magistrate's Scepter", "Remove three charge counters: Take an extra turn.")];

@@ -10,7 +10,7 @@ reference and the Rust tests read the very same fixture.
 Ported from bundle `main-CpuLeVuN.js` (the site's December 17/18, 2026 update for WotC's
 [Commander Brackets Beta Update of December 14, 2026](https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026)),
 checked 2026-12-26. The bracket rules from before it, bundle `main-C1lbqCDd.js` (checked
-2026-11-06), stay available: `bracket(cards, combos, level, system)` takes an
+2026-11-06), stay available: `bracket(cards, combos, level, system, quirks)` takes an
 `edh_brackets::System`.
 
 ## What the site computes
@@ -62,9 +62,9 @@ recursion - 1` when the sum is over 1); the restricted list spells "Magistrates 
 its apostrophe, so it never matches; Teferi, Master of Time ("take two extra turns") escapes the
 turns regex but not the restricted list.
 
-`power_level` and `bracket` repeat all of them. `power_level_with` and `bracket_with` take a
-`Quirks` saying which to repeat: `Quirks::SITE` (all), `Quirks::NONE`, or `Quirks::EDH_SCOUT`,
-what edh-scout uses. Measured on 24.7k stored decks under the December 2026 brackets:
+`power_level`, `bracket` and `curve` take a `Quirks` saying which of them to repeat:
+`Quirks::SITE` (all of them, as the golden tests check) or `Quirks::EDH_SCOUT`, what edh-scout
+uses. Measured on 24.7k stored decks under the December 2026 brackets:
 
 | Quirk (`Quirks` field) | Decks moved if put right | edh-scout |
 |---|---|---|

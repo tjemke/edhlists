@@ -19,7 +19,7 @@
 //!
 //! Inputs use the site's own data shapes ([`DeckCard`], [`Combo`]), so the JavaScript reference and
 //! the Rust tests can read the very same fixture. Quirks of the original are reproduced on purpose
-//! and marked "quirk"; [`power_level_with`] and [`bracket_with`] can put them right ([`Quirks`]).
+//! and marked "quirk"; [`Quirks`] says whether to repeat them or put them right.
 
 mod bracket;
 mod link;
@@ -30,10 +30,10 @@ use std::sync::LazyLock;
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-pub use bracket::{BracketReport, ComboHit, bracket, bracket_with, classify_combos, two_card_combos};
+pub use bracket::{BracketReport, ComboHit, bracket, classify_combos, two_card_combos};
 pub use edh_brackets::{GameChangerCategory, System};
 pub use link::edhpowerlevel_url;
-pub use power::{PowerLevel, js_to_fixed2, power_level, power_level_with};
+pub use power::{PowerLevel, js_to_fixed2, power_level};
 
 /// The site's mistakes: each is repeated (`true`, as [`Quirks::SITE`]) or put right.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -90,17 +90,6 @@ impl Quirks {
         recursion_list: true,
         scepter: true,
     };
-    /// Every mistake put right.
-    pub const NONE: Self = Self {
-        curve_steps: false,
-        last_stop: false,
-        top_power: false,
-        template_combos: false,
-        denial_taxes: false,
-        copy_triggers: false,
-        recursion_list: false,
-        scepter: false,
-    };
 }
 
 impl Default for Quirks {
@@ -115,16 +104,19 @@ mod quirk_tests {
 
     #[test]
     fn a_deck_past_the_top_of_the_power_curve_is_bracket_5_once_put_right() {
-        assert_eq!(bracket_from_level_with(10.0, Quirks::SITE), 0, "the site's \"bracket 0\"");
-        assert_eq!(bracket_from_level_with(10.0, Quirks::EDH_SCOUT), 5);
-        assert_eq!(bracket_from_level_with(9.3, Quirks::EDH_SCOUT), 5);
+        assert_eq!(bracket_from_level(10.0, Quirks::SITE), 0, "the site's \"bracket 0\"");
+        assert_eq!(bracket_from_level(10.0, Quirks::EDH_SCOUT), 5);
+        assert_eq!(bracket_from_level(9.3, Quirks::EDH_SCOUT), 5);
     }
 
     #[test]
     fn a_card_at_exactly_100_dollars_has_the_top_price_impact_once_put_right() {
         let step = 1.0 + FAVOR_PRICE;
-        assert_eq!(curve_with(100.0, &PRICE_CURVE, step, Quirks::SITE), 0.0, "the site's quirk");
-        assert_eq!(curve_with(100.0, &PRICE_CURVE, step, Quirks::EDH_SCOUT), curve(100.01, &PRICE_CURVE, step));
+        assert_eq!(curve(100.0, &PRICE_CURVE, step, Quirks::SITE), 0.0, "the site's quirk");
+        assert_eq!(
+            curve(100.0, &PRICE_CURVE, step, Quirks::EDH_SCOUT),
+            curve(100.01, &PRICE_CURVE, step, Quirks::SITE)
+        );
     }
 
     #[test]
@@ -132,8 +124,9 @@ mod quirk_tests {
         let step = 1.0 - FAVOR_PRICE;
         let fixed = Quirks { curve_steps: false, ..Quirks::SITE };
         let below = POP_CURVE[2] - 1.0;
-        assert!(curve(below, &POP_CURVE, step) > curve(POP_CURVE[2], &POP_CURVE, step), "the site: a drop at the stop");
-        assert!(curve_with(below, &POP_CURVE, step, fixed) < curve_with(POP_CURVE[2], &POP_CURVE, step, fixed));
+        let site = |v| curve(v, &POP_CURVE, step, Quirks::SITE);
+        assert!(site(below) > site(POP_CURVE[2]), "the site: a drop at the stop");
+        assert!(curve(below, &POP_CURVE, step, fixed) < curve(POP_CURVE[2], &POP_CURVE, step, fixed));
     }
 }
 
@@ -347,14 +340,10 @@ pub(crate) fn overrides(name: &str) -> Option<&'static Override> {
     OVERRIDES.get(name)
 }
 
-/// Piecewise-linear position of `value` on `curve`. Quirks: only the stop index is scaled by
-/// `step`, not the interpolated fraction; a value exactly on the last stop returns 0.
-pub fn curve(value: f64, curve: &[f64], step: f64) -> f64 {
-    curve_with(value, curve, step, Quirks::SITE)
-}
-
-/// [`curve`], repeating the site's mistakes or not.
-pub fn curve_with(value: f64, curve: &[f64], step: f64, quirks: Quirks) -> f64 {
+/// Piecewise-linear position of `value` on `curve`. The site's quirks ([`Quirks::curve_steps`],
+/// [`Quirks::last_stop`]): only the stop index is scaled by `step`, not the interpolated
+/// fraction; a value exactly on the last stop returns 0.
+pub fn curve(value: f64, curve: &[f64], step: f64, quirks: Quirks) -> f64 {
     if value <= curve[0] {
         return 0.0;
     }
@@ -372,19 +361,14 @@ pub fn curve_with(value: f64, curve: &[f64], step: f64, quirks: Quirks) -> f64 {
 }
 
 /// The bracket a power level maps to on its own (the site's `X`).
-pub fn bracket_from_level(level: f64) -> u8 {
-    bracket_from_level_with(level, Quirks::SITE)
-}
-
-/// [`bracket_from_level`], repeating the site's mistakes or not.
-pub fn bracket_from_level_with(level: f64, quirks: Quirks) -> u8 {
+pub fn bracket_from_level(level: f64, quirks: Quirks) -> u8 {
     if level <= 0.0 {
         return 5;
     }
     if !quirks.top_power && level >= BRACKET_CURVE[BRACKET_CURVE.len() - 1] {
         return 5;
     }
-    curve(level, &BRACKET_CURVE, 1.0).ceil() as u8
+    curve(level, &BRACKET_CURVE, 1.0, quirks).ceil() as u8
 }
 
 /// The power-level interval `(lo, hi]` that maps to brackets `from..=to`.
@@ -402,14 +386,14 @@ mod tests {
 
     #[test]
     fn level_to_bracket() {
-        assert_eq!(bracket_from_level(4.7), 1);
-        assert_eq!(bracket_from_level(4.71), 2);
-        assert_eq!(bracket_from_level(6.7), 2);
-        assert_eq!(bracket_from_level(7.5), 3);
-        assert_eq!(bracket_from_level(8.0), 4);
-        assert_eq!(bracket_from_level(9.5), 5);
-        assert_eq!(bracket_from_level(0.0), 5); // quirk: no score -> the site assumes the worst
-        assert_eq!(bracket_from_level(10.0), 0); // quirk: exactly on the last stop
+        assert_eq!(bracket_from_level(4.7, Quirks::SITE), 1);
+        assert_eq!(bracket_from_level(4.71, Quirks::SITE), 2);
+        assert_eq!(bracket_from_level(6.7, Quirks::SITE), 2);
+        assert_eq!(bracket_from_level(7.5, Quirks::SITE), 3);
+        assert_eq!(bracket_from_level(8.0, Quirks::SITE), 4);
+        assert_eq!(bracket_from_level(9.5, Quirks::SITE), 5);
+        assert_eq!(bracket_from_level(0.0, Quirks::SITE), 5); // quirk: no score -> the site assumes the worst
+        assert_eq!(bracket_from_level(10.0, Quirks::SITE), 0); // quirk: exactly on the last stop
         assert_eq!(level_band(2, 3), (4.7, 7.7));
     }
 

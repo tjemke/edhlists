@@ -104,7 +104,7 @@ pub fn average_land<'a>(
         for (name, qty) in deck {
             let per = *impact.entry(name).or_insert_with(|| {
                 let card = cards.get(name).filter(|c| c.is_land() && !c.is_mdfc())?;
-                Some(edhpl::power_level_with(&[edhpl_card(card, 1, false)], QUIRKS).land_impact)
+                Some(edhpl::power_level(&[edhpl_card(card, 1, false)], QUIRKS).land_impact)
             });
             if let Some(per) = per {
                 total += per * f64::from(qty);
@@ -381,7 +381,7 @@ pub fn level_label(level: f64) -> String {
 pub fn power_level(deck: &Deck, cards: &CardDb) -> PowerLevel {
     let (entries, _) = resolve(deck, cards);
     let pl_cards: Vec<edhpl::DeckCard> = entries.iter().map(|e| edhpl_card(e.card, e.qty, e.commander)).collect();
-    edhpl::power_level_with(&pl_cards, QUIRKS)
+    edhpl::power_level(&pl_cards, QUIRKS)
 }
 
 /// A card record in the shape EDHPowerLevel's scorer takes.
@@ -491,10 +491,10 @@ pub fn analyze(deck: &Deck, ctx: &Context) -> Analysis {
         })
         .collect();
     let pl_combos: Vec<edhpl::Combo> = included.iter().map(|c| edhpl_combo(c)).collect();
-    let power = edhpl::power_level_with(&pl_cards, QUIRKS);
-    let bracket = edhpl::bracket_with(&pl_cards, &pl_combos, power.level, ctx.system, QUIRKS);
-    let site_power = edhpl::power_level_with(&pl_cards, Quirks::SITE).level;
-    let site = Some(edhpl::bracket_with(&pl_cards, &pl_combos, site_power, ctx.system, Quirks::SITE))
+    let power = edhpl::power_level(&pl_cards, QUIRKS);
+    let bracket = edhpl::bracket(&pl_cards, &pl_combos, power.level, ctx.system, QUIRKS);
+    let site_power = edhpl::power_level(&pl_cards, Quirks::SITE).level;
+    let site = Some(edhpl::bracket(&pl_cards, &pl_combos, site_power, ctx.system, Quirks::SITE))
         .filter(|s| s.bracket != bracket.bracket);
     let saved_under = saved_under(deck, ctx.system).map(|then| {
         let cards: Vec<edhpl::DeckCard> = entries
@@ -502,7 +502,7 @@ pub fn analyze(deck: &Deck, ctx: &Context) -> Analysis {
             .zip(&pl_cards)
             .map(|(e, c)| edhpl::DeckCard { game_changer: game_changer_under(e.card, then), ..c.clone() })
             .collect();
-        edhpl::bracket_with(&cards, &pl_combos, power.level, then, QUIRKS)
+        edhpl::bracket(&cards, &pl_combos, power.level, then, QUIRKS)
     });
     let structure = roles::structure(&entries);
 

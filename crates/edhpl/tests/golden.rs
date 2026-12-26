@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use edhpl::{Combo, ComboHit, DeckCard, System, bracket, curve, power_level};
+use edhpl::{Combo, ComboHit, DeckCard, Quirks, System, bracket, curve, power_level};
 use serde::Deserialize;
 
 #[derive(Deserialize)]
@@ -88,7 +88,7 @@ fn power_level_matches_reference() {
     assert!(decks.len() >= 6);
     for d in &decks {
         let g = &golden[&d.file];
-        let pl = power_level(&d.cards);
+        let pl = power_level(&d.cards, Quirks::SITE);
         for (what, got, want) in [
             ("level", pl.level, g.level),
             ("score", pl.score, g.score),
@@ -110,7 +110,7 @@ fn bracket_matches_reference_under_every_system() {
             let g = &golden[&d.file];
             let want = g.brackets.get(&system).unwrap_or_else(|| panic!("{}: no {system} golden", d.file));
             let at = format!("{} under {system}", d.file);
-            let r = bracket(&d.cards, &d.combos, g.level, system);
+            let r = bracket(&d.cards, &d.combos, g.level, system, Quirks::SITE);
             assert_eq!(r.system, system);
             assert_eq!((r.bracket, r.floor, r.from_level), (want.bracket, want.floor, want.from_level), "{at}");
             assert_eq!(sorted(&r.extra_turns), sorted(&want.turns), "{at}: extra turns");
@@ -166,9 +166,9 @@ fn curve_matches_reference() {
     let cases: Vec<(String, f64, f64)> = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
     for (name, value, want) in cases {
         let got = match name.as_str() {
-            "price" => curve(value, &edhpl::PRICE_CURVE, 1.0 + edhpl::FAVOR_PRICE),
-            "pop" => curve(value, &edhpl::POP_CURVE, 1.0 - edhpl::FAVOR_PRICE),
-            "power" => curve(value, &edhpl::POWER_CURVE, 1.0),
+            "price" => curve(value, &edhpl::PRICE_CURVE, 1.0 + edhpl::FAVOR_PRICE, Quirks::SITE),
+            "pop" => curve(value, &edhpl::POP_CURVE, 1.0 - edhpl::FAVOR_PRICE, Quirks::SITE),
+            "power" => curve(value, &edhpl::POWER_CURVE, 1.0, Quirks::SITE),
             other => panic!("unknown curve {other}"),
         };
         assert!((got - want).abs() < TOLERANCE, "{name}({value}) = {got}, want {want}");
