@@ -98,6 +98,12 @@ The mana goldfish keeps its own list: `crates/edh-goldfish/TODO.md`.
   arrow or `Power*` first when short of room. *Small.*
 - [ ] **`gc:`/`gamechanger:` category searches** in `edh-query`, as Scryfall has them
   (`-T gc:fastmana`); `Card::game_changer_category` already carries them. *Small.*
+- [ ] **When edh-scout says EDHREC's brackets changed (EDHREC brackets).** `table_brackets_changed`
+  and `combo_votes_changed` in `edh-data/src/edhrec.rs` note it once a run (`scout.rs`). If the
+  deck table holds owners' declarations again, decide whether `select.rs` should treat them as
+  before 0.4.0 (declared, most decks without one) and what system they're in (declared before or
+  after December 14); if the combo votes moved to the new brackets, bump `COMBO_VOTE_BRACKETS`.
+  Then re-measure as below. *Small–medium.*
 - [ ] **Measure how EDHREC's deck-table brackets track ours.** On 2026-12-26 (24.4k stored decks:
   Captain America, Cloud, Vivi) EDHREC's estimate matched our Dec 2026 rules floor ~95% of the
   time once our floor B1 is read as its B2 (it never says B1), and only 0.8–2.8% of decks we put in

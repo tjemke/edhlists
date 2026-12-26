@@ -54,6 +54,63 @@ pub const TABLE_BRACKETS: System = System::Dec2026;
 /// cast under: still the original ones as of 2026-12-26 ("4-5", with an `earlyScore`).
 pub const COMBO_VOTE_BRACKETS: System = System::Feb2026;
 
+/// Fewer rows than this say too little about how EDHREC fills in brackets.
+const WATCH_MIN_ROWS: usize = 50;
+
+/// A note when the deck table's brackets no longer look like what [`TableRow::bracket`] assumes:
+/// EDHREC's estimates, which give every deck a bracket and never bracket 1. Owners' declarations
+/// (what the table had before December 14, 2026, and may have again: EDHREC says "currently")
+/// leave most decks without one, and some at 1.
+pub fn table_brackets_changed(rows: &[TableRow]) -> Option<String> {
+    if rows.len() < WATCH_MIN_ROWS {
+        return None;
+    }
+    let without = rows.iter().filter(|r| r.bracket.is_none()).count();
+    let first = rows.iter().filter(|r| r.bracket == Some(Bracket(1))).count();
+    // A stray one could be a deck EDHREC couldn't place; declarations leave out most.
+    let share = (without + first) as f64 / rows.len() as f64;
+    (share > 0.05).then(|| {
+        format!(
+            "EDHREC's deck table may no longer hold its own bracket estimates: {without} of {} decks have no \
+             bracket and {first} are at B1, as with owners' declarations. edh-scout still reads them as \
+             estimates under the {} brackets.",
+            rows.len(),
+            TABLE_BRACKETS.short()
+        )
+    })
+}
+
+/// The community votes' buckets under [`COMBO_VOTE_BRACKETS`].
+const COMBO_VOTE_BUCKETS: &[&str] = &["any", "1-2", "3", "4-5"];
+
+/// A note when the combo page's votes no longer look like they were cast under
+/// [`COMBO_VOTE_BRACKETS`]: a bucket those brackets don't have, or votes without the early/late
+/// question (`earlyScore`), which December 2026 dropped. EDHREC said on December 14 that its combo
+/// data "is being reworked".
+pub fn combo_votes_changed(combos: &[EdhrecCombo]) -> Option<String> {
+    let voted: Vec<&EdhrecCombo> = combos.iter().filter(|c| c.vote_bracket.is_some()).collect();
+    let unknown: Vec<&str> =
+        voted.iter().filter_map(|c| c.vote_bracket.as_deref()).filter(|b| !COMBO_VOTE_BUCKETS.contains(b)).collect();
+    let without_early = voted.iter().filter(|c| !c.early_score).count();
+    if !unknown.is_empty() {
+        Some(format!(
+            "EDHREC's combo votes have buckets the {} brackets don't ({}): they may be cast under newer \
+             brackets now, but edh-scout still labels them {}.",
+            COMBO_VOTE_BRACKETS.short(),
+            unknown.join(", "),
+            COMBO_VOTE_BRACKETS.short()
+        ))
+    } else if !voted.is_empty() && without_early == voted.len() {
+        Some(format!(
+            "EDHREC's combo votes no longer ask whether a combo is early: they may be cast under newer \
+             brackets now, but edh-scout still labels them {}.",
+            COMBO_VOTE_BRACKETS.short()
+        ))
+    } else {
+        None
+    }
+}
+
 impl TableRow {
     pub fn card_count(&self) -> u32 {
         self.creature
@@ -311,6 +368,8 @@ pub struct EdhrecCombo {
     pub percentage: f64,
     /// Community vote on the lowest bracket this combo belongs in ("3", "4-5", "any", ...).
     pub vote_bracket: Option<String>,
+    /// Whether the vote asked if the combo is early (`earlyScore`), as the original brackets do.
+    pub early_score: bool,
     pub vote_count: u64,
     pub controversial: bool,
 }
@@ -342,6 +401,7 @@ pub fn parse_combos_page(v: &Value) -> Vec<EdhrecCombo> {
             deck_count: combo["count"].as_u64().unwrap_or(0),
             percentage: combo["percentage"].as_f64().unwrap_or(0.0),
             vote_bracket: vote["bracket"].as_str().map(String::from),
+            early_score: !vote["earlyScore"].is_null(),
             vote_count: vote["voteCount"].as_u64().unwrap_or(0),
             controversial: vote["controversial"].as_bool().unwrap_or(false),
         });
@@ -573,6 +633,34 @@ mod tests {
         assert_eq!(r.bracket, Some(Bracket(4)));
         assert!((98..=101).contains(&r.card_count()));
         assert!(t.table.iter().any(|r| r.bracket.is_none()));
+    }
+
+    #[test]
+    fn a_deck_table_of_owners_declarations_is_noticed_and_one_of_estimates_is_not() {
+        let t: DeckTable = serde_json::from_str(&read("decks_jodah_head.json")).unwrap();
+        let note = table_brackets_changed(&t.table).expect("the table from before December 14 holds declarations");
+        assert!(note.contains("of 400 decks have no bracket"), "the note should say how many: {note}");
+
+        let estimates: Vec<TableRow> =
+            (0..400).map(|i| TableRow { bracket: Some(Bracket(2 + (i % 4) as u8)), ..Default::default() }).collect();
+        assert_eq!(table_brackets_changed(&estimates), None, "every deck with a bracket, none at B1: estimates");
+        assert_eq!(table_brackets_changed(&t.table[..10]), None, "ten rows are too few to tell");
+    }
+
+    #[test]
+    fn combo_votes_cast_under_other_brackets_are_noticed() {
+        let v: Value = serde_json::from_str(&read("combos_jodah.json")).unwrap();
+        let mut c = parse_combos_page(&v);
+        assert!(c.iter().any(|c| c.early_score), "today's votes ask whether a combo is early");
+        assert_eq!(combo_votes_changed(&c), None, "today's votes are what edh-scout expects");
+
+        let mut new_bucket = c.clone();
+        new_bucket[1].vote_bracket = Some("5".into());
+        let note = combo_votes_changed(&new_bucket).expect("a bucket the Feb 2026 brackets don't have");
+        assert!(note.contains("(5)"), "the note should name the bucket: {note}");
+
+        c.iter_mut().for_each(|c| c.early_score = false);
+        assert!(combo_votes_changed(&c).is_some(), "votes without the early/late question");
     }
 
     #[test]

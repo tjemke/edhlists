@@ -339,6 +339,10 @@ December 17, 2026, the latest as it does now. Its power→bracket curve didn't c
 the same power band under either. Scores kept in the deck database are worked out again when the
 system changes.
 
+EDHREC's brackets are watched: if its deck table starts leaving decks without a bracket or at B1
+again (owners' declarations, not its estimates), or its combo votes change buckets or drop the
+early/late question, edh-scout says so once a run.
+
 EDHREC's deck table gives every deck a bracket since the update: its own estimate under the
 latest brackets, no longer what the owner declared. edh-scout uses it to pick decks to fetch and
 shows it as `EDHREC says B4`; scoring under `2026-02-09`, it leaves it out of the picking.

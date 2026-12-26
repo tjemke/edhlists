@@ -54,6 +54,19 @@ fn warn(http: &Http, what: &str, e: anyhow::Error) {
     }
 }
 
+/// A note that EDHREC changed how it fills in brackets, once a run: a search across commanders
+/// would otherwise repeat it for each.
+fn watch_note(http: &Http, note: String) {
+    static SEEN: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+    let mut seen = SEEN.lock().unwrap_or_else(|e| e.into_inner());
+    // The counts differ per commander; what changed is the note's first words.
+    let key: String = note.split(':').next().unwrap_or(&note).to_string();
+    if !seen.contains(&key) {
+        seen.push(key);
+        http.notice(format!("note: {note} See TODO.md (EDHREC brackets)."));
+    }
+}
+
 /// Synergy and combo votes for one commander (2 requests, cached for a week), and EDHREC's average
 /// deck when `lands` needs it (1 more; see [`LandChoice::wants_average_deck`]).
 pub fn load_commander_sources(
@@ -75,7 +88,12 @@ pub fn load_commander_sources(
         Err(e) => warn(http, "EDHREC synergy data", e),
     }
     match edhrec::combos_page(http, slug) {
-        Ok(c) => s.combos = c,
+        Ok(c) => {
+            if let Some(note) = edhrec::combo_votes_changed(&c) {
+                watch_note(http, note);
+            }
+            s.combos = c
+        }
         Err(e) => warn(http, "EDHREC combo votes", e),
     }
     s
@@ -200,6 +218,9 @@ fn stored_decks(store: &DeckStore, rows: &[&TableRow], commanders: &[String]) ->
 pub fn prepare(http: &Http, store: &DeckStore, opts: &ScoutOptions, progress: &dyn Progress) -> Result<Prepared> {
     progress.step(&format!("loading EDHREC's deck table for {}", opts.slug));
     let table = edhrec::deck_table(http, &opts.slug)?;
+    if let Some(note) = edhrec::table_brackets_changed(&table.table) {
+        watch_note(http, note);
+    }
     let sel = select(&table.table, &opts.select, |h| store.contains(h));
     let mut stats = PoolStats { listed: sel.total, eligible: sel.eligible, ceiling: sel.ceiling, ..Default::default() };
     progress.step("loading EDHREC's synergy and combo votes");
@@ -421,7 +442,12 @@ fn search(
                 return false;
             }
             let table = match edhrec::deck_table(http, &c.slug) {
-                Ok(t) => t,
+                Ok(t) => {
+                    if let Some(note) = edhrec::table_brackets_changed(&t.table) {
+                        watch_note(http, note);
+                    }
+                    t
+                }
                 Err(e) if e.downcast_ref::<HostBlocked>().is_some() => {
                     w.send(FetchEvent::Stopped(e.to_string()));
                     return false;

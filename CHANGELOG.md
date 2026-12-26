@@ -35,6 +35,8 @@ scored as EDHPowerLevel has since its update of December 17–18, 2026.
   earlier brackets: `voted B4-5 (Feb 2026)`.
 - Commander Spellbook's planned per-combo `bracket` (instead of its tags) is read when it comes:
   `[B4+]`.
+- edh-scout says once a run when EDHREC's deck table looks like owners' declarations again (decks
+  without a bracket or at B1) or its combo votes change buckets or drop the early/late question.
 - Stored scores are worked out again, and again whenever the bracket system changes.
 
 **What breaks:** `-b 4` and `-b 5`, `brackets = "…"` in the config and stored target brackets
