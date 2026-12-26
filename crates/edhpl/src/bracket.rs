@@ -142,51 +142,9 @@ const MASS_LAND_DENIAL_2025: &[&str] = &[
     "Worldpurge",
     "Stasis",
 ];
-/// The 2025 list plus Mana Breach.
-const MASS_LAND_DENIAL_DEC_2026: &[&str] = &[
-    "Vorinclex, Voice of Hunger",
-    "Hall of Gemstone",
-    "Contamination",
-    "Cataclysm",
-    "Dimensional Breach",
-    "Epicenter",
-    "Global Ruin",
-    "Hokori, Dust Drinker",
-    "Razia's Purification",
-    "Rising Waters",
-    "Soulscour",
-    "Sunder",
-    "Apocalypse",
-    "Bearer of the Heavens",
-    "Conversion",
-    "Glaciers",
-    "Pox",
-    "Death Cloud",
-    "Tangle Wire",
-    "Restore Balance",
-    "Realm Razer",
-    "Spreading Algae",
-    "Numot, the Devastator",
-    "Mana Breach",
-    "Kudzu",
-    "Demonic Hordes",
-    "Urza's Sylex",
-    "Infernal Darkness",
-    "Trinisphere",
-    "Worldfire",
-    "Worldslayer",
-    "Gilt-Leaf Archdruid",
-    "Worldpurge",
-    "Stasis",
-];
 const MLD_WHITELIST: &[&str] = &["Charitable Levy"];
-/// The site's `extraTurns`: extra-turn cards "easiest to chain", not allowed below bracket 4.
-const CHAINABLE_EXTRA_TURNS_2025: &[&str] = &[
-    "Time Warp",
-    "Temporal Manipulation",
-    "Walk the Aeons",
-    "Capture of Jingzhou",
-    "Expropriate",
+/// The cards on the site's restricted extra-turn list (`extraTurns`) under every system.
+const CHAINABLE_EXTRA_TURNS: &[&str] = &[
     "Time Stretch",
     "Nexus of Fate",
     "Timestream Navigator",
@@ -195,29 +153,12 @@ const CHAINABLE_EXTRA_TURNS_2025: &[&str] = &[
     "Time Sieve",
     "Magosi, the Waterveil",
 ];
-/// December 2026's `extraTurns`, "multiple use" extra-turn cards, still not allowed below bracket
-/// 4. Time Warp and its kind moved to [`RECURRING_EXTRA_TURNS`]; Expropriate left.
-const CHAINABLE_EXTRA_TURNS_DEC_2026: &[&str] = &[
-    "Time Stretch",
-    "Nexus of Fate",
-    "Timestream Navigator",
-    "Sage of Hours",
-    "Lighthouse Chronologist",
-    "Time Sieve",
-    "Magosi, the Waterveil",
-    // quirk: Scryfall writes "Magistrate's Scepter", so this one never matches
-    "Magistrates Scepter",
-    "Ichormoon Gauntlet",
-    "Teferi, Master of Time",
-    "Beacon of Tomorrows",
-];
-/// December 2026's `recuringExtraTurns`: recursion effects only count with one of these in the deck.
+/// December 2026's `recuringExtraTurns`: recursion effects only count with one of these in the
+/// deck. In 2025 they were on the restricted list.
 const RECURRING_EXTRA_TURNS: &[&str] = &["Time Warp", "Temporal Manipulation", "Walk the Aeons", "Capture of Jingzhou"];
 
 /// Spellbook feature ids that don't make a combo "game-defining" on their own (infinite mana etc.).
 const PRODUCER_FEATURES_2025: &[u32] = &[7, 4, 3, 6, 17, 77, 60, 79, 325, 110, 505, 1111, 227, 87, 547, 2742, 2617];
-const PRODUCER_FEATURES_DEC_2026: &[u32] =
-    &[7, 4, 3, 6, 17, 77, 60, 79, 325, 110, 505, 1111, 227, 87, 547, 2742, 2617, 249];
 /// The site's `requirements`: templates that keep a combo from counting, it seems (see
 /// [`Quirks::template_combos`]). 28 is "Instant or Sorcery that untaps a Creature".
 const EXCUSED_TEMPLATES: &[u32] = &[28];
@@ -235,6 +176,53 @@ static PREREQS_DEC_2026: Prereqs = LazyLock::new(|| {
         (Regex::new(concat!("you have a way to give (", dot!(), r"+) ", give_keywords!())).unwrap(), None),
     ]
 });
+
+/// What the site checks a deck with under one system, beyond Wizards' rules: its lists, and the
+/// checks only some systems have.
+struct SiteLists {
+    /// Mass land denial by name (`massLandDenial`): a deck at least in the first bracket that
+    /// allows mass land denial.
+    mass_land_denial: &'static [&'static [&'static str]],
+    /// The restricted extra-turn cards (`extraTurns`): a deck at least in the first bracket that
+    /// allows any extra turns.
+    chainable_extra_turns: &'static [&'static [&'static str]],
+    /// December 2026: copy and recursion effects count as extra turns, recursion only alongside
+    /// one of these (`recuringExtraTurns`). `None`: neither is looked for.
+    recurring_extra_turns: Option<&'static [&'static str]>,
+    /// Spellbook feature ids that don't make a combo count on their own.
+    producer_features: &'static [&'static [u32]],
+    prereqs: &'static Prereqs,
+}
+
+/// The site from February 2025 (as ported from `main-C1lbqCDd.js`).
+static SITE_2025: SiteLists = SiteLists {
+    mass_land_denial: &[MASS_LAND_DENIAL_2025],
+    chainable_extra_turns: &[CHAINABLE_EXTRA_TURNS, RECURRING_EXTRA_TURNS, &["Expropriate"]],
+    recurring_extra_turns: None,
+    producer_features: &[PRODUCER_FEATURES_2025],
+    prereqs: &PREREQS_2025,
+};
+
+/// The site since its December 17/18, 2026 update (`main-CpuLeVuN.js`). Time Warp and its kind
+/// left the restricted list for [`SiteLists::recurring_extra_turns`]; Expropriate left it.
+static SITE_DEC_2026: SiteLists = SiteLists {
+    mass_land_denial: &[MASS_LAND_DENIAL_2025, &["Mana Breach"]],
+    chainable_extra_turns: &[
+        CHAINABLE_EXTRA_TURNS,
+        // quirk: Scryfall writes "Magistrate's Scepter", so the first never matches
+        &["Magistrates Scepter", "Ichormoon Gauntlet", "Teferi, Master of Time", "Beacon of Tomorrows"],
+    ],
+    recurring_extra_turns: Some(RECURRING_EXTRA_TURNS),
+    producer_features: &[PRODUCER_FEATURES_2025, &[249]],
+    prereqs: &PREREQS_DEC_2026,
+};
+
+fn site_lists(system: System) -> &'static SiteLists {
+    match system {
+        System::Feb2026 => &SITE_2025,
+        System::Dec2026 => &SITE_DEC_2026,
+    }
+}
 
 /// Per-bracket maximums (index = bracket - 1) for one rule; `NO_LIMIT` where the bracket allows any.
 type Maxes = [usize; 5];
@@ -272,6 +260,12 @@ fn combo_maxes(system: System, early: bool) -> Maxes {
         Combos::LateOnly if early => Some(0),
         Combos::LateOnly | Combos::Any => None,
     })
+}
+
+/// Whether the system lets late 2-card combos into a bracket that bars early ones, so the two
+/// are told apart (> 7 mana is late), as the 2025 brackets did.
+fn splits_early_and_late_combos(system: System) -> bool {
+    Bracket::ALL.iter().any(|&b| system.rules(b).two_card_combos == Combos::LateOnly)
 }
 
 /// The site's reading of "no chained extra turns" (February 2025): up to 2 extra-turn cards in
@@ -373,23 +367,15 @@ impl BracketReport {
         if !self.game_changers.is_empty() {
             out.push(format!("{} Game Changer(s)", self.game_changers.len()));
         }
-        match self.system {
-            System::Feb2026 => {
-                if !self.extra_turns.is_empty() {
-                    out.push(format!("{} extra-turn card(s)", self.extra_turns.len()));
-                }
-            }
-            System::Dec2026 => {
-                if !self.fast_mana.is_empty() {
-                    out.push(format!("{} fast-mana Game Changer(s)", self.fast_mana.len()));
-                }
-                if self.extra_turns.len() > turn_maxes(System::Dec2026)[0] {
-                    out.push(format!("{} extra-turn cards", self.extra_turns.len()));
-                }
-                if self.effective_extra_turns() > self.extra_turns.len() {
-                    out.push("extra turns copied or recurred".into());
-                }
-            }
+        if !self.fast_mana.is_empty() {
+            out.push(format!("{} fast-mana Game Changer(s)", self.fast_mana.len()));
+        }
+        // More than bracket 1 allows: any under the 2025 brackets, two under December 2026's.
+        if self.extra_turns.len() > turn_maxes(self.system)[0] {
+            out.push(format!("{} extra-turn card(s)", self.extra_turns.len()));
+        }
+        if self.effective_extra_turns() > self.extra_turns.len() {
+            out.push("extra turns copied or recurred".into());
         }
         if !self.extra_turns_chainable.is_empty() {
             out.push("chainable extra turns".into());
@@ -436,14 +422,11 @@ fn listed(list: &[&str], name: &str) -> bool {
 /// The Commander Spellbook combos (Spellbook's "included") the site counts as 2-card combos under
 /// `system`, with the mana each needs.
 pub fn two_card_combos(cards: &[DeckCard], included: &[Combo], system: System, quirks: Quirks) -> Vec<ComboHit> {
-    let (producers, prereqs) = match system {
-        System::Feb2026 => (PRODUCER_FEATURES_2025, &PREREQS_2025),
-        System::Dec2026 => (PRODUCER_FEATURES_DEC_2026, &PREREQS_DEC_2026),
-    };
+    let lists = site_lists(system);
     let mut hits = Vec::new();
     for combo in included {
         let mut w = combo.cards.len() as u32;
-        let la = combo.produces.iter().any(|f| !producers.contains(&f.id));
+        let la = combo.produces.iter().any(|f| !lists.producer_features.iter().any(|l| l.contains(&f.id)));
         let mut ba = combo.requires.is_empty();
         for r in &combo.requires {
             w += r.quantity;
@@ -466,7 +449,7 @@ pub fn two_card_combos(cards: &[DeckCard], included: &[Combo], system: System, q
         if !combo.notable_prerequisites.is_empty() {
             for line in combo.notable_prerequisites.split('\n') {
                 let lower = line.to_lowercase();
-                for (re, add) in prereqs.iter() {
+                for (re, add) in lists.prereqs.iter() {
                     if re.is_match(&lower) {
                         match add {
                             Some(a) => ka += a,
@@ -493,80 +476,16 @@ pub fn two_card_combos(cards: &[DeckCard], included: &[Combo], system: System, q
     hits
 }
 
-/// Sort Spellbook's "included" combos into early and late 2-card combos, as the site did under
-/// [`System::Feb2026`].
-pub fn classify_combos(cards: &[DeckCard], included: &[Combo], quirks: Quirks) -> (Vec<ComboHit>, Vec<ComboHit>) {
-    two_card_combos(cards, included, System::Feb2026, quirks).into_iter().partition(|h| h.mana <= 7.0)
-}
-
 /// The bracket the site would show for this deck under `system`, repeating its mistakes or not.
 /// `included` are the Commander Spellbook combos whose cards are all in the deck (what
 /// Spellbook's find-my-combos calls "included"); `level` is the deck's power level.
 pub fn bracket(cards: &[DeckCard], included: &[Combo], level: f64, system: System, quirks: Quirks) -> BracketReport {
-    let mut r = match system {
-        System::Feb2026 => rules_2025(cards, included, quirks),
-        System::Dec2026 => rules_dec_2026(cards, included, quirks),
-    };
-    r.system = system;
-    r.from_level = bracket_from_level(level, quirks);
-    r.bracket = r.from_level.max(r.floor);
-    r
-}
-
-/// The site from February 2025 (as ported from `main-C1lbqCDd.js`).
-fn rules_2025(cards: &[DeckCard], included: &[Combo], quirks: Quirks) -> BracketReport {
-    const S: System = System::Feb2026;
+    let lists = site_lists(system);
     let denial: &Regex = if quirks.denial_taxes { &DENIAL_RE } else { &DENIAL_NO_TAXES_RE };
-    let mut r = BracketReport::default();
-    let mut seen = HashSet::new();
-    for card in cards {
-        if !seen.insert(card.name.as_str()) {
-            continue;
-        }
-        for text in &card.oracle_text {
-            let w = text.to_lowercase();
-            if TURNS_RE.is_match(&w) {
-                push_unique(&mut r.extra_turns, &card.name);
-            }
-            if denial.is_match(&w) && !listed(MLD_WHITELIST, &card.name) {
-                push_unique(&mut r.land_denial, &card.name);
-            }
-            if card.game_changer.is_game_changer() {
-                push_unique(&mut r.game_changers, &card.name);
-            }
-            if listed(CHAINABLE_EXTRA_TURNS_2025, &card.name) {
-                push_unique(&mut r.extra_turns_chainable, &card.name);
-            }
-            if listed(MASS_LAND_DENIAL_2025, &card.name) {
-                push_unique(&mut r.land_denial_listed, &card.name);
-            }
-            if !card.is_land() && TUTOR_RE.is_match(&w) {
-                push_unique(&mut r.tutors, &card.name);
-            }
-        }
-    }
-    let (early, late) = classify_combos(cards, included, quirks);
-    r.early_combos = early;
-    r.late_combos = late;
-    let na = [
-        rule_level(r.early_combos.len(), &combo_maxes(S, true), 0, 0),
-        rule_level(r.late_combos.len(), &combo_maxes(S, false), 0, 0),
-        rule_level(r.extra_turns.len(), &turn_maxes(S), r.extra_turns_chainable.len(), turns_restricted_under(S)),
-        rule_level(r.land_denial.len(), &denial_maxes(S), r.land_denial_listed.len(), denial_restricted_under(S)),
-        rule_level(r.game_changers.len(), &game_changer_maxes(S), 0, 0),
-    ]
-    .into_iter()
-    .max()
-    .unwrap_or(0);
-    r.floor = na as u8 + 1;
-    r
-}
-
-/// The site since its December 17/18, 2026 update (`main-CpuLeVuN.js`).
-fn rules_dec_2026(cards: &[DeckCard], included: &[Combo], quirks: Quirks) -> BracketReport {
-    const S: System = System::Dec2026;
-    let denial: &Regex = if quirks.denial_taxes { &DENIAL_RE } else { &DENIAL_NO_TAXES_RE };
-    let mut r = BracketReport::default();
+    let counts_fast_mana = system.limits_fast_mana();
+    let restricted = |name: &str| lists.chainable_extra_turns.iter().any(|l| listed(l, name));
+    let scepter_put_right = !quirks.scepter && restricted("Magistrates Scepter");
+    let mut r = BracketReport { system, ..Default::default() };
     let (mut copies, mut recursion) = (Vec::new(), Vec::new());
     let mut seen = HashSet::new();
     for card in cards {
@@ -576,16 +495,18 @@ fn rules_dec_2026(cards: &[DeckCard], included: &[Combo], quirks: Quirks) -> Bra
         // quirk: like every rule here, the lists are only checked for a card with oracle text
         for text in &card.oracle_text {
             let w = text.to_lowercase();
-            if RECUR_RE.is_match(&w) {
-                push_unique(&mut recursion, &card.name);
-            }
-            if copies_spells(&if quirks.copy_triggers { w.clone() } else { w.replace("cast or copy", "cast") }) {
-                push_unique(&mut copies, &card.name);
-            }
             if TURNS_RE.is_match(&w) && !r.extra_turns.contains(&card.name) {
                 r.extra_turns.push(card.name.clone());
-                if listed(RECURRING_EXTRA_TURNS, &card.name) {
+                if lists.recurring_extra_turns.is_some_and(|l| listed(l, &card.name)) {
                     r.extra_turns_recurring.push(card.name.clone());
+                }
+            }
+            if lists.recurring_extra_turns.is_some() {
+                if RECUR_RE.is_match(&w) {
+                    push_unique(&mut recursion, &card.name);
+                }
+                if copies_spells(&if quirks.copy_triggers { w.clone() } else { w.replace("cast or copy", "cast") }) {
+                    push_unique(&mut copies, &card.name);
                 }
             }
             if denial.is_match(&w) && !listed(MLD_WHITELIST, &card.name) {
@@ -594,15 +515,13 @@ fn rules_dec_2026(cards: &[DeckCard], included: &[Combo], quirks: Quirks) -> Bra
             if card.game_changer.is_game_changer() {
                 push_unique(&mut r.game_changers, &card.name);
             }
-            if card.game_changer.is_fast_mana() {
+            if counts_fast_mana && card.game_changer.is_fast_mana() {
                 push_unique(&mut r.fast_mana, &card.name);
             }
-            if listed(CHAINABLE_EXTRA_TURNS_DEC_2026, &card.name)
-                || (!quirks.scepter && card.name == "Magistrate's Scepter")
-            {
+            if restricted(&card.name) || (scepter_put_right && card.name == "Magistrate's Scepter") {
                 push_unique(&mut r.extra_turns_chainable, &card.name);
             }
-            if listed(MASS_LAND_DENIAL_DEC_2026, &card.name) {
+            if lists.mass_land_denial.iter().any(|l| listed(l, &card.name)) {
                 push_unique(&mut r.land_denial_listed, &card.name);
             }
             if !card.is_land() && TUTOR_RE.is_match(&w) {
@@ -618,18 +537,28 @@ fn rules_dec_2026(cards: &[DeckCard], included: &[Combo], quirks: Quirks) -> Bra
     if !r.extra_turns.is_empty() {
         r.extra_turn_copies = copies;
     }
-    r.combos = two_card_combos(cards, included, System::Dec2026, quirks);
+    let combos = two_card_combos(cards, included, system, quirks);
+    if splits_early_and_late_combos(system) {
+        (r.early_combos, r.late_combos) = combos.into_iter().partition(|h| h.mana <= 7.0);
+    } else {
+        r.combos = combos;
+    }
+    let s = system;
     let na = [
-        rule_level(r.combos.len(), &combo_maxes(S, false), 0, 0),
-        rule_level(r.effective_extra_turns(), &turn_maxes(S), r.extra_turns_chainable.len(), turns_restricted_under(S)),
-        rule_level(r.land_denial.len(), &denial_maxes(S), r.land_denial_listed.len(), denial_restricted_under(S)),
-        rule_level(r.game_changers.len(), &game_changer_maxes(S), 0, 0),
-        rule_level(r.fast_mana.len(), &fast_mana_maxes(S), 0, 0),
+        rule_level(r.early_combos.len(), &combo_maxes(s, true), 0, 0),
+        rule_level(r.late_combos.len(), &combo_maxes(s, false), 0, 0),
+        rule_level(r.combos.len(), &combo_maxes(s, false), 0, 0),
+        rule_level(r.effective_extra_turns(), &turn_maxes(s), r.extra_turns_chainable.len(), turns_restricted_under(s)),
+        rule_level(r.land_denial.len(), &denial_maxes(s), r.land_denial_listed.len(), denial_restricted_under(s)),
+        rule_level(r.game_changers.len(), &game_changer_maxes(s), 0, 0),
+        rule_level(r.fast_mana.len(), &fast_mana_maxes(s), 0, 0),
     ]
     .into_iter()
     .max()
     .unwrap_or(0);
     r.floor = na as u8 + 1;
+    r.from_level = bracket_from_level(level, quirks);
+    r.bracket = r.from_level.max(r.floor);
     r
 }
 
@@ -787,9 +716,10 @@ mod tests {
         let early = two_card("1", "A", "B", 999);
         let late = two_card("2", "C", "D", 999);
         let mana_only = two_card("3", "A", "C", 7); // feature 7 is in the producer list
-        let (e, l) = classify_combos(&deck, &[early, late, mana_only], Quirks::SITE);
-        assert_eq!(e.iter().map(|h| h.id.as_str()).collect::<Vec<_>>(), vec!["1"]);
-        assert_eq!(l.iter().map(|h| h.id.as_str()).collect::<Vec<_>>(), vec!["2"]);
+        let r = bracket(&deck, &[early, late, mana_only], 1.0, System::Feb2026, Quirks::SITE);
+        assert_eq!(r.early_combos.iter().map(|h| h.id.as_str()).collect::<Vec<_>>(), vec!["1"]);
+        assert_eq!(r.late_combos.iter().map(|h| h.id.as_str()).collect::<Vec<_>>(), vec!["2"]);
+        assert!(r.combos.is_empty(), "the 2025 brackets tell early from late");
         let r = bracket(&deck, &[two_card("1", "A", "B", 999)], 6.0, System::Feb2026, Quirks::SITE);
         assert_eq!((r.floor, r.from_level, r.bracket), (4, 2, 4));
     }
@@ -887,7 +817,7 @@ mod tests {
         let two = vec![spell("Temporal Mastery", TEMPORAL_MASTERY), spell("Time Warp", TIME_WARP)];
         let r = bracket(&two, &[], 1.0, System::Dec2026, Quirks::SITE);
         assert_eq!(r.floor, 4);
-        assert_eq!(r.reasons(), ["2 extra-turn cards"]);
+        assert_eq!(r.reasons(), ["2 extra-turn card(s)"]);
         assert!(r.extra_turns_chainable.is_empty(), "Time Warp is no longer restricted");
         assert_eq!(floor(&two, &[], System::Feb2026), 4, "2025: Time Warp was on the restricted list");
     }

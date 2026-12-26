@@ -9,7 +9,8 @@ The mana goldfish keeps its own list: `crates/edh-goldfish/TODO.md`.
 - [ ] **Follow the next Commander Brackets check-ins** (Wizards named 2027-03-08, 06-21, 10-04 and
   12-13). A change to the rules is a new `System` in `crates/edh-brackets` (names, `Rules`,
   revisions; freeze the outgoing Game Changers list as `GAME_CHANGERS_FEB_2026` is) plus
-  EDHPowerLevel's port of it in `edhpl`; a Game Changers-only change is a new `Revision` and nothing
+  EDHPowerLevel's port of it in `edhpl` (a `SiteLists` in `bracket.rs`, and any check the site
+  adds in `bracket`); a Game Changers-only change is a new `Revision` and nothing
   else, since the list comes from Scryfall. Bump `TABLE_BRACKETS`/`COMBO_VOTE_BRACKETS` in
   `edhrec.rs` when EDHREC moves its table or its combo votes (the votes were still cast under the
   2025 brackets on 2026-12-26). *Small each time, plus the port.*

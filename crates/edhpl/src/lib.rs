@@ -30,7 +30,7 @@ use std::sync::LazyLock;
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-pub use bracket::{BracketReport, ComboHit, bracket, classify_combos, two_card_combos};
+pub use bracket::{BracketReport, ComboHit, bracket, two_card_combos};
 pub use edh_brackets::{GameChangerCategory, System};
 pub use link::edhpowerlevel_url;
 pub use power::{PowerLevel, js_to_fixed2, power_level};
