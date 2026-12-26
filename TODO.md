@@ -6,6 +6,11 @@ The mana goldfish keeps its own list: `crates/edh-goldfish/TODO.md`.
 
 ## Worth doing
 
+- [ ] **Re-check Commander Spellbook once its bracket verdicts ship** (backend PR #1341, open on
+  2026-12-26): the dump is expected to drop `bracketTag` for `bracket` (read already, shown as
+  `[B4+]`), and per-bracket `bracketVerdicts`/`bracketReasons` would only come from
+  `GET /variants/{id}`. Check the real dump shape in `combos.rs` and whether `judgement_call`
+  verdicts are worth showing. *Small.*
 - [ ] **Change filters live in the browser.** Keep every fetched deck in the pool (today
   `Pool::add` in `scout.rs` drops decks that fail a card filter) and let a key add, edit or remove
   a `-T` filter without new requests; a toggle shows failing decks dimmed. The commander picker
@@ -78,6 +83,8 @@ The mana goldfish keeps its own list: `crates/edh-goldfish/TODO.md`.
 
 ## Maybe
 
+- [ ] **`gc:`/`gamechanger:` category searches** in `edh-query`, as Scryfall has them
+  (`-T gc:fastmana`); `Card::game_changer_category` already carries them. *Small.*
 - [ ] **Rank by Power\*.** The `Power*` column (power with each land worth the commander's average
   land) shows how much a deck's mana base lifts its power, but the target band and fit still go by
   EDHPowerLevel's power, so a deck of cheap spells and premium lands still counts as B3. A

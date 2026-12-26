@@ -39,7 +39,13 @@ pub struct Combo {
     #[serde(default)]
     pub notable_prerequisites: String,
     /// Spellbook's own bracket tag: E(xhibition), C(ore), O(ddball), P(owerful), S(picy), R(uthless), B(anned).
+    /// Empty once Spellbook drops the tags for [`Combo::bracket`].
     pub bracket_tag: String,
+    /// The lowest bracket Spellbook allows the combo in under WotC's brackets of December 14, 2026
+    /// (or leaves to a judgement call). Spellbook plans this field to replace the tags
+    /// (commander-spellbook-backend PR #1341, open as of 2026-12-26).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bracket: Option<u8>,
     #[serde(default)]
     pub popularity: Option<u64>,
 }
@@ -180,6 +186,8 @@ struct RawVariant {
     #[serde(default)]
     bracket_tag: Option<String>,
     #[serde(default)]
+    bracket: Option<u8>,
+    #[serde(default)]
     popularity: Option<u64>,
     #[serde(default)]
     legalities: HashMap<String, bool>,
@@ -263,7 +271,9 @@ pub fn build_from_dump(path: &Path, cards: Option<&CardDb>) -> Result<ComboDb> {
             produces,
             mana_value_needed: v.mana_value_needed.unwrap_or(0.0),
             notable_prerequisites: v.notable_prerequisites.unwrap_or_default(),
-            bracket_tag: v.bracket_tag.unwrap_or_else(|| "R".into()),
+            // Without a tag or a bracket, assume the worst, as Spellbook's own "R" default does.
+            bracket_tag: v.bracket_tag.unwrap_or_else(|| if v.bracket.is_some() { String::new() } else { "R".into() }),
+            bracket: v.bracket,
             popularity: v.popularity,
         });
     }
@@ -299,6 +309,7 @@ mod tests {
             mana_value_needed: 0.0,
             notable_prerequisites: String::new(),
             bracket_tag: "S".into(),
+            bracket: None,
             popularity: None,
         }
     }
@@ -352,5 +363,21 @@ mod tests {
         }
         assert!(ids(db.included(&decks[0], &HashSet::new())).contains(&"pair".to_string()));
         assert!(db.included(&decks[3], &HashSet::new()).is_empty());
+    }
+
+    #[test]
+    fn dumps_with_bracket_tags_or_brackets_both_read() {
+        // Today's dump has `bracketTag`; Spellbook's planned one (PR #1341) has `bracket` instead.
+        let dump = r#"{"timestamp": "t", "variants": [
+            {"id": "old", "status": "OK", "uses": [{"card": {"name": "A"}}], "bracketTag": "S"},
+            {"id": "new", "status": "OK", "uses": [{"card": {"name": "A"}}], "bracket": 4},
+            {"id": "neither", "status": "OK", "uses": [{"card": {"name": "A"}}]}
+        ]}"#;
+        let file = tempfile::NamedTempFile::new().unwrap();
+        std::fs::write(file.path(), dump).unwrap();
+        let db = build_from_dump(file.path(), None).unwrap();
+        let got: Vec<(&str, &str, Option<u8>)> =
+            db.combos.iter().map(|c| (c.id.as_str(), c.bracket_tag.as_str(), c.bracket)).collect();
+        assert_eq!(got, [("old", "S", None), ("new", "", Some(4)), ("neither", "R", None)]);
     }
 }

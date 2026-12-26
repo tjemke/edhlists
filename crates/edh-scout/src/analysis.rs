@@ -384,7 +384,10 @@ pub fn analyze(deck: &Deck, ctx: &Context) -> Analysis {
         .map(|c| ComboInfo {
             cards: c.cards.iter().map(|cc| front_face(&cc.name).to_string()).collect(),
             results: c.produces.iter().take(2).map(|id| ctx.combos.feature_name(*id).to_string()).collect(),
-            tag: bracket_tag_name(&c.bracket_tag).to_string(),
+            tag: match c.bracket {
+                Some(b) => format!("{}+", Bracket(b)),
+                None => bracket_tag_name(&c.bracket_tag).to_string(),
+            },
             vote: votes.get(&combo_key(c.card_names())).and_then(|v| v.vote_bracket.clone()),
         })
         .collect();

@@ -6,6 +6,7 @@ use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context, Result};
+use edh_brackets::GameChangerCategory;
 use serde::{Deserialize, Serialize};
 
 use crate::flags::EnumSet;
@@ -17,7 +18,7 @@ use crate::text::{fold, front_face};
 use crate::types::{CardType, Layout, Supertype, Types};
 
 /// Bump when [`Card`] changes shape; `sync` rebuilds from the kept raw bulk file without downloading.
-pub const CARDS_SCHEMA: u32 = 7;
+pub const CARDS_SCHEMA: u32 = 8;
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Card {
@@ -56,6 +57,10 @@ pub struct Card {
     pub reserved: bool,
     #[serde(default)]
     pub game_changer: bool,
+    /// What kind of Game Changer it is (Scryfall's `game_changer_category`, since WotC's update
+    /// of December 14, 2026): fast mana has limits of its own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub game_changer_category: Option<GameChangerCategory>,
     #[serde(default)]
     pub banned: bool,
     /// The kinds of mana it can make, as Scryfall lists them (`produced_mana`).
@@ -466,6 +471,8 @@ struct RawCard {
     #[serde(default)]
     game_changer: bool,
     #[serde(default)]
+    game_changer_category: Option<String>,
+    #[serde(default)]
     legalities: HashMap<String, String>,
     #[serde(default)]
     produced_mana: Option<Vec<String>>,
@@ -560,6 +567,8 @@ fn convert(c: RawCard) -> Option<Card> {
         rank: c.edhrec_rank,
         reserved: c.reserved,
         game_changer: c.game_changer,
+        // A category this code doesn't know yet still leaves the card a Game Changer.
+        game_changer_category: c.game_changer_category.as_deref().and_then(GameChangerCategory::from_id),
         banned: legal == "banned",
         produced: ManaSet::from_codes(c.produced_mana.iter().flatten().map(String::as_str)),
         roles: Roles::empty(),

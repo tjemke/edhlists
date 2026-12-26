@@ -558,7 +558,7 @@ dependencies = [
 
 [[package]]
 name = "edh-brackets"
-version = "0.3.15"
+version = "0.4.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -566,7 +566,7 @@ dependencies = [
 
 [[package]]
 name = "edh-data"
-version = "0.3.15"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "directories",
@@ -584,7 +584,7 @@ dependencies = [
 
 [[package]]
 name = "edh-goldfish"
-version = "0.3.15"
+version = "0.4.0"
 dependencies = [
  "edh-data",
  "rayon",
@@ -594,7 +594,7 @@ dependencies = [
 
 [[package]]
 name = "edh-query"
-version = "0.3.15"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "edh-data",
@@ -603,7 +603,7 @@ dependencies = [
 
 [[package]]
 name = "edh-scout"
-version = "0.3.15"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -627,7 +627,7 @@ dependencies = [
 
 [[package]]
 name = "edh-store"
-version = "0.3.15"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "edh-data",
@@ -640,7 +640,7 @@ dependencies = [
 
 [[package]]
 name = "edhpl"
-version = "0.3.15"
+version = "0.4.0"
 dependencies = [
  "percent-encoding",
  "regex",

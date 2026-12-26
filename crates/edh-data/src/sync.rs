@@ -77,7 +77,21 @@ pub fn sync(http: &Http, paths: &Paths, what: SyncWhat, progress: &dyn Progress)
         progress.step("building card database");
         let tags = load_role_tags(&tags_raw)?;
         // Kept downloads from before the set list was fetched build without it (no `b:`, `g:`).
-        let db = cards::build_from_bulk(&raw, Some(&tags), sets_raw.exists().then_some(sets_raw.as_path()))?;
+        let build = || cards::build_from_bulk(&raw, Some(&tags), sets_raw.exists().then_some(sets_raw.as_path()));
+        let mut db = build()?;
+        if !has_game_changer_categories(&db) {
+            // Kept from before Wizards' update of December 14, 2026: the Game Changers it flags are
+            // the old ones, and none has a category. Only a fresh download has today's.
+            progress.note("  the kept Scryfall download is from before the December 2026 brackets: fetching it again");
+            download_bulk(http, SCRYFALL_BULK_CARDS, "Scryfall card printings", &raw, progress)
+                .context("the kept card data has the Game Changers from before December 14, 2026")?;
+            db = build()?;
+            if !has_game_changer_categories(&db) {
+                bail!(
+                    "Scryfall's card data has no Game Changer categories (`game_changer_category`): did their API change?"
+                );
+            }
+        }
         let gcs = db.cards.iter().filter(|c| c.game_changer).count();
         db.save(&paths.cards_db())?;
         progress.note(&format!(
@@ -197,6 +211,12 @@ pub fn ensure_databases(http: &Http, paths: &Paths, progress: &dyn Progress) -> 
         ));
     }
     Ok((cards, combos))
+}
+
+/// Whether the card data is from after Wizards' update of December 14, 2026, which gave every
+/// Game Changer a category.
+fn has_game_changer_categories(db: &CardDb) -> bool {
+    db.cards.iter().any(|c| c.game_changer_category.is_some())
 }
 
 /// The database at `path`, if it exists, loads, and passes `ok` (the schema check).

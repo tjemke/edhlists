@@ -3,6 +3,14 @@
 What changed in each version, newest first. How versions are numbered: see *Versioning* in
 `AGENTS.md`.
 
+## 0.4.0
+
+- Game Changers carry Wizards' categories (Scryfall's `game_changer_category`); the card database
+  is rebuilt once from the kept download, and a kept download from before December 14 (old Game
+  Changers, no categories) is fetched again first.
+- Commander Spellbook's planned per-combo `bracket` (instead of its tags) is read when it comes:
+  `[B4+]`.
+
 ## 0.3.15
 
 - Legendary Vehicles and Spacecraft with power and toughness lead decks everywhere, as they
