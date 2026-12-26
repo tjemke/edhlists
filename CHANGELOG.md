@@ -3,6 +3,12 @@
 What changed in each version, newest first. How versions are numbered: see *Versioning* in
 `AGENTS.md`.
 
+## 0.4.1
+
+- The config's `max_price` and `max_salt` take `"any"`, as `--max-price` and `--max-salt` do: no
+  cap at all, not even the percentile ceiling, on every run rather than one. `since = "any"` loads
+  too, as `--since any` does, rather than failing.
+
 ## 0.4.0
 
 Brackets now follow Wizards of the Coast's Commander Brackets Beta Update of December 14, 2026,

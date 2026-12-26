@@ -11,6 +11,13 @@ done.
 The mana goldfish keeps its own: its items go in `crates/edh-goldfish/TODO.md`, and its notes
 (the blind audits, the plan its script reader was built from) in `crates/edh-goldfish/notes`.
 
+## Config and options
+
+A config key and the command-line option it is the default for take the same values, read by the
+same function (in `crates/edh-scout/src/config.rs`): a value that works in one works in the other,
+`any` included. Whatever the config sets, its option can undo for one run (`any`, `--no-…`). A new
+key or option gets a test that both sides read the same.
+
 ## Tests
 
 Tests are named after the behaviour they protect, and their messages say what went wrong. When one

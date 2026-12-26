@@ -19,10 +19,10 @@
 //! weights = "fit=0.5,salt=0.2,structure=0.15,synergy=0.15"
 //! fetch = 60
 //! commanders = 30
-//! max_price = 300
-//! max_salt = 40
+//! max_price = 300           # or "any": no cap, not even --price's percentile ceiling
+//! max_salt = 40             # or "any": no cap, not even the percentile ceiling
 //! declared_only = false
-//! since = 365               # days, or "YYYY-MM-DD"
+//! since = 365               # days, "YYYY-MM-DD", or "any" (the default)
 //! # Searching across commanders: decks failing the -T filters, none passing, before a commander
 //! # counts as a miss (and too many misses widen the search).
 //! miss_after = 3
@@ -52,7 +52,7 @@ use anyhow::{Context, Result};
 use edh_brackets::System;
 use edh_data::deck::BracketRange;
 use edh_data::text::since_date;
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer};
 
 use crate::analysis::LandChoice;
 use crate::rank::{RankMode, Weights, parse_range};
@@ -104,9 +104,11 @@ pub struct SearchConfig {
     pub fetch: usize,
     /// Searching across commanders: deck tables to scan first (`--commanders`).
     pub commanders: usize,
-    /// Skip decks priced above this (`--max-price`).
+    /// Skip decks priced above this (`--max-price`); "any" is no cap ([`f64::INFINITY`]).
+    #[serde(deserialize_with = "configured_cap")]
     pub max_price: Option<f64>,
-    /// Skip decks with a salt score above this (`--max-salt`).
+    /// Skip decks with a salt score above this (`--max-salt`); "any" is no cap ([`f64::INFINITY`]).
+    #[serde(deserialize_with = "configured_cap")]
     pub max_salt: Option<f64>,
     /// Only decks declared in the target brackets (`--declared-only`; `--no-declared-only` undoes it).
     pub declared_only: bool,
@@ -148,6 +150,38 @@ impl Default for SearchConfig {
     }
 }
 
+/// `any` or `none`: an option's or setting's way to lift a limit.
+pub fn no_limit(s: &str) -> bool {
+    matches!(s.trim().to_ascii_lowercase().as_str(), "any" | "none")
+}
+
+/// A `--max-price` or `--max-salt`: a number, or `any` for no cap, which replaces the config's
+/// and the percentile ceiling as a big number would.
+pub fn cap(s: &str) -> std::result::Result<f64, String> {
+    if no_limit(s) {
+        return Ok(f64::INFINITY);
+    }
+    match s.trim().parse::<f64>() {
+        Ok(n) if n.is_finite() => Ok(n),
+        _ => Err(format!("takes a number or `any`, got '{s}'")),
+    }
+}
+
+/// `max_price` or `max_salt` in the config file, read as its option reads it: a number, or "any".
+fn configured_cap<'de, D: Deserializer<'de>>(d: D) -> std::result::Result<Option<f64>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Written {
+        Number(f64),
+        Word(String),
+    }
+    let written = match Written::deserialize(d)? {
+        Written::Number(n) => n.to_string(),
+        Written::Word(w) => w,
+    };
+    cap(&written).map(Some).map_err(serde::de::Error::custom)
+}
+
 /// `since` in the config file: a number of days back, or a date.
 #[derive(Clone, Debug, Deserialize, PartialEq)]
 #[serde(untagged)]
@@ -177,9 +211,10 @@ impl SearchConfig {
             w.parse::<Weights>().context("weights")?;
         }
         if let Some(s) = &self.since
+            && !no_limit(&s.arg())
             && since_date(&s.arg()).is_none()
         {
-            anyhow::bail!("since takes a number of days or \"YYYY-MM-DD\", got \"{}\"", s.arg());
+            anyhow::bail!("since takes a number of days, \"YYYY-MM-DD\" or \"any\", got \"{}\"", s.arg());
         }
         if self.miss_after == 0 {
             anyhow::bail!("miss_after must be at least 1");
@@ -391,6 +426,15 @@ mod tests {
     }
 
     #[test]
+    fn any_in_the_config_means_what_it_means_on_the_command_line() {
+        let search =
+            Config::parse("[search]\nmax_price = \"any\"\nmax_salt = \"None\"\nsince = \"any\"\n").unwrap().search;
+        assert_eq!(search.max_price, Some(f64::INFINITY), "max_price = \"any\" should let every price through");
+        assert_eq!(search.max_salt, Some(f64::INFINITY), "max_salt = \"none\" should let every salt through");
+        assert_eq!(search.since, Some(Since::Date("any".into())), "since = \"any\" should load, as --since any does");
+    }
+
+    #[test]
     fn bad_search_defaults_are_reported_on_loading() {
         for bad in [
             "brackets = \"2-9\"",
@@ -400,6 +444,8 @@ mod tests {
             "weights = \"fun=1\"",
             "since = \"last year\"",
             "since = -3",
+            "max_salt = \"lots\"",
+            "max_price = inf",
             "fetch = -1",
         ] {
             let err = Config::parse(&format!("[search]\n{bad}\n"));

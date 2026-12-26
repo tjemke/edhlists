@@ -245,9 +245,10 @@ commanders = 30    # deck tables to scan first when searching across commanders
 # max_price = 300  # default: no cap (with --price, the 90th percentile of the decks EDHREC
                    # places in the target brackets)
 # max_salt = 40    # default: the 90th percentile of the decks EDHREC places in the target
-                   # `--max-price any` and `--max-salt any` lift either for one run, ceiling too
+                   # brackets. "any" lifts either cap for good, ceiling too; `--max-price any`
+                   # and `--max-salt any` lift it for one run
 declared_only = false   # `--no-declared-only` undoes it for one run
-# since = 365      # days, or "YYYY-MM-DD"; default: any. `--since any` lifts it for one run
+# since = 365      # days, "YYYY-MM-DD" or "any" (the default). `--since any` lifts it for one run
 # Searching across commanders: how many of a commander's decks may fail the -T filters, none
 # passing, before it counts as a miss (default: 3). Too many misses widen the search, so a higher
 # number gives each commander longer. `scout --miss-after N` overrides it for one run.

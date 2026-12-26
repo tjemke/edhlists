@@ -19,7 +19,7 @@ use edh_data::sync::{SyncWhat, ensure_databases, sync};
 use edh_data::tags::TagIndex;
 use edh_data::text::{commander_slug, front_face, since_date, slugify};
 use edh_scout::analysis::LandChoice;
-use edh_scout::config::{Config, PaneLayout, SearchConfig};
+use edh_scout::config::{Config, PaneLayout, SearchConfig, cap, no_limit};
 use edh_scout::export::{self, ExportFormat, ReportInput};
 use edh_scout::filters::{self, CardFilter, CompiledFilter, CountColumn, Filter};
 use edh_scout::rank::{RankMode, Target, Weights, hoist, mix, parse_range, rank};
@@ -398,23 +398,6 @@ struct Show<'a> {
 /// The mana goldfish as the config file sets it up.
 fn goldfish(config: &Config, paths: &Paths) -> mana::Goldfish {
     mana::Goldfish::new(config.goldfish.games, paths, config.goldfish.forge_cards.as_deref())
-}
-
-/// `any` or `none`: an option's way to lift a limit the config sets.
-fn no_limit(s: &str) -> bool {
-    matches!(s.trim().to_ascii_lowercase().as_str(), "any" | "none")
-}
-
-/// A `--max-price` or `--max-salt`: a number, or `any` for no cap, which replaces the config's
-/// and the percentile ceiling as a big number would.
-fn cap(s: &str) -> std::result::Result<f64, String> {
-    if no_limit(s) {
-        return Ok(f64::INFINITY);
-    }
-    match s.trim().parse::<f64>() {
-        Ok(n) if n.is_finite() => Ok(n),
-        _ => Err(format!("takes a number or `any`, got '{s}'")),
-    }
 }
 
 /// The date `--since` asks for, else the config's search.since; `--since any` lifts the config's.
