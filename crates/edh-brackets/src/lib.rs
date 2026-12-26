@@ -26,10 +26,8 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 mod game_changers;
 mod range;
 
-pub use game_changers::{
-    GAME_CHANGERS_DEC_2026, GAME_CHANGERS_FEB_2026, GAME_CHANGERS_INITIAL, GameChangerCategory, dec_2026_category,
-    game_changers_after,
-};
+use game_changers::GAME_CHANGERS_INITIAL;
+pub use game_changers::{GAME_CHANGERS_FEB_2026, GameChangerCategory};
 pub use range::{Bracket, BracketRange, ParseError};
 
 /// One version of the Commander Brackets: the names and rules of its five brackets.
@@ -179,12 +177,15 @@ impl System {
         }
     }
 
-    /// A name that says what it is: "Commander Brackets as of Dec 14, 2026 (beta)".
-    pub fn title(self) -> &'static str {
-        match self {
-            System::Feb2026 => "Commander Brackets as of Feb 9, 2026 (beta, introduced Feb 11, 2025)",
-            System::Dec2026 => "Commander Brackets as of Dec 14, 2026 (beta)",
-        }
+    /// A name that says what it is: "Commander Brackets as of Dec 14, 2026 (beta)", "Commander
+    /// Brackets as of Feb 9, 2026 (beta, introduced Feb 11, 2025)".
+    pub fn title(self) -> String {
+        let introduced = if self.introduced() == self.id() {
+            String::new()
+        } else {
+            format!(", introduced {}", us_date(self.introduced()))
+        };
+        format!("Commander Brackets as of {} (beta{introduced})", us_date(self.id()))
     }
 
     /// WotC's articles that made the system what it is, oldest first. The first introduced it.
@@ -204,16 +205,6 @@ impl System {
     pub fn in_force_on(date: &str) -> Option<System> {
         let day = date.get(..10).unwrap_or(date);
         System::ALL.into_iter().rev().find(|s| day >= s.introduced())
-    }
-
-    /// The system this one replaced, if any.
-    pub fn predecessor(self) -> Option<System> {
-        System::ALL.into_iter().rev().find(|s| *s < self)
-    }
-
-    /// The system that replaced this one, if any.
-    pub fn successor(self) -> Option<System> {
-        System::ALL.into_iter().find(|s| *s > self)
     }
 
     /// The five bracket names, bracket 1 first.
@@ -275,6 +266,14 @@ impl System {
         };
         Ok(found)
     }
+}
+
+/// `2026-02-09` as "Feb 9, 2026".
+fn us_date(date: &str) -> String {
+    const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    let mut parts = date.splitn(3, '-').map(|p| p.parse::<usize>().unwrap_or(0));
+    let (year, month, day) = (parts.next().unwrap_or(0), parts.next().unwrap_or(0), parts.next().unwrap_or(0));
+    format!("{} {day}, {year}", MONTHS.get(month.wrapping_sub(1)).unwrap_or(&"?"))
 }
 
 impl fmt::Display for System {
@@ -420,6 +419,8 @@ mod tests {
         assert_eq!(System::Dec2026.id(), "2026-12-14");
         assert_eq!(System::Feb2026.id(), "2026-02-09");
         assert_eq!(System::Feb2026.introduced(), "2025-02-11", "its names and rules date from the first article");
+        assert_eq!(System::Dec2026.title(), "Commander Brackets as of Dec 14, 2026 (beta)");
+        assert_eq!(System::Feb2026.title(), "Commander Brackets as of Feb 9, 2026 (beta, introduced Feb 11, 2025)");
         for s in System::ALL {
             assert_eq!(System::parse(&s.to_string()), Ok(s), "{s} reads back");
             assert_eq!(System::parse(s.short()), Ok(s), "its short name '{}' reads back", s.short());
@@ -447,10 +448,6 @@ mod tests {
         assert_eq!(System::in_force_on("2025-02-11"), Some(System::Feb2026));
         assert_eq!(System::in_force_on("2026-12-13T23:00:00"), Some(System::Feb2026));
         assert_eq!(System::in_force_on("2026-12-14"), Some(System::Dec2026));
-        assert_eq!(System::Feb2026.successor(), Some(System::Dec2026));
-        assert_eq!(System::Dec2026.successor(), None);
-        assert_eq!(System::Dec2026.predecessor(), Some(System::Feb2026));
-        assert_eq!(System::Feb2026.predecessor(), None);
     }
 
     #[test]
