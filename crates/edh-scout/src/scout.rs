@@ -687,6 +687,7 @@ impl Scorer<'_> {
             floor: s.floor.0,
             structure: s.structure,
             synergy: s.synergy,
+            saved_under: s.saved_under.map(|b| b.0),
         });
         (Some((s, matches)), fresh)
     }
@@ -732,6 +733,7 @@ fn stored_score(k: &StoredScore, deck: &Deck) -> Score {
         structure: k.structure,
         synergy: k.synergy,
         salt: deck.meta.salt,
+        saved_under: k.saved_under.map(Bracket),
     }
 }
 
@@ -1474,6 +1476,7 @@ mod tests {
             floor: 1,
             structure: 0.5,
             synergy: None,
+            saved_under: None,
         };
         store.db().put_scores(&[("d1", old(5.0)), ("d3", old(7.0))]).unwrap();
         let pool = || Pool::new(&cards, &combos, HashMap::new(), PoolStats::default()).with_store(store.clone(), 2);

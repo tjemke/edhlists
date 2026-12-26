@@ -20,6 +20,10 @@ scored as EDHPowerLevel has since its update of December 17–18, 2026.
   (`2026-12-14`, the default) or `2026-02-09` (also `previous` or `2025`: the brackets as they
   stood before, which everything up to 0.3.15 was scored under). The details name the bracket
   (`B3 Clash`); the earlier brackets are named wherever they are used (`B3 Upgraded (Feb 2026)`).
+- A deck saved under the earlier brackets whose bracket moved is marked `B4↑` (or `↓`) in the list,
+  and its details and `report.md` say what it was and why (`was B3 Upgraded under the Feb 2026
+  brackets it was saved under (2026-05-31), floor from 1 late 2-card combo(s)`). The deck
+  database keeps that bracket with the score (schema 4).
 - Game Changers carry Wizards' categories (Scryfall's `game_changer_category`); the card database
   is rebuilt once from the kept download, and a kept download from before December 14 (old Game
   Changers, no categories) is fetched again first.
@@ -38,7 +42,7 @@ mean the new brackets: High-Power is a new bracket between Clash and the merged 
 B3 no longer allows late 2-card combos or fast-mana Game Changers. `--declared-only` and the
 `owner says` label no longer reflect owners' declarations (EDHREC's doing). **Going back:**
 `--bracket-system 2026-02-09`, or `bracket_system = "2026-02-09"` under `[search]`, scores as
-before. Downgrading to 0.3.15 needs nothing either: it opens the deck database as it is
+before. Downgrading to 0.3.15 needs nothing either: it opens the schema-4 deck database as it is
 and works its scores out again.
 
 ## 0.3.15

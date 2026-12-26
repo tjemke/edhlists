@@ -172,9 +172,27 @@ pub struct Analysis {
     /// What `Power*` scored the deck's lands at, if anything.
     #[serde(default)]
     pub lands: Option<LandBase>,
+    /// The bracket under the Commander Brackets in force when the deck was saved, where that is
+    /// another system than [`Analysis::bracket`]'s: what its owner built against.
+    #[serde(default)]
+    pub saved_under: Option<BracketReport>,
 }
 
 impl Analysis {
+    /// When the bracket moved since the deck was saved: "was B3 Upgraded under the Feb 2026
+    /// brackets it was saved under (2026-05-31), floor from 1 late 2-card combo(s)".
+    pub fn saved_under_note(&self, savedate: Option<&str>) -> Option<String> {
+        let then = self.saved_under.as_ref().filter(|r| r.bracket != self.bracket.bracket)?;
+        let when = savedate.map(|d| format!(" ({})", d.get(..10).unwrap_or(d))).unwrap_or_default();
+        let reasons = then.reasons();
+        let why = if reasons.is_empty() { String::new() } else { format!(", floor from {}", reasons.join(", ")) };
+        Some(format!(
+            "was {} under the {} brackets it was saved under{when}{why}",
+            then.system.label(Bracket(then.bracket)),
+            then.system.short()
+        ))
+    }
+
     /// `Power*`: the power level with each land worth the commander's average land.
     pub fn power_star(&self) -> Option<f64> {
         self.lands.map(|b| self.power.with_lands_at(b.per_land))
@@ -240,6 +258,10 @@ pub struct Score {
     pub synergy: Option<f64>,
     /// EDHREC's deck salt.
     pub salt: Option<f64>,
+    /// The bracket under the Commander Brackets in force when the deck was saved, where that
+    /// differs from [`Score::bracket`] (see [`Analysis::saved_under`]).
+    #[serde(default)]
+    pub saved_under: Option<Bracket>,
 }
 
 impl Score {
@@ -252,6 +274,20 @@ impl Score {
             structure: a.structure.score,
             synergy: a.synergy.as_ref().map(|s| s.average),
             salt: a.salt,
+            saved_under: a
+                .saved_under
+                .as_ref()
+                .map(|r| Bracket(r.bracket))
+                .filter(|&b| b != Bracket(a.bracket.bracket)),
+        }
+    }
+
+    /// The bracket with an arrow when it moved since the deck was saved: "B4↑", "B3↓", "B3".
+    pub fn bracket_label(&self) -> String {
+        match self.saved_under {
+            Some(then) if then < self.bracket => format!("{}↑", self.bracket),
+            Some(then) if then > self.bracket => format!("{}↓", self.bracket),
+            _ => self.bracket.to_string(),
         }
     }
 
@@ -388,6 +424,14 @@ pub fn analyze(deck: &Deck, ctx: &Context) -> Analysis {
     let pl_combos: Vec<edhpl::Combo> = included.iter().map(|c| edhpl_combo(c)).collect();
     let power = edhpl::power_level(&pl_cards);
     let bracket = edhpl::bracket(&pl_cards, &pl_combos, power.level, ctx.system);
+    let saved_under = saved_under(deck, ctx.system).map(|then| {
+        let cards: Vec<edhpl::DeckCard> = entries
+            .iter()
+            .zip(&pl_cards)
+            .map(|(e, c)| edhpl::DeckCard { game_changer: game_changer_under(e.card, then), ..c.clone() })
+            .collect();
+        edhpl::bracket(&cards, &pl_combos, power.level, then)
+    });
     let structure = roles::structure(&entries);
 
     let synergy = ctx.commander.map(|page| {
@@ -446,7 +490,17 @@ pub fn analyze(deck: &Deck, ctx: &Context) -> Analysis {
         sets_deck_size: entries.iter().any(|e| e.commander && sets_deck_size(e.card)),
         matches: Vec::new(),
         lands: ctx.lands,
+        saved_under,
     }
+}
+
+/// The Commander Brackets in force when `deck` was saved, if that isn't `system`. A deck from
+/// before the brackets counts as saved under the first ones: they are what it was scored under
+/// before the next came. Without a save date (a local list), `None`.
+pub fn saved_under(deck: &Deck, system: System) -> Option<System> {
+    let date = deck.meta.savedate.as_deref()?;
+    let then = System::in_force_on(date).unwrap_or(System::ALL[0]);
+    (then != system).then_some(then)
 }
 
 #[cfg(test)]
@@ -578,6 +632,35 @@ mod tests {
                 "scores changed: bump SCORER_VERSION and pin the new score: {s:?}"
             );
         }
+    }
+
+    #[test]
+    fn a_deck_counts_as_saved_under_the_brackets_then_in_force() {
+        let saved = |date: Option<&str>, system| {
+            let deck = Deck {
+                meta: edh_data::deck::DeckMeta { savedate: date.map(String::from), ..Default::default() },
+                ..Default::default()
+            };
+            saved_under(&deck, system)
+        };
+        assert_eq!(saved(Some("2026-05-31"), System::Dec2026), Some(System::Feb2026));
+        assert_eq!(
+            saved(Some("2024-11-14"), System::Dec2026),
+            Some(System::Feb2026),
+            "older decks: the first brackets"
+        );
+        assert_eq!(saved(Some("2026-12-20"), System::Dec2026), None, "saved under the brackets it's scored under");
+        assert_eq!(saved(Some("2026-12-20"), System::Feb2026), Some(System::Dec2026), "and the other way round");
+        assert_eq!(saved(None, System::Dec2026), None, "a local list has no date to go by");
+    }
+
+    #[test]
+    fn a_moved_bracket_shows_an_arrow_and_an_unmoved_one_none() {
+        let score =
+            |then: Option<u8>| Score { bracket: Bracket(4), saved_under: then.map(Bracket), ..Default::default() };
+        assert_eq!(score(Some(3)).bracket_label(), "B4↑");
+        assert_eq!(score(Some(5)).bracket_label(), "B4↓");
+        assert_eq!(score(None).bracket_label(), "B4");
     }
 
     #[test]

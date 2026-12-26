@@ -8,7 +8,7 @@ use anyhow::Result;
 
 use edh_goldfish::ManaReport;
 
-use crate::analysis::{Analysis, level_label};
+use crate::analysis::{Analysis, Score, level_label};
 use crate::filters::CountColumn;
 use crate::rank::{RankMode, Ranked, Target};
 use crate::scout::Entry;
@@ -99,7 +99,13 @@ pub fn write_report(dir: &Path, input: &ReportInput) -> Result<PathBuf> {
          Synergy is the average EDHREC synergy of the deck's cards with this commander.\n"
     )?;
     let system = input.target.system;
-    writeln!(md, "Bracket names and rules: [{}]({}).\n", system.title(), system.source())?;
+    writeln!(
+        md,
+        "Bracket names and rules: [{}]({}). ↑/↓ after a bracket: higher/lower than under the brackets in \
+         force when the deck was saved.\n",
+        system.title(),
+        system.source()
+    )?;
     let commanders_of = |d: &Deck| d.commanders.iter().map(|c| front_face(c)).collect::<Vec<_>>().join(" + ");
     let shown: Vec<&Ranked> = input.ranking.iter().take(input.limit).collect();
     let analyses: Vec<Analysis> = shown.iter().map(|r| (input.analyze)(r.index)).collect();
@@ -132,7 +138,7 @@ pub fn write_report(dir: &Path, input: &ReportInput) -> Result<PathBuf> {
             n = pos + 1,
             fit = if r.fits { "✓" } else { "✗" },
             pl = a.power.label(),
-            b = Bracket(a.bracket.bracket),
+            b = Score::of(a).bracket_label(),
             salt = fmt_opt(a.salt, 0),
             st = a.structure.score * 100.0,
             syn = fmt_opt(a.synergy.as_ref().map(|s| s.average * 100.0), 1),
@@ -178,6 +184,9 @@ pub fn write_report(dir: &Path, input: &ReportInput) -> Result<PathBuf> {
         let reasons = a.bracket.reasons();
         if !reasons.is_empty() {
             writeln!(md, "- Floor raised by: {}", reasons.join(", "))?;
+        }
+        if let Some(note) = a.saved_under_note(deck.meta.savedate.as_deref()) {
+            writeln!(md, "- Bracket {note}")?;
         }
         if !a.bracket.game_changers.is_empty() {
             writeln!(md, "- Game Changers: {}", a.bracket.game_changers.join(", "))?;

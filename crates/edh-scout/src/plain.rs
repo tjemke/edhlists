@@ -60,7 +60,7 @@ pub fn ranked_table(
     for (pos, r) in ranking.iter().take(top).enumerate() {
         let Entry { deck, score: s, matches } = &decks[r.index];
         let dim = |c: Cell| if r.fits { c } else { c.fg(Color::DarkGrey) };
-        let b = s.bracket.to_string();
+        let b = s.bracket_label();
         let mut row = vec![
             dim(Cell::new(if favorites.contains(&deck.id) {
                 format!("★ {}", pos + 1)
@@ -106,7 +106,8 @@ pub fn ranked_table(
 
 pub fn legend(target: &Target, mode: RankMode) -> String {
     format!(
-        "Ranked by {} · target {}, favorites (★) first. Power and bracket follow EDHPowerLevel; {} Grey \
+        "Ranked by {} · target {}, favorites (★) first. Power and bracket follow EDHPowerLevel; {} \
+         ↑/↓ after a bracket: higher/lower than under the brackets in force when the deck was saved. Grey \
          rows are outside the target. Power*: the power level with each land worth the commander's average land (over \
          its stored decks, or EDHREC's average deck), so what the mana base cost doesn't count. \
          Salt: EDHREC deck salt (lower is friendlier). Structure: closeness to a 36 land / 10 ramp / 10 draw / \

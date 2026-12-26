@@ -11,7 +11,7 @@ use std::sync::mpsc::Sender;
 
 use edh_data::cards::{Card, CardDb};
 use edh_data::combos::ComboDb;
-use edh_data::deck::{Deck, DeckMeta};
+use edh_data::deck::{Bracket, Deck, DeckMeta};
 use edh_data::forge::ForgeDb;
 use edh_store::DeckStore;
 use ratatui::Terminal;
@@ -70,6 +70,12 @@ impl World {
                 card("Jace Beleren", "Legendary Planeswalker — Jace"),
                 engine("Swamp Doubler"),
                 engine("Swamp Tripler"),
+                // A fast-mana Game Changer: fine in bracket 3 before December 2026, not since.
+                Card {
+                    game_changer: true,
+                    game_changer_category: Some(edh_brackets::GameChangerCategory::FastMana),
+                    ..card("Mana Vault", "Artifact")
+                },
             ]),
             combos: ComboDb::empty(),
             dir: tempfile::tempdir().unwrap(),
@@ -120,6 +126,7 @@ fn scored_with(id: &str, power: f64, commander: &str, cards: &[&str]) -> (Deck, 
             structure: 0.8,
             synergy: None,
             salt: Some(30.0),
+            saved_under: None,
         },
     )
 }
@@ -842,6 +849,45 @@ fn the_list_and_details_show_what_a_deck_scores_with_its_commanders_average_land
     assert!(
         with_duals.contains("EDHREC's average deck"),
         "the details should say where the average comes from: {with_duals}"
+    );
+}
+
+#[test]
+fn a_deck_whose_bracket_moved_since_it_was_saved_is_marked_and_says_why() {
+    let w = World::new();
+    let deck = |id: &str, saved: &str, then: Option<u8>| {
+        // Duals for a power level within brackets 2–3, so the rules alone set the bracket.
+        let cards = ["Mana Vault", "Tropical Island", "Bayou", "Savannah", "Taiga", "Grizzly Bears"];
+        let (mut deck, mut score) = scored_with(id, 6.0, "Alpha One", &cards);
+        deck.meta.savedate = Some(saved.into());
+        (score.bracket, score.floor, score.saved_under) = (Bracket(4), Bracket(4), then.map(Bracket));
+        (deck, score)
+    };
+    let decks = vec![deck("before", "2026-05-01", Some(3)), deck("since", "2026-12-20", None)];
+    let mut b = Browser::build(&w, decks, false, false, &[]);
+    let text = b.text(240, 30);
+    let list: Vec<&str> = text.iter().filter_map(|l| l.split('│').nth(1)).collect();
+    assert_eq!(list.iter().filter(|l| l.contains(" B4")).count(), 2, "both decks are listed at B4: {list:#?}");
+    assert_eq!(list.iter().filter(|l| l.contains("B4↑")).count(), 1, "only the one saved before is marked: {list:#?}");
+
+    while b.selected().as_deref() != Some("before") {
+        b.press("j");
+    }
+    b.app.refresh_details();
+    let details = b.text(240, 60);
+    let note = details.iter().find(|l| l.contains("saved under")).unwrap_or_else(|| panic!("no note: {details:#?}"));
+    assert!(
+        note.contains("was B3 Upgraded under the Feb 2026 brackets") && note.contains("2026-05-01"),
+        "the details should say what it was, under which brackets and when: {note}"
+    );
+    b.press("home");
+    while b.selected().as_deref() != Some("since") {
+        b.press("j");
+    }
+    b.app.refresh_details();
+    assert!(
+        !b.text(240, 60).iter().any(|l| l.contains("saved under")),
+        "a deck saved under the current brackets has nothing to explain"
     );
 }
 

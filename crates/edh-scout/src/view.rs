@@ -90,6 +90,11 @@ const LABEL_WIDTH: usize = 11;
 /// Marks the start of each entry in a multi-entry field, so wrapped entries stay apart.
 const BULLET: &str = "• ";
 
+/// What a deck's bracket was under the brackets it was saved under, when it moved since.
+fn saved_under_line(a: &Analysis, deck: &Deck) -> Option<String> {
+    a.saved_under_note(deck.meta.savedate.as_deref())
+}
+
 /// EDHREC's bracket for a deck, saying which brackets it's in when that isn't `system`:
 /// "EDHREC says B4", "EDHREC says B4 (Dec 2026)".
 pub fn edhrec_says(b: Bracket, system: System) -> String {
@@ -211,6 +216,9 @@ pub fn detail_lines(
             label(""),
             Span::styled(format!("floor from {}", reasons.join(", ")), Style::new().fg(OK)),
         ]));
+    }
+    if let Some(line) = saved_under_line(a, deck) {
+        out.push(Line::from(vec![label(""), Span::styled(line, Style::new().fg(ACCENT))]));
     }
     out.push(Line::from(vec![
         label(""),

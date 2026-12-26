@@ -35,7 +35,7 @@ mod store;
 pub use store::{DeckStore, Imported, Retired};
 
 /// The schema this code reads and writes (`PRAGMA user_version`).
-pub const SCHEMA: i64 = 3;
+pub const SCHEMA: i64 = 4;
 
 /// Each step brings the schema from version `i` to `i + 1`.
 const MIGRATIONS: &[&str] = &[
@@ -73,6 +73,11 @@ const MIGRATIONS: &[&str] = &[
         added       INTEGER NOT NULL    -- when it was marked, in seconds since 1970
     ) WITHOUT ROWID;
 ",
+    // Earlier versions open the database as it is and leave this column empty.
+    "
+    ALTER TABLE score ADD COLUMN saved_under INTEGER;  -- the bracket under the brackets in force
+                                                       -- when the deck was saved, if different
+",
 ];
 
 /// How long a run waits for another one's write before giving up.
@@ -94,6 +99,9 @@ pub struct StoredScore {
     pub floor: u8,
     pub structure: f64,
     pub synergy: Option<f64>,
+    /// The bracket under the Commander Brackets in force when the deck was saved, where that
+    /// isn't the system it was scored under and the bracket differs.
+    pub saved_under: Option<u8>,
 }
 
 pub struct DeckDb {
@@ -329,7 +337,8 @@ impl DeckDb {
     pub fn scores(&self, ids: &[&str]) -> Result<Vec<Option<StoredScore>>> {
         self.by_ids(
             ids,
-            "SELECT w.pos, s.epoch, s.synergy_src, s.power, s.bracket, s.floor, s.structure, s.synergy
+            "SELECT w.pos, s.epoch, s.synergy_src, s.power, s.bracket, s.floor, s.structure, s.synergy,
+                    s.saved_under
              FROM temp.wanted w JOIN score s ON s.id = w.id",
             |r| {
                 Ok(StoredScore {
@@ -340,6 +349,7 @@ impl DeckDb {
                     floor: r.get(5)?,
                     structure: r.get(6)?,
                     synergy: r.get(7)?,
+                    saved_under: r.get(8)?,
                 })
             },
         )
@@ -351,11 +361,13 @@ impl DeckDb {
         let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
         {
             let mut ins = tx.prepare_cached(
-                "INSERT OR REPLACE INTO score (id, epoch, synergy_src, power, bracket, floor, structure, synergy)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                "INSERT OR REPLACE INTO score (id, epoch, synergy_src, power, bracket, floor, structure, synergy,
+                                               saved_under)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
             )?;
             for (id, s) in scores {
-                ins.execute(params![id, s.epoch, s.synergy_src, s.power, s.bracket, s.floor, s.structure, s.synergy])?;
+                let row = (s.epoch, s.synergy_src, s.power, s.bracket, s.floor, s.structure, s.synergy, s.saved_under);
+                ins.execute(params![id, row.0, row.1, row.2, row.3, row.4, row.5, row.6, row.7])?;
             }
         }
         tx.commit()?;
@@ -532,8 +544,16 @@ mod tests {
             1,
         )
         .unwrap();
-        let s =
-            StoredScore { epoch: 7, synergy_src: 3, power: 6.25, bracket: 3, floor: 2, structure: 0.9, synergy: None };
+        let s = StoredScore {
+            epoch: 7,
+            synergy_src: 3,
+            power: 6.25,
+            bracket: 3,
+            floor: 2,
+            structure: 0.9,
+            synergy: None,
+            saved_under: Some(2),
+        };
         db.put_scores(&[("aaa", s), ("bbb", StoredScore { synergy: Some(0.1), ..s })]).unwrap();
         let got = db.scores(&["bbb", "zzz", "aaa"]).unwrap();
         assert_eq!(got, vec![Some(StoredScore { synergy: Some(0.1), ..s }), None, Some(s)]);
@@ -564,6 +584,32 @@ mod tests {
         db.put(&deck("aaa", "Jodah, the Unifier", "Swords to Plowshares"), "{}", 2).unwrap();
         db.set_favorite("bbb", false).unwrap();
         assert_eq!(db.favorites().unwrap(), vec!["aaa"]);
+    }
+
+    #[test]
+    fn schema_3_gains_saved_under_and_earlier_versions_can_still_write_scores() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("d.sqlite");
+        {
+            let conn = Connection::open(&path).unwrap();
+            for step in &MIGRATIONS[..3] {
+                conn.execute_batch(step).unwrap();
+            }
+            conn.pragma_update(None, "user_version", 3).unwrap();
+            conn.execute("INSERT INTO score VALUES ('kept', 1, 1, 6.0, 3, 2, 0.5, NULL)", []).unwrap();
+        }
+        let db = DeckDb::open(&path).unwrap();
+        let kept = db.scores(&["kept"]).unwrap()[0].expect("the score survives the migration");
+        assert_eq!((kept.bracket, kept.saved_under), (3, None));
+        // What 0.3.x writes, without the new column, still goes in once it's there.
+        let conn = Connection::open(&path).unwrap();
+        conn.execute(
+            "INSERT OR REPLACE INTO score (id, epoch, synergy_src, power, bracket, floor, structure, synergy)
+             VALUES ('old', 1, 1, 6.0, 3, 2, 0.5, NULL)",
+            [],
+        )
+        .expect("an earlier version can write scores after upgrading");
+        assert_eq!(db.scores(&["old"]).unwrap()[0].and_then(|s| s.saved_under), None);
     }
 
     #[test]
@@ -621,8 +667,16 @@ mod tests {
         let path = dir.path().join("d.sqlite");
         DeckDb::open(&path).unwrap();
         let (runs, decks) = (4, 60);
-        let s =
-            StoredScore { epoch: 1, synergy_src: 1, power: 5.0, bracket: 3, floor: 2, structure: 0.5, synergy: None };
+        let s = StoredScore {
+            epoch: 1,
+            synergy_src: 1,
+            power: 5.0,
+            bracket: 3,
+            floor: 2,
+            structure: 0.5,
+            synergy: None,
+            saved_under: None,
+        };
         at_once(&path, runs, |run, db| {
             for n in 0..decks {
                 let id = format!("r{run}d{n}");

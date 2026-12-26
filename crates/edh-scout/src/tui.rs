@@ -512,6 +512,10 @@ impl<'a> App<'a> {
         // `#` has room for 3 digits, and grows only once the positions on screen need more.
         let num_w = number_width(self.visible[offset..end].iter().map(|(pos, _)| pos + 1));
         headers[1] = format!("{:>num_w$}", "#");
+        // "B4", with room for an arrow ("B4↑") only while a deck on screen moved since it was saved,
+        // so the list keeps fitting narrow terminals otherwise.
+        let moved = self.visible[offset..end].iter().any(|(_, r)| self.pool.decks[r.index].score.saved_under.is_some());
+        let bracket_w: u16 = if moved { 3 } else { 2 };
         // Each count column's header in its filter's colour, as in the details and the decklist.
         let header = Row::new(headers.into_iter().enumerate().map(|(i, h)| {
             let count = i.checked_sub(first_count).and_then(|c| counts.get(c));
@@ -538,7 +542,7 @@ impl<'a> App<'a> {
                         .style(Style::new().fg(power_color(&self.settings.target, s.power)).bold()),
                     Cell::from(format!("{:>6}", s.power_star_label()))
                         .style(Style::new().fg(s.power_star.map_or(DIM, |p| power_color(&self.settings.target, p)))),
-                    Cell::from(s.bracket.to_string()).style(Style::new().fg(if r.fits { GOOD } else { BAD })),
+                    Cell::from(s.bracket_label()).style(Style::new().fg(if r.fits { GOOD } else { BAD })),
                     Cell::from(s.salt.map(|s| format!("{s:>4.0}")).unwrap_or("   –".into()))
                         .style(Style::new().fg(score_color(r.scores.salt))),
                     Cell::from(format!("{:>5.0}%", s.structure * 100.0))
@@ -569,7 +573,7 @@ impl<'a> App<'a> {
             Constraint::Length(num_w as u16),
             Constraint::Length(5),
             Constraint::Length(6),
-            Constraint::Length(2),
+            Constraint::Length(bracket_w),
             Constraint::Length(4),
             Constraint::Length(6),
             Constraint::Length(5),

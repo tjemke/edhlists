@@ -344,6 +344,12 @@ latest brackets, no longer what the owner declared. edh-scout uses it to pick de
 shows it as `EDHREC says B4`; scoring under `2026-02-09`, it leaves it out of the picking.
 EDHREC's combo votes were cast under the earlier brackets and say so (`voted B4-5 (Feb 2026)`).
 
+A deck saved under other brackets than it is scored with (all decks saved before December 14,
+2026, scored under the latest) is marked when its bracket moved: `B4↑` in the list, and the
+details and `report.md` say what it was (`was B3 Upgraded under the Feb 2026 brackets it was saved
+under (2026-05-31), floor from 1 late 2-card combo(s)`). Of 24.4k stored decks, the December 2026
+update moved 7.8% (1,820 up, 83 down); each 2025–26 revision before it moved under 0.5%.
+
 **Ranking.** Every ranking puts decks in the target first, then the rest. `--rank fit` (default)
 sorts by how close the power level is to the middle of the band: 100% at the middle, 50% at the
 edges, 0% one point outside (shown as "fit" next to the power bar). `power` sorts by power level,
