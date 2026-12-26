@@ -209,7 +209,7 @@ impl<'a> Browser<'a> {
         if stored {
             let store = world.store();
             let favorites = store.db().favorites().unwrap();
-            pool = pool.with_store(store, 1).with_favorites(favorites);
+            pool = pool.with_store(store).with_favorites(favorites);
         }
         // Every commander is registered, as a search does. Alpha One's average deck, as EDHREC has
         // it, runs basics only, so a land is worth a basic's 2; the others have none.

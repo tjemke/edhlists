@@ -588,8 +588,8 @@ pub struct Scorer<'a> {
     commanders: RwLock<Commanders>,
     /// `-T` card filters: decks failing one are left out.
     filters: Vec<CompiledFilter>,
-    /// Where scores are remembered, and the epoch they must match (see [`crate::analysis::score_epoch`]).
-    store: Option<(DeckStore, i64)>,
+    /// Where scores are remembered.
+    store: Option<DeckStore>,
     /// What `Power*` prices lands against.
     lands: LandChoice,
     /// With [`LandChoice::Precon`]: the precons' average land, per colour identity (WUBRG order).
@@ -628,7 +628,7 @@ impl Scorer<'_> {
             LandChoice::Stored => 1,
             LandChoice::Edhrec | LandChoice::Precon => usize::MAX,
         };
-        let stored = self.store.as_ref().and_then(|(store, _)| {
+        let stored = self.store.as_ref().and_then(|store| {
             let n = store.db().count_for(slug).ok().filter(|&n| n >= min)?;
             let decks = store.db().recent_cards(slug, LAND_BASE_MAX_DECKS).ok()?;
             let per_land =
@@ -663,14 +663,20 @@ impl Scorer<'_> {
     /// The scores the deck database has for these decks, in order.
     fn kept_scores(&self, decks: &[Deck]) -> Vec<Option<StoredScore>> {
         let none = || vec![None; decks.len()];
-        let Some((store, _)) = &self.store else { return none() };
+        let Some(store) = &self.store else { return none() };
         let ids: Vec<&str> = decks.iter().map(|d| d.id.as_str()).collect();
         store.db().scores(&ids).unwrap_or_else(|_| none())
     }
 
+    /// What a kept score must have been worked out against to be reused: this scorer, these card
+    /// and combo databases, and these brackets (see [`analysis::score_epoch`]).
+    fn epoch(&self) -> i64 {
+        analysis::score_epoch(self.cards, self.combos, self.system)
+    }
+
     /// Was `kept` scored against what `deck` would be scored against now?
     fn current(&self, deck: &Deck, kept: &StoredScore) -> bool {
-        self.store.as_ref().is_some_and(|(_, epoch)| kept.epoch == *epoch) && kept.synergy_src == self.synergy_src(deck)
+        self.store.is_some() && kept.epoch == self.epoch() && kept.synergy_src == self.synergy_src(deck)
     }
 
     /// Score decks on the thread pool, in order, reusing the kept scores that are still current
@@ -683,7 +689,7 @@ impl Scorer<'_> {
         let scored: Vec<(Scored, Fresh)> = decks.par_iter().zip(kept).map(|(d, k)| self.score(d, k)).collect();
         let fresh: Vec<(&str, StoredScore)> =
             decks.iter().zip(&scored).filter_map(|(d, (_, f))| f.map(|f| (d.id.as_str(), f))).collect();
-        if let (Some((store, _)), false) = (&self.store, fresh.is_empty()) {
+        if let (Some(store), false) = (&self.store, fresh.is_empty()) {
             // A score that can't be kept is just worked out again next time.
             let _ = store.db().put_scores(&fresh);
         }
@@ -705,8 +711,8 @@ impl Scorer<'_> {
             return (Some((s, matches)), None);
         }
         let s = Score::of(&self.with_context(deck, |ctx| analyze(deck, ctx)));
-        let fresh = self.store.as_ref().map(|(_, epoch)| StoredScore {
-            epoch: *epoch,
+        let fresh = self.store.as_ref().map(|_| StoredScore {
+            epoch: self.epoch(),
             synergy_src: self.synergy_src(deck),
             power: s.power,
             bracket: s.bracket.0,
@@ -802,8 +808,7 @@ impl<'a> Pool<'a> {
         self
     }
 
-    /// Score brackets under `system` (set before scoring; [`System::LATEST`] otherwise). The
-    /// epoch given to [`Pool::with_store`] must be for the same system.
+    /// Score brackets under `system` (set before scoring; [`System::LATEST`] otherwise).
     pub fn with_system(mut self, system: System) -> Self {
         self.scorer_mut().system = system;
         self
@@ -814,9 +819,10 @@ impl<'a> Pool<'a> {
         self.scorer.system
     }
 
-    /// Remember scores in the deck database, and reuse those still valid for `epoch`.
-    pub fn with_store(mut self, store: DeckStore, epoch: i64) -> Self {
-        self.scorer_mut().store = Some((store, epoch));
+    /// Remember scores in the deck database, and reuse those still current (see
+    /// [`Scorer::epoch`]).
+    pub fn with_store(mut self, store: DeckStore) -> Self {
+        self.scorer_mut().store = Some(store);
         self
     }
 
@@ -871,7 +877,7 @@ impl<'a> Pool<'a> {
     /// Mark the pool's deck `i` as a favorite, or clear the mark, in the deck database too.
     /// Returns whether it is a favorite now.
     pub fn toggle_favorite(&mut self, i: usize) -> Result<bool> {
-        let Some((store, _)) = &self.scorer.store else { bail!("only decks from the deck database can be favorites") };
+        let Some(store) = &self.scorer.store else { bail!("only decks from the deck database can be favorites") };
         let id = &self.decks[i].deck.id;
         let now = !self.favorites.contains(id);
         store.db().set_favorite(id, now)?;
@@ -1286,9 +1292,10 @@ mod tests {
             cards: [("Grizzly Bears".to_string(), 1)].into(),
             ..Default::default()
         };
-        let pool = |epoch: i64, synergy: Option<f64>| {
-            let mut p =
-                Pool::new(&cards, &combos, HashMap::new(), PoolStats::default()).with_store(store.clone(), epoch);
+        let pool = |system: System, synergy: Option<f64>| {
+            let mut p = Pool::new(&cards, &combos, HashMap::new(), PoolStats::default())
+                .with_system(system)
+                .with_store(store.clone());
             if let Some(syn) = synergy {
                 let page = CommanderPage {
                     cards: HashMap::from([(
@@ -1302,18 +1309,25 @@ mod tests {
             p.add(deck.clone());
             p.decks[0].score
         };
-        let first = pool(1, None);
+        let (latest, previous) = (System::Dec2026, System::Feb2026);
+        let epoch = |system| crate::analysis::score_epoch(&cards, &combos, system);
+        let first = pool(latest, None);
         let kept = store.db().scores(&["abc"]).unwrap()[0].unwrap();
-        assert_eq!((kept.epoch, kept.power), (1, first.power));
+        assert_eq!((kept.epoch, kept.power), (epoch(latest), first.power));
         // Plant a marker to tell a remembered score from a recomputed one.
         store.db().put_scores(&[("abc", StoredScore { power: 9.99, ..kept })]).unwrap();
-        assert_eq!(pool(1, None).power, 9.99);
-        // A new epoch (a card database update, a scorer change) works it out again, and keeps it.
-        assert_eq!(pool(2, None).power, first.power);
-        assert_eq!(store.db().scores(&["abc"]).unwrap()[0].unwrap().epoch, 2);
-        // So does new commander data, which synergy depends on.
-        store.db().put_scores(&[("abc", StoredScore { power: 9.99, epoch: 2, ..kept })]).unwrap();
-        let with_page = pool(2, Some(0.4));
+        assert_eq!(pool(latest, None).power, 9.99);
+        // Another epoch (a card database update, a scorer change) works it out again, and keeps it.
+        store.db().put_scores(&[("abc", StoredScore { power: 9.99, epoch: epoch(latest) + 2, ..kept })]).unwrap();
+        assert_eq!(pool(latest, None).power, first.power);
+        assert_eq!(store.db().scores(&["abc"]).unwrap()[0].unwrap().epoch, epoch(latest));
+        // So do other brackets, which the pool works the epoch out with.
+        store.db().put_scores(&[("abc", StoredScore { power: 9.99, ..kept })]).unwrap();
+        assert_eq!(pool(previous, None).power, first.power);
+        assert_eq!(store.db().scores(&["abc"]).unwrap()[0].unwrap().epoch, epoch(previous));
+        // And new commander data, which synergy depends on.
+        store.db().put_scores(&[("abc", StoredScore { power: 9.99, epoch: epoch(previous), ..kept })]).unwrap();
+        let with_page = pool(previous, Some(0.4));
         assert_eq!((with_page.power, with_page.synergy), (first.power, Some(0.4)));
     }
 
@@ -1349,7 +1363,7 @@ mod tests {
         // EDHREC's average deck runs basics only.
         let sources = || CommanderSources { average_deck: Some(vec![("Forest".into(), 36)]), ..Default::default() };
         let score = || {
-            let mut p = Pool::new(&cards, &combos, HashMap::new(), PoolStats::default()).with_store(store.clone(), 1);
+            let mut p = Pool::new(&cards, &combos, HashMap::new(), PoolStats::default()).with_store(store.clone());
             p.add_commander("alpha-one", sources());
             p.add(duals.clone());
             (p.decks[0].score, p.lands_for(&duals))
@@ -1427,7 +1441,7 @@ mod tests {
         };
         let lands_for = |lands: LandChoice, precons: Option<&PreconDb>| {
             let mut p = Pool::new(&cards, &combos, HashMap::new(), PoolStats::default())
-                .with_store(store.clone(), 1)
+                .with_store(store.clone())
                 .with_lands(lands, precons);
             p.add_commander("alpha-one", sources(lands));
             p.lands_for(&deck("x", "Forest")).map(|b| b.from)
@@ -1439,7 +1453,7 @@ mod tests {
         assert_eq!(lands_for(LandChoice::Precon, None), None, "precons without their database: no Power*");
         let per = |lands, precons| {
             let mut p = Pool::new(&cards, &combos, HashMap::new(), PoolStats::default())
-                .with_store(store.clone(), 1)
+                .with_store(store.clone())
                 .with_lands(lands, precons);
             p.add_commander("alpha-one", sources(lands));
             p.lands_for(&deck("x", "Forest")).unwrap().per_land
@@ -1505,7 +1519,7 @@ mod tests {
             saved_under: None,
         };
         store.db().put_scores(&[("d1", old(5.0)), ("d3", old(7.0))]).unwrap();
-        let pool = || Pool::new(&cards, &combos, HashMap::new(), PoolStats::default()).with_store(store.clone(), 2);
+        let pool = || Pool::new(&cards, &combos, HashMap::new(), PoolStats::default()).with_store(store.clone());
         let mut p = pool();
         let rest = p.add_stored(decks(4), Some(Duration::ZERO), &by_power);
         assert!(p.decks.is_empty());
@@ -1514,7 +1528,8 @@ mod tests {
         // Without a budget everything is scored before returning, and the scores are kept.
         let rest = pool().add_stored(decks(4), None, &by_power);
         assert!(rest.is_empty());
-        assert!(store.db().scores(&["d0", "d3"]).unwrap().iter().all(|s| s.is_some_and(|s| s.epoch == 2)));
+        let epoch = crate::analysis::score_epoch(&cards, &combos, System::LATEST);
+        assert!(store.db().scores(&["d0", "d3"]).unwrap().iter().all(|s| s.is_some_and(|s| s.epoch == epoch)));
         // Next time they're all current: in at once, whatever the budget.
         let mut p = pool();
         assert!(p.add_stored(decks(4), Some(Duration::ZERO), &by_power).is_empty());
@@ -1616,7 +1631,7 @@ mod tests {
         let pool = |store: Option<&DeckStore>| {
             let p = Pool::new(&cards, &combos, HashMap::new(), PoolStats::default());
             let mut p = match store {
-                Some(s) => p.with_store(s.clone(), 1).with_favorites(s.db().favorites().unwrap()),
+                Some(s) => p.with_store(s.clone()).with_favorites(s.db().favorites().unwrap()),
                 None => p,
             };
             p.add_many(decks(3));

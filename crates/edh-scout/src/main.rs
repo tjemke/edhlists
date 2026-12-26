@@ -18,7 +18,7 @@ use edh_data::progress::{Lines, Progress};
 use edh_data::sync::{SyncWhat, ensure_databases, sync};
 use edh_data::tags::TagIndex;
 use edh_data::text::{commander_slug, front_face, since_date, slugify};
-use edh_scout::analysis::{LandChoice, score_epoch};
+use edh_scout::analysis::LandChoice;
 use edh_scout::config::{Config, PaneLayout, SearchConfig};
 use edh_scout::export::{self, ExportFormat, ReportInput};
 use edh_scout::filters::{self, CardFilter, CompiledFilter, CountColumn, Filter};
@@ -657,7 +657,7 @@ fn start_single<'a>(
     let mut pool = Pool::new(cards, combos, salt, stats)
         .with_system(target.system)
         .with_filters(card_filters)
-        .with_store(store.clone(), score_epoch(cards, combos, target.system))
+        .with_store(store.clone())
         .with_lands(lands.choice, lands.precons.as_ref())
         .with_favorites(store.db().favorites().context("reading the favorites")?);
     pool.add_commander(&slug, sources);
@@ -840,7 +840,7 @@ fn start_search<'a>(
     let pool = Pool::new(cards, combos, salt, stats)
         .with_system(target.system)
         .with_filters(card_filters)
-        .with_store(store.clone(), score_epoch(cards, combos, target.system))
+        .with_store(store.clone())
         .with_lands(lands.choice, lands.precons.as_ref())
         .with_favorites(store.db().favorites().context("reading the favorites")?);
     let fetcher =
@@ -893,7 +893,7 @@ fn run_favorites(http: &Arc<Http>, paths: &Paths, config: &Config, args: Favorit
     let stats = PoolStats { commanders_total: groups.len(), ..Default::default() };
     let pool = Pool::new(&cards, &combos, salt, stats)
         .with_system(target.system)
-        .with_store(store.clone(), score_epoch(&cards, &combos, target.system))
+        .with_store(store.clone())
         .with_lands(lands.choice, lands.precons.as_ref())
         .with_favorites(ids);
     let commanders = groups.len();
@@ -1110,9 +1110,7 @@ fn run_check(http: &Http, paths: &Paths, config: &Config, args: CheckArgs) -> Re
         .with_lands(lands.choice, lands.precons.as_ref());
     if let Some(store) = &store {
         // Its score is kept with it, and `*` can mark it as a favorite.
-        pool = pool
-            .with_store(store.clone(), score_epoch(&cards, &combos, target.system))
-            .with_favorites(store.db().favorites().context("reading the favorites")?);
+        pool = pool.with_store(store.clone()).with_favorites(store.db().favorites().context("reading the favorites")?);
     }
     if let Some(slug) = &slug {
         status.step("loading EDHREC's synergy and combo votes");
