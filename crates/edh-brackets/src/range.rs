@@ -1,13 +1,23 @@
-//! Bracket numbers, and ranges of them.
+//! Bracket numbers, and ranges of them, the same in every [`crate::System`].
 
 use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-/// A Commander bracket, 1 (Exhibition) to 5 (cEDH). Shown as "B3"; stored as the number.
+/// A Commander bracket, 1 to 5. Shown as "B3"; stored as the number. Every [`crate::System`] has
+/// five, so the number alone doesn't say what the bracket means: [`crate::System::label`] does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct Bracket(pub u8);
+
+impl Bracket {
+    pub const ALL: [Bracket; 5] = [Bracket(1), Bracket(2), Bracket(3), Bracket(4), Bracket(5)];
+
+    /// 0 for bracket 1; `None` outside 1 to 5.
+    pub(crate) fn index(self) -> Option<usize> {
+        (1..=5).contains(&self.0).then(|| usize::from(self.0) - 1)
+    }
+}
 
 /// The lowest bracket.
 impl Default for Bracket {
@@ -22,7 +32,7 @@ impl fmt::Display for Bracket {
     }
 }
 
-/// Something typed that doesn't name a bracket or a range of them.
+/// Something typed that doesn't name a bracket, range or system.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ParseError(pub String);
 

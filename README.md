@@ -399,7 +399,7 @@ The test suite is offline: EDHREC payloads, deck fixtures and golden values live
 ```
 crates/
   edhpl/        EDHPowerLevel's power level + bracket, ported from the site (see its README)
-  edh-brackets/ Commander bracket numbers and ranges
+  edh-brackets/ Wizards' Commander Brackets per revision: names, rules, Game Changers
   edh-data/     polite cached HTTP, Scryfall/Spellbook databases and sync, EDHREC readers, decks
   edh-query/    Scryfall-style card search (`t:`, `o:`, `otag:`, …), evaluated offline
   edh-goldfish/ the mana goldfish: how a deck's mana develops when nobody interacts

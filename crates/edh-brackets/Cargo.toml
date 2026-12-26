@@ -1,6 +1,6 @@
 [package]
 name = "edh-brackets"
-description = "Commander bracket numbers and ranges"
+description = "Wizards of the Coast's Commander Brackets, one definition per revision of the system"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
