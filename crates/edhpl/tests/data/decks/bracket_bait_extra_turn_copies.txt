@@ -1,0 +1,13 @@
+// Not a real deck: one extra-turn card and two spell copiers (Dec 2026: B4). The graveyard
+// recursion doesn't count: Temporal Mastery isn't on the site's recurring list.
+Commander
+1 Kenrith, the Returned King
+
+Deck
+1 Temporal Mastery
+1 Twincast
+1 Reverberate
+1 Regrowth
+1 Archaeomancer
+5 Island
+5 Forest

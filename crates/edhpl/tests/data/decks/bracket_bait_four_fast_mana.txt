@@ -1,0 +1,11 @@
+// Not a real deck: four fast-mana Game Changers (Dec 2026: B5; 2025: B4).
+Commander
+1 Kenrith, the Returned King
+
+Deck
+1 Chrome Mox
+1 Mox Diamond
+1 Mana Vault
+1 Ancient Tomb
+5 Island
+5 Swamp

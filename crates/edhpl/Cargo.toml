@@ -7,6 +7,7 @@ publish.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+edh-brackets.workspace = true
 percent-encoding.workspace = true
 regex.workspace = true
 serde.workspace = true

@@ -171,7 +171,7 @@ impl Analysis {
 /// Bump when a change to scoring (here, in `roles.rs` or in `edhpl`) changes any deck's [`Score`]:
 /// scores the deck database kept from an older version are then worked out again. The
 /// `scores_are_pinned_to_the_scorer_version` test fails when a change goes unnoticed.
-pub const SCORER_VERSION: u32 = 1;
+pub const SCORER_VERSION: u32 = 2;
 
 /// What a [`Score`] depends on besides the deck itself: the scorer and the card and combo
 /// databases (prices, Game Changers, Tagger roles and combos all move with `sync`).
@@ -279,7 +279,17 @@ pub fn edhpl_card(card: &Card, quantity: u32, is_commander: bool) -> edhpl::Deck
         layout: card.layout.code().to_string(),
         type_line: card.type_line.clone(),
         oracle_text: card.oracle.clone(),
-        game_changer: card.game_changer,
+        game_changer: live_game_changer(card),
+    }
+}
+
+/// A Game Changer as current card data has it, as EDHPowerLevel reads it: with its category
+/// where Scryfall gives one.
+fn live_game_changer(card: &Card) -> edhpl::GameChanger {
+    match (card.game_changer, card.game_changer_category) {
+        (false, _) => edhpl::GameChanger::No,
+        (true, Some(c)) => edhpl::GameChanger::Category(c),
+        (true, None) => edhpl::GameChanger::Yes,
     }
 }
 
@@ -346,7 +356,8 @@ pub fn analyze(deck: &Deck, ctx: &Context) -> Analysis {
     let pl_cards: Vec<edhpl::DeckCard> = entries.iter().map(|e| edhpl_card(e.card, e.qty, e.commander)).collect();
     let pl_combos: Vec<edhpl::Combo> = included.iter().map(|c| edhpl_combo(c)).collect();
     let power = edhpl::power_level(&pl_cards);
-    let bracket = edhpl::bracket(&pl_cards, &pl_combos, power.level);
+    // As the site scored brackets before its December 2026 update, as edh-scout always has.
+    let bracket = edhpl::bracket(&pl_cards, &pl_combos, power.level, edhpl::System::Feb2026);
     let structure = roles::structure(&entries);
 
     let synergy = ctx.commander.map(|page| {
@@ -486,8 +497,9 @@ mod tests {
             card("Cultivate", 3.0, 0.4, 120, "Sorcery", "Search your library for up to two basic land cards");
         ramp.roles = edh_data::tags::Role::Ramp.into();
         ramp.tagged = true;
-        let mut gc = card("Craterhoof Behemoth", 8.0, 55.0, 900, "Creature — Beast", "Haste");
+        let mut gc = card("Mana Vault", 1.0, 55.0, 900, "Artifact", "{T}: Add {C}{C}{C}.");
         gc.game_changer = true;
+        gc.game_changer_category = Some(edhpl::GameChangerCategory::FastMana);
         let cards = CardDb::new(vec![
             card("Omnath, Locus of Mana", 3.0, 1.5, 2000, "Legendary Creature — Elemental", "Green mana doesn't empty"),
             ramp,
@@ -504,17 +516,16 @@ mod tests {
             commanders: vec!["Omnath, Locus of Mana".into()],
             cards: [
                 ("Cultivate".to_string(), 1),
-                ("Craterhoof Behemoth".to_string(), 1),
+                ("Mana Vault".to_string(), 1),
                 ("Llanowar Elves".to_string(), 1),
-                ("Time Warp".to_string(), 1),
                 ("Forest".to_string(), 30),
             ]
             .into(),
             ..Default::default()
         };
         let s = Score::of(&analyze(&deck, &ctx));
-        assert_eq!(SCORER_VERSION, 1, "update the pinned score below along with the version");
-        let pinned = (0.365_377_042_483_660_15, Bracket(4), Bracket(4), 0.066_666_666_666_666_65);
+        assert_eq!(SCORER_VERSION, 2, "update the pinned score below along with the version");
+        let pinned = (0.411_438_807_189_542_5, Bracket(3), Bracket(3), 0.066_666_666_666_666_65);
         assert!(
             (s.power - pinned.0).abs() < 1e-9
                 && s.bracket == pinned.1

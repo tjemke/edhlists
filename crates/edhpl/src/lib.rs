@@ -1,14 +1,20 @@
 //! EDHPowerLevel's Commander power level and bracket, computed locally.
 //!
 //! [edhpowerlevel.com](https://edhpowerlevel.com) has no API, but its scoring is plain client-side
-//! JavaScript. This crate ports that code (bundle `main-C1lbqCDd.js`, checked 2026-11-06).
+//! JavaScript. This crate ports that code (bundle `main-CpuLeVuN.js`, checked 2026-12-26).
 //! `reference/edhpl_reference.js` holds the same logic transcribed from the bundle, and the golden
 //! files in `tests/data/` tie the two together — see this crate's README.
 //!
 //! * [`power_level`]: each card's impact comes from its price and EDHREC popularity rank; the total
 //!   is scaled by an efficiency factor from the mana curve and read off a power curve (0-10).
-//! * [`bracket`]: the larger of a rules floor (extra turns, land denial, Game Changers, early and
-//!   late 2-card combos) and the bracket the power level maps to via the site's `bracketCurve`.
+//! * [`bracket`]: the larger of a rules floor and the bracket the power level maps to via the
+//!   site's `bracketCurve`, under either bracket [`System`]:
+//!   - [`System::Dec2026`], the site since its December 17/18, 2026 update: extra turns (at most
+//!     one, counting copy and recursion effects, plus a restricted list), mass land denial (only in
+//!     bracket 5), Game Changers (up to 3 in B3, 6 in B4), fast-mana Game Changers (none in B3, 3
+//!     in B4) and any 2-card combo (B4 and up).
+//!   - [`System::Feb2026`], the site as ported from `main-C1lbqCDd.js` (2026-11-06): extra turns,
+//!     land denial, Game Changers, and early and late 2-card combos.
 //! * [`edhpowerlevel_url`]: a link that opens a list on the site, prefilled.
 //!
 //! Inputs use the site's own data shapes ([`DeckCard`], [`Combo`]), so the JavaScript reference and
@@ -22,9 +28,10 @@ mod power;
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-pub use bracket::{BracketReport, ComboHit, bracket, classify_combos};
+pub use bracket::{BracketReport, ComboHit, bracket, classify_combos, two_card_combos};
+pub use edh_brackets::{GameChangerCategory, System};
 pub use link::edhpowerlevel_url;
 pub use power::{PowerLevel, js_to_fixed2, power_level};
 
@@ -63,7 +70,103 @@ pub struct DeckCard {
     #[serde(default)]
     pub oracle_text: Vec<String>,
     #[serde(rename = "gamechanger", default)]
-    pub game_changer: bool,
+    pub game_changer: GameChanger,
+}
+
+/// Whether a card is a Game Changer, as the site's card data says: `false`, `true`, or (since
+/// December 2026) the card's category, Scryfall's `game_changer_category` (`"fastmana"`, …).
+///
+/// Read the way the site reads it: an empty string is not a Game Changer, any other string is
+/// one (a category this crate doesn't know reads as [`GameChanger::Yes`]), and only `"fastmana"`
+/// makes a card fast mana too. Anything else (`null`, a number) is not a Game Changer. Written back
+/// as `false`, `true` or the category's id.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum GameChanger {
+    #[default]
+    No,
+    /// A Game Changer of no known category.
+    Yes,
+    Category(GameChangerCategory),
+}
+
+impl GameChanger {
+    /// What the site makes of a string in the `gamechanger` field.
+    pub fn from_site_str(s: &str) -> Self {
+        match GameChangerCategory::from_id(s) {
+            Some(c) => GameChanger::Category(c),
+            None if s.is_empty() => GameChanger::No,
+            None => GameChanger::Yes,
+        }
+    }
+    pub fn is_game_changer(&self) -> bool {
+        *self != GameChanger::No
+    }
+    pub fn category(&self) -> Option<GameChangerCategory> {
+        match self {
+            GameChanger::Category(c) => Some(*c),
+            _ => None,
+        }
+    }
+    /// A Game Changer WotC files under Permanent Fast Mana.
+    pub fn is_fast_mana(&self) -> bool {
+        self.category() == Some(GameChangerCategory::FastMana)
+    }
+}
+
+impl From<bool> for GameChanger {
+    fn from(b: bool) -> Self {
+        if b { GameChanger::Yes } else { GameChanger::No }
+    }
+}
+
+impl From<GameChangerCategory> for GameChanger {
+    fn from(c: GameChangerCategory) -> Self {
+        GameChanger::Category(c)
+    }
+}
+
+impl Serialize for GameChanger {
+    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        match self {
+            GameChanger::No => s.serialize_bool(false),
+            GameChanger::Yes => s.serialize_bool(true),
+            GameChanger::Category(c) => s.serialize_str(c.id()),
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for GameChanger {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        struct Site;
+        impl serde::de::Visitor<'_> for Site {
+            type Value = GameChanger;
+            fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.write_str("a boolean or a Game Changer category")
+            }
+            fn visit_bool<E>(self, b: bool) -> Result<GameChanger, E> {
+                Ok(b.into())
+            }
+            fn visit_str<E>(self, s: &str) -> Result<GameChanger, E> {
+                Ok(GameChanger::from_site_str(s))
+            }
+            fn visit_unit<E>(self) -> Result<GameChanger, E> {
+                Ok(GameChanger::No)
+            }
+            fn visit_none<E>(self) -> Result<GameChanger, E> {
+                Ok(GameChanger::No)
+            }
+            fn visit_i64<E>(self, _: i64) -> Result<GameChanger, E> {
+                Ok(GameChanger::No)
+            }
+            fn visit_u64<E>(self, _: u64) -> Result<GameChanger, E> {
+                Ok(GameChanger::No)
+            }
+            fn visit_f64<E>(self, _: f64) -> Result<GameChanger, E> {
+                Ok(GameChanger::No)
+            }
+        }
+        d.deserialize_any(Site)
+    }
 }
 
 impl DeckCard {
@@ -196,5 +299,54 @@ mod tests {
         assert_eq!(overrides("Sol Ring").and_then(|o| o.price), Some(8.0));
         assert_eq!(overrides("Fierce Guardianship").and_then(|o| o.cmc), Some(0.0));
         assert!(overrides("Grizzly Bears").is_none());
+        assert_eq!(
+            overrides("Kaalia of the Vast").and_then(|o| o.commander_impact),
+            Some(3.0),
+            "added in December 2026"
+        );
+    }
+
+    #[test]
+    fn game_changer_reads_what_the_site_stores() {
+        let read = |json: &str| serde_json::from_str::<GameChanger>(json).unwrap();
+        assert_eq!(read("false"), GameChanger::No);
+        assert_eq!(read("true"), GameChanger::Yes);
+        assert_eq!(read("\"fastmana\""), GameChanger::Category(GameChangerCategory::FastMana));
+        assert_eq!(read("\"tutor\""), GameChanger::Category(GameChangerCategory::Tutor));
+        assert_eq!(read("\"salt\""), GameChanger::Yes, "a category the site doesn't know still counts");
+        assert_eq!(read("\"\""), GameChanger::No, "an empty string doesn't count");
+        assert_eq!(read("null"), GameChanger::No);
+        for gc in [GameChanger::No, GameChanger::Yes, GameChanger::Category(GameChangerCategory::Combo)] {
+            assert_eq!(read(&serde_json::to_string(&gc).unwrap()), gc, "{gc:?} reads back");
+        }
+        assert_eq!(
+            serde_json::to_string(&GameChanger::Category(GameChangerCategory::FastMana)).unwrap(),
+            "\"fastmana\""
+        );
+    }
+
+    #[test]
+    fn only_fastmana_makes_a_game_changer_fast_mana() {
+        assert!(GameChanger::from_site_str("fastmana").is_fast_mana());
+        assert!(GameChanger::from_site_str("fastmana").is_game_changer());
+        assert!(!GameChanger::Yes.is_fast_mana());
+        assert!(!GameChanger::from_site_str("advantage").is_fast_mana());
+        assert!(!GameChanger::No.is_game_changer());
+    }
+
+    #[test]
+    fn deck_cards_from_before_categories_still_load() {
+        let card: DeckCard = serde_json::from_str(
+            r#"{"name":"Mana Vault","quantity":1,"cmc":1,"price":90,"edhrec_rank":155,"colors":[],
+                "layout":"normal","type_line":"Artifact","gamechanger":true}"#,
+        )
+        .unwrap();
+        assert_eq!(card.game_changer, GameChanger::Yes);
+        let card: DeckCard = serde_json::from_str(
+            r#"{"name":"Opt","quantity":1,"cmc":1,"price":0.1,"edhrec_rank":null,"colors":["U"],
+                "layout":"normal","type_line":"Instant"}"#,
+        )
+        .unwrap();
+        assert_eq!(card.game_changer, GameChanger::No, "no field: not a Game Changer");
     }
 }

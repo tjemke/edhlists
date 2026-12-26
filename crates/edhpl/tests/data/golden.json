@@ -1,164 +1,733 @@
 {
  "atraxa_four_colour.txt": {
-  "level": 7.69759110667099,
-  "score": 699.5182213341981,
-  "impact": 722.1162109959538,
+  "level": 7.685216432733852,
+  "score": 697.0432865467704,
+  "impact": 719.561323250856,
   "efficiency": 0.9687058823529412,
   "avgCost": 2.98,
   "curveCmc": 3,
   "lands": 36,
   "nonlands": 64,
-  "bracket": 3,
-  "floor": 3,
-  "fromLevel": 3,
-  "turns": [
-   "Ichormoon Gauntlet"
-  ],
-  "turnsChainable": [],
-  "denial": [],
-  "denialListed": [],
-  "gameChangers": [
-   "Aura Shards",
-   "Necropotence",
-   "Notion Thief"
-  ],
-  "early": [],
-  "late": [
-   "1131-7873",
-   "1529-1887"
-  ]
+  "brackets": {
+   "2026-02-09": {
+    "bracket": 3,
+    "floor": 3,
+    "fromLevel": 3,
+    "turns": [
+     "Ichormoon Gauntlet"
+    ],
+    "turnsChainable": [],
+    "denial": [],
+    "denialListed": [],
+    "gameChangers": [
+     "Aura Shards",
+     "Necropotence",
+     "Notion Thief"
+    ],
+    "early": [],
+    "late": [
+     "1131-7873",
+     "1529-1887"
+    ]
+   },
+   "2026-12-14": {
+    "bracket": 4,
+    "floor": 4,
+    "fromLevel": 3,
+    "turns": [
+     "Ichormoon Gauntlet"
+    ],
+    "turnsChainable": [
+     "Ichormoon Gauntlet"
+    ],
+    "turnsRecurring": [],
+    "copies": [],
+    "recursion": [],
+    "copyCount": 0,
+    "recurCount": 0,
+    "denial": [],
+    "denialListed": [],
+    "gameChangers": [
+     "Aura Shards",
+     "Necropotence",
+     "Notion Thief"
+    ],
+    "fastMana": [],
+    "combos": [
+     "1131-7873",
+     "1529-1887"
+    ]
+   }
+  }
  },
  "bracket_bait.txt": {
-  "level": 0.9732906719167136,
-  "score": 243.3226679791784,
-  "impact": 272.4777916900094,
+  "level": 0.9763548011379087,
+  "score": 244.08870028447717,
+  "impact": 273.3356106209151,
   "efficiency": 0.893,
   "avgCost": 3.41,
   "curveCmc": 4,
   "lands": 28,
   "nonlands": 17,
-  "bracket": 4,
-  "floor": 4,
-  "fromLevel": 1,
-  "turns": [
-   "Temporal Mastery",
-   "Time Warp"
-  ],
-  "turnsChainable": [
-   "Time Warp"
-  ],
-  "denial": [
-   "Armageddon",
-   "Glowrider",
-   "Winter Orb"
-  ],
-  "denialListed": [],
-  "gameChangers": [
-   "Cyclonic Rift",
-   "Demonic Tutor",
-   "Rhystic Study",
-   "Smothering Tithe",
-   "Thassa's Oracle"
-  ],
-  "early": [
-   "742-1295"
-  ],
-  "late": [
-   "690-3966"
-  ]
+  "brackets": {
+   "2026-02-09": {
+    "bracket": 4,
+    "floor": 4,
+    "fromLevel": 1,
+    "turns": [
+     "Temporal Mastery",
+     "Time Warp"
+    ],
+    "turnsChainable": [
+     "Time Warp"
+    ],
+    "denial": [
+     "Armageddon",
+     "Glowrider",
+     "Winter Orb"
+    ],
+    "denialListed": [],
+    "gameChangers": [
+     "Cyclonic Rift",
+     "Demonic Consultation",
+     "Demonic Tutor",
+     "Rhystic Study",
+     "Smothering Tithe",
+     "Thassa's Oracle"
+    ],
+    "early": [
+     "742-1295"
+    ],
+    "late": [
+     "690-3966"
+    ]
+   },
+   "2026-12-14": {
+    "bracket": 5,
+    "floor": 5,
+    "fromLevel": 1,
+    "turns": [
+     "Temporal Mastery",
+     "Time Warp"
+    ],
+    "turnsChainable": [],
+    "turnsRecurring": [
+     "Time Warp"
+    ],
+    "copies": [],
+    "recursion": [],
+    "copyCount": 0,
+    "recurCount": 0,
+    "denial": [
+     "Armageddon",
+     "Glowrider",
+     "Winter Orb"
+    ],
+    "denialListed": [],
+    "gameChangers": [
+     "Cyclonic Rift",
+     "Demonic Consultation",
+     "Demonic Tutor",
+     "Rhystic Study",
+     "Smothering Tithe",
+     "Thassa's Oracle"
+    ],
+    "fastMana": [],
+    "combos": [
+     "690-3966",
+     "742-1295"
+    ]
+   }
+  }
+ },
+ "bracket_bait_extra_turn_copies.txt": {
+  "level": 0.22985906909803921,
+  "score": 57.4647672745098,
+  "impact": 65.35766666666666,
+  "efficiency": 0.8792352941176471,
+  "avgCost": 3.67,
+  "curveCmc": 4,
+  "lands": 10,
+  "nonlands": 6,
+  "brackets": {
+   "2026-02-09": {
+    "bracket": 2,
+    "floor": 2,
+    "fromLevel": 1,
+    "turns": [
+     "Temporal Mastery"
+    ],
+    "turnsChainable": [],
+    "denial": [],
+    "denialListed": [],
+    "gameChangers": [],
+    "early": [],
+    "late": []
+   },
+   "2026-12-14": {
+    "bracket": 4,
+    "floor": 4,
+    "fromLevel": 1,
+    "turns": [
+     "Temporal Mastery"
+    ],
+    "turnsChainable": [],
+    "turnsRecurring": [],
+    "copies": [
+     "Reverberate",
+     "Twincast"
+    ],
+    "recursion": [
+     "Archaeomancer",
+     "Regrowth"
+    ],
+    "copyCount": 2,
+    "recurCount": 0,
+    "denial": [],
+    "denialListed": [],
+    "gameChangers": [],
+    "fastMana": [],
+    "combos": []
+   }
+  }
+ },
+ "bracket_bait_extra_turn_recursion.txt": {
+  "level": 0.1751332385620915,
+  "score": 43.78330964052288,
+  "impact": 53.260555555555555,
+  "efficiency": 0.8220588235294118,
+  "avgCost": 3.75,
+  "curveCmc": 5,
+  "lands": 10,
+  "nonlands": 4,
+  "brackets": {
+   "2026-02-09": {
+    "bracket": 4,
+    "floor": 4,
+    "fromLevel": 1,
+    "turns": [
+     "Time Warp"
+    ],
+    "turnsChainable": [
+     "Time Warp"
+    ],
+    "denial": [],
+    "denialListed": [],
+    "gameChangers": [],
+    "early": [],
+    "late": []
+   },
+   "2026-12-14": {
+    "bracket": 4,
+    "floor": 4,
+    "fromLevel": 1,
+    "turns": [
+     "Time Warp"
+    ],
+    "turnsChainable": [],
+    "turnsRecurring": [
+     "Time Warp"
+    ],
+    "copies": [],
+    "recursion": [
+     "Eternal Witness",
+     "Regrowth"
+    ],
+    "copyCount": 0,
+    "recurCount": 2,
+    "denial": [],
+    "denialListed": [],
+    "gameChangers": [],
+    "fastMana": [],
+    "combos": []
+   }
+  }
+ },
+ "bracket_bait_fast_mana.txt": {
+  "level": 0.4049606408151261,
+  "score": 101.24016020378153,
+  "impact": 96.20361785714286,
+  "efficiency": 1.0523529411764707,
+  "avgCost": 2.4,
+  "curveCmc": 2,
+  "lands": 10,
+  "nonlands": 5,
+  "brackets": {
+   "2026-02-09": {
+    "bracket": 3,
+    "floor": 3,
+    "fromLevel": 1,
+    "turns": [],
+    "turnsChainable": [],
+    "denial": [],
+    "denialListed": [],
+    "gameChangers": [
+     "Demonic Tutor",
+     "Mana Vault",
+     "Rhystic Study"
+    ],
+    "early": [],
+    "late": []
+   },
+   "2026-12-14": {
+    "bracket": 4,
+    "floor": 4,
+    "fromLevel": 1,
+    "turns": [],
+    "turnsChainable": [],
+    "turnsRecurring": [],
+    "copies": [],
+    "recursion": [],
+    "copyCount": 0,
+    "recurCount": 0,
+    "denial": [],
+    "denialListed": [],
+    "gameChangers": [
+     "Demonic Tutor",
+     "Mana Vault",
+     "Rhystic Study"
+    ],
+    "fastMana": [
+     "Mana Vault"
+    ],
+    "combos": []
+   }
+  }
+ },
+ "bracket_bait_four_fast_mana.txt": {
+  "level": 0.44511838823529415,
+  "score": 111.27959705882354,
+  "impact": 96.51801785714285,
+  "efficiency": 1.1529411764705884,
+  "avgCost": 1.5,
+  "curveCmc": 1,
+  "lands": 11,
+  "nonlands": 4,
+  "brackets": {
+   "2026-02-09": {
+    "bracket": 4,
+    "floor": 4,
+    "fromLevel": 1,
+    "turns": [],
+    "turnsChainable": [],
+    "denial": [],
+    "denialListed": [],
+    "gameChangers": [
+     "Ancient Tomb",
+     "Chrome Mox",
+     "Mana Vault",
+     "Mox Diamond"
+    ],
+    "early": [],
+    "late": []
+   },
+   "2026-12-14": {
+    "bracket": 5,
+    "floor": 5,
+    "fromLevel": 1,
+    "turns": [],
+    "turnsChainable": [],
+    "turnsRecurring": [],
+    "copies": [],
+    "recursion": [],
+    "copyCount": 0,
+    "recurCount": 0,
+    "denial": [],
+    "denialListed": [],
+    "gameChangers": [
+     "Ancient Tomb",
+     "Chrome Mox",
+     "Mana Vault",
+     "Mox Diamond"
+    ],
+    "fastMana": [
+     "Ancient Tomb",
+     "Chrome Mox",
+     "Mana Vault",
+     "Mox Diamond"
+    ],
+    "combos": []
+   }
+  }
+ },
+ "bracket_bait_land_denial.txt": {
+  "level": 0.19243715929038285,
+  "score": 48.10928982259571,
+  "impact": 52.59536507936508,
+  "efficiency": 0.9147058823529413,
+  "avgCost": 3,
+  "curveCmc": 4,
+  "lands": 10,
+  "nonlands": 3,
+  "brackets": {
+   "2026-02-09": {
+    "bracket": 1,
+    "floor": 1,
+    "fromLevel": 1,
+    "turns": [],
+    "turnsChainable": [],
+    "denial": [],
+    "denialListed": [],
+    "gameChangers": [],
+    "early": [],
+    "late": []
+   },
+   "2026-12-14": {
+    "bracket": 5,
+    "floor": 5,
+    "fromLevel": 1,
+    "turns": [],
+    "turnsChainable": [],
+    "turnsRecurring": [],
+    "copies": [],
+    "recursion": [],
+    "copyCount": 0,
+    "recurCount": 0,
+    "denial": [],
+    "denialListed": [
+     "Mana Breach"
+    ],
+    "gameChangers": [],
+    "fastMana": [],
+    "combos": []
+   }
+  }
+ },
+ "bracket_bait_one_extra_turn.txt": {
+  "level": 0.1604004437857143,
+  "score": 40.10011094642858,
+  "impact": 42.202803571428575,
+  "efficiency": 0.9501764705882354,
+  "avgCost": 3.33,
+  "curveCmc": 3,
+  "lands": 10,
+  "nonlands": 3,
+  "brackets": {
+   "2026-02-09": {
+    "bracket": 2,
+    "floor": 2,
+    "fromLevel": 1,
+    "turns": [
+     "Magistrate's Scepter"
+    ],
+    "turnsChainable": [],
+    "denial": [],
+    "denialListed": [],
+    "gameChangers": [],
+    "early": [],
+    "late": []
+   },
+   "2026-12-14": {
+    "bracket": 1,
+    "floor": 1,
+    "fromLevel": 1,
+    "turns": [
+     "Magistrate's Scepter"
+    ],
+    "turnsChainable": [],
+    "turnsRecurring": [],
+    "copies": [
+     "Twincast"
+    ],
+    "recursion": [],
+    "copyCount": 1,
+    "recurCount": 0,
+    "denial": [],
+    "denialListed": [],
+    "gameChangers": [],
+    "fastMana": [],
+    "combos": []
+   }
+  }
+ },
+ "bracket_bait_restricted_extra_turns.txt": {
+  "level": 0.11548507352941179,
+  "score": 28.871268382352948,
+  "impact": 36.903125,
+  "efficiency": 0.7823529411764707,
+  "avgCost": 4.5,
+  "curveCmc": 5,
+  "lands": 10,
+  "nonlands": 2,
+  "brackets": {
+   "2026-02-09": {
+    "bracket": 1,
+    "floor": 1,
+    "fromLevel": 1,
+    "turns": [],
+    "turnsChainable": [],
+    "denial": [],
+    "denialListed": [],
+    "gameChangers": [],
+    "early": [],
+    "late": []
+   },
+   "2026-12-14": {
+    "bracket": 4,
+    "floor": 4,
+    "fromLevel": 1,
+    "turns": [],
+    "turnsChainable": [
+     "Teferi, Master of Time"
+    ],
+    "turnsRecurring": [],
+    "copies": [],
+    "recursion": [],
+    "copyCount": 0,
+    "recurCount": 0,
+    "denial": [],
+    "denialListed": [],
+    "gameChangers": [],
+    "fastMana": [],
+    "combos": []
+   }
+  }
+ },
+ "bracket_bait_two_extra_turns.txt": {
+  "level": 0.11333550855882354,
+  "score": 28.333877139705887,
+  "impact": 46.10662500000001,
+  "efficiency": 0.6145294117647059,
+  "avgCost": 5.67,
+  "curveCmc": 7,
+  "lands": 10,
+  "nonlands": 3,
+  "brackets": {
+   "2026-02-09": {
+    "bracket": 4,
+    "floor": 4,
+    "fromLevel": 1,
+    "turns": [
+     "Temporal Mastery",
+     "Time Warp"
+    ],
+    "turnsChainable": [
+     "Time Warp"
+    ],
+    "denial": [],
+    "denialListed": [],
+    "gameChangers": [],
+    "early": [],
+    "late": []
+   },
+   "2026-12-14": {
+    "bracket": 4,
+    "floor": 4,
+    "fromLevel": 1,
+    "turns": [
+     "Temporal Mastery",
+     "Time Warp"
+    ],
+    "turnsChainable": [],
+    "turnsRecurring": [
+     "Time Warp"
+    ],
+    "copies": [],
+    "recursion": [],
+    "copyCount": 0,
+    "recurCount": 0,
+    "denial": [],
+    "denialListed": [],
+    "gameChangers": [],
+    "fastMana": [],
+    "combos": []
+   }
+  }
  },
  "jank_mono_red.txt": {
-  "level": 0.23261632630307028,
-  "score": 58.15408157576757,
-  "impact": 54.170925303454716,
+  "level": 0.23148290778272101,
+  "score": 57.87072694568025,
+  "impact": 53.90697852474324,
   "efficiency": 1.073529411764706,
   "avgCost": 3,
   "curveCmc": 1,
   "lands": 20,
   "nonlands": 3,
-  "bracket": 1,
-  "floor": 1,
-  "fromLevel": 1,
-  "turns": [],
-  "turnsChainable": [],
-  "denial": [],
-  "denialListed": [],
-  "gameChangers": [],
-  "early": [],
-  "late": []
+  "brackets": {
+   "2026-02-09": {
+    "bracket": 1,
+    "floor": 1,
+    "fromLevel": 1,
+    "turns": [],
+    "turnsChainable": [],
+    "denial": [],
+    "denialListed": [],
+    "gameChangers": [],
+    "early": [],
+    "late": []
+   },
+   "2026-12-14": {
+    "bracket": 1,
+    "floor": 1,
+    "fromLevel": 1,
+    "turns": [],
+    "turnsChainable": [],
+    "turnsRecurring": [],
+    "copies": [],
+    "recursion": [],
+    "copyCount": 0,
+    "recurCount": 0,
+    "denial": [],
+    "denialListed": [],
+    "gameChangers": [],
+    "fastMana": [],
+    "combos": []
+   }
+  }
  },
  "kozilek_colourless.txt": {
-  "level": 6.381311351043331,
-  "score": 504.31802159389974,
-  "impact": 643.7457851851851,
+  "level": 6.34094885776602,
+  "score": 500.6853971989418,
+  "impact": 639.1088566137566,
   "efficiency": 0.7834117647058824,
   "avgCost": 4.48,
   "curveCmc": 5,
   "lands": 38,
   "nonlands": 62,
-  "bracket": 3,
-  "floor": 3,
-  "fromLevel": 2,
-  "turns": [],
-  "turnsChainable": [],
-  "denial": [],
-  "denialListed": [],
-  "gameChangers": [],
-  "early": [],
-  "late": [
-   "4131-4547"
-  ]
+  "brackets": {
+   "2026-02-09": {
+    "bracket": 3,
+    "floor": 3,
+    "fromLevel": 2,
+    "turns": [],
+    "turnsChainable": [],
+    "denial": [],
+    "denialListed": [],
+    "gameChangers": [],
+    "early": [],
+    "late": [
+     "4131-4547"
+    ]
+   },
+   "2026-12-14": {
+    "bracket": 4,
+    "floor": 4,
+    "fromLevel": 2,
+    "turns": [],
+    "turnsChainable": [],
+    "turnsRecurring": [],
+    "copies": [],
+    "recursion": [],
+    "copyCount": 0,
+    "recurCount": 0,
+    "denial": [],
+    "denialListed": [],
+    "gameChangers": [],
+    "fastMana": [],
+    "combos": [
+     "4131-4547"
+    ]
+   }
+  }
  },
  "krenko_mono_red.txt": {
-  "level": 7.001561205281499,
-  "score": 560.3122410562999,
-  "impact": 570.6169111577965,
+  "level": 6.960191071789463,
+  "score": 556.4171964610517,
+  "impact": 566.6502330220978,
   "efficiency": 0.9819411764705883,
   "avgCost": 2.73,
   "curveCmc": 3,
   "lands": 36,
   "nonlands": 64,
-  "bracket": 4,
-  "floor": 4,
-  "fromLevel": 3,
-  "turns": [],
-  "turnsChainable": [],
-  "denial": [],
-  "denialListed": [],
-  "gameChangers": [],
-  "early": [
-   "3750-6410"
-  ],
-  "late": []
+  "brackets": {
+   "2026-02-09": {
+    "bracket": 4,
+    "floor": 4,
+    "fromLevel": 3,
+    "turns": [],
+    "turnsChainable": [],
+    "denial": [],
+    "denialListed": [],
+    "gameChangers": [],
+    "early": [
+     "3750-6410"
+    ],
+    "late": []
+   },
+   "2026-12-14": {
+    "bracket": 4,
+    "floor": 4,
+    "fromLevel": 3,
+    "turns": [],
+    "turnsChainable": [],
+    "turnsRecurring": [],
+    "copies": [],
+    "recursion": [],
+    "copyCount": 0,
+    "recurCount": 0,
+    "denial": [],
+    "denialListed": [],
+    "gameChangers": [],
+    "fastMana": [],
+    "combos": [
+     "3750-6410"
+    ]
+   }
+  }
  },
  "partial_cedh_stub.txt": {
-  "level": 2.111136313357455,
-  "score": 323.33408940072366,
-  "impact": 288.1161295634921,
+  "level": 2.1514955685185195,
+  "score": 324.5448670555556,
+  "impact": 289.1950277777778,
   "efficiency": 1.122235294117647,
   "avgCost": 1.08,
   "curveCmc": 2,
   "lands": 13,
   "nonlands": 12,
-  "bracket": 4,
-  "floor": 4,
-  "fromLevel": 1,
-  "turns": [],
-  "turnsChainable": [],
-  "denial": [],
-  "denialListed": [],
-  "gameChangers": [
-   "Chrome Mox",
-   "Demonic Tutor",
-   "Fierce Guardianship",
-   "Force of Will",
-   "Gaea's Cradle",
-   "Mox Diamond",
-   "Mystical Tutor",
-   "Rhystic Study",
-   "Vampiric Tutor"
-  ],
-  "early": [],
-  "late": []
+  "brackets": {
+   "2026-02-09": {
+    "bracket": 4,
+    "floor": 4,
+    "fromLevel": 1,
+    "turns": [],
+    "turnsChainable": [],
+    "denial": [],
+    "denialListed": [],
+    "gameChangers": [
+     "Chrome Mox",
+     "Demonic Tutor",
+     "Fierce Guardianship",
+     "Force of Will",
+     "Gaea's Cradle",
+     "Mox Diamond",
+     "Mystical Tutor",
+     "Rhystic Study",
+     "Vampiric Tutor"
+    ],
+    "early": [],
+    "late": []
+   },
+   "2026-12-14": {
+    "bracket": 5,
+    "floor": 5,
+    "fromLevel": 1,
+    "turns": [],
+    "turnsChainable": [],
+    "turnsRecurring": [],
+    "copies": [],
+    "recursion": [],
+    "copyCount": 0,
+    "recurCount": 0,
+    "denial": [],
+    "denialListed": [],
+    "gameChangers": [
+     "Chrome Mox",
+     "Demonic Tutor",
+     "Fierce Guardianship",
+     "Force of Will",
+     "Gaea's Cradle",
+     "Mox Diamond",
+     "Mystical Tutor",
+     "Rhystic Study",
+     "Vampiric Tutor"
+    ],
+    "fastMana": [
+     "Chrome Mox",
+     "Gaea's Cradle",
+     "Mox Diamond"
+    ],
+    "combos": []
+   }
+  }
  }
 }

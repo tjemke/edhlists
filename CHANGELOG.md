@@ -5,6 +5,8 @@ What changed in each version, newest first. How versions are numbered: see *Vers
 
 ## 0.4.0
 
+- Animar, Soul of Elements, Kenessos, Priest of Thassa and Kaalia of the Vast score as commanders
+  the way EDHPowerLevel's new override table has them.
 - Game Changers carry Wizards' categories (Scryfall's `game_changer_category`); the card database
   is rebuilt once from the kept download, and a kept download from before December 14 (old Game
   Changers, no categories) is fetched again first.

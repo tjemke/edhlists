@@ -4,12 +4,12 @@
       {
         "cmc": 4.0,
         "colors": [
-          "B",
-          "G",
+          "W",
           "U",
-          "W"
+          "B",
+          "G"
         ],
-        "edhrec_rank": 2356,
+        "edhrec_rank": 2325,
         "gamechanger": false,
         "isCommander": true,
         "layout": "normal",
@@ -17,7 +17,7 @@
         "oracle_text": [
           "Flying, vigilance, deathtouch, lifelink\nAt the beginning of your end step, proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)"
         ],
-        "price": 24.09,
+        "price": 24.45,
         "quantity": 1,
         "reserved": false,
         "type_line": "Legendary Creature — Phyrexian Angel Horror"
@@ -27,7 +27,7 @@
         "colors": [
           "W"
         ],
-        "edhrec_rank": 21841,
+        "edhrec_rank": 22082,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -35,7 +35,7 @@
         "oracle_text": [
           "Buyback {3} (You may pay an additional {3} as you cast this spell. If you do, put this card into your hand as it resolves.)\nDestroy target enchantment."
         ],
-        "price": 0.17,
+        "price": 0.14,
         "quantity": 1,
         "reserved": false,
         "type_line": "Instant"
@@ -45,7 +45,7 @@
         "colors": [
           "U"
         ],
-        "edhrec_rank": 9923,
+        "edhrec_rank": 9841,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -61,7 +61,7 @@
       {
         "cmc": 0.0,
         "colors": [],
-        "edhrec_rank": 351,
+        "edhrec_rank": 347,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -69,7 +69,7 @@
         "oracle_text": [
           "This land enters tapped.\n{T}: Add {W}, {U}, or {B}."
         ],
-        "price": 0.23,
+        "price": 0.22,
         "quantity": 1,
         "reserved": false,
         "type_line": "Land"
@@ -85,7 +85,7 @@
         "oracle_text": [
           "{T}: Add one mana of any color in your commander's color identity."
         ],
-        "price": 0.4,
+        "price": 0.37,
         "quantity": 1,
         "reserved": false,
         "type_line": "Artifact"
@@ -95,7 +95,7 @@
         "colors": [
           "U"
         ],
-        "edhrec_rank": 1914,
+        "edhrec_rank": 1939,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -103,7 +103,7 @@
         "oracle_text": [
           "At the beginning of your upkeep, put a time counter on this enchantment.\nOnce each turn, you may pay {0} rather than pay the mana cost for a spell you cast with mana value X or less, where X is the number of time counters on this enchantment."
         ],
-        "price": 1.14,
+        "price": 1.2,
         "quantity": 1,
         "reserved": false,
         "type_line": "Enchantment"
@@ -111,7 +111,7 @@
       {
         "cmc": 0.0,
         "colors": [],
-        "edhrec_rank": 1313,
+        "edhrec_rank": 1283,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -129,7 +129,7 @@
         "colors": [
           "W"
         ],
-        "edhrec_rank": 13927,
+        "edhrec_rank": 14028,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -137,7 +137,7 @@
         "oracle_text": [
           "Destroy target enchantment.\nDraw a card."
         ],
-        "price": 0.19,
+        "price": 0.2,
         "quantity": 1,
         "reserved": false,
         "type_line": "Instant"
@@ -145,18 +145,18 @@
       {
         "cmc": 3.0,
         "colors": [
-          "G",
-          "W"
+          "W",
+          "G"
         ],
-        "edhrec_rank": 1068,
-        "gamechanger": true,
+        "edhrec_rank": 1077,
+        "gamechanger": "disruption",
         "isCommander": false,
         "layout": "normal",
         "name": "Aura Shards",
         "oracle_text": [
           "Whenever a creature you control enters, you may destroy target artifact or enchantment."
         ],
-        "price": 17.74,
+        "price": 16.22,
         "quantity": 1,
         "reserved": false,
         "type_line": "Enchantment"
@@ -166,7 +166,7 @@
         "colors": [
           "B"
         ],
-        "edhrec_rank": 2826,
+        "edhrec_rank": 2881,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -174,7 +174,7 @@
         "oracle_text": [
           "Toxic 1 (Players dealt combat damage by this creature also get a poison counter.)\nWhen this creature dies, proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)"
         ],
-        "price": 0.22,
+        "price": 0.21,
         "quantity": 1,
         "reserved": false,
         "type_line": "Creature — Phyrexian Rat"
@@ -184,7 +184,7 @@
         "colors": [
           "G"
         ],
-        "edhrec_rank": 2636,
+        "edhrec_rank": 2690,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -192,7 +192,7 @@
         "oracle_text": [
           "Trample\nToxic 1 (Players dealt combat damage by this creature also get a poison counter.)\nWhenever this creature deals combat damage to a player, proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)"
         ],
-        "price": 2.92,
+        "price": 2.71,
         "quantity": 1,
         "reserved": false,
         "type_line": "Creature — Phyrexian Beast"
@@ -200,7 +200,7 @@
       {
         "cmc": 0.0,
         "colors": [],
-        "edhrec_rank": 61,
+        "edhrec_rank": 59,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -208,7 +208,7 @@
         "oracle_text": [
           "({T}: Add {G} or {U}.)\nAs this land enters, you may pay 2 life. If you don't, it enters tapped."
         ],
-        "price": 6.45,
+        "price": 6.98,
         "quantity": 1,
         "reserved": false,
         "type_line": "Land — Forest Island"
@@ -216,11 +216,11 @@
       {
         "cmc": 3.0,
         "colors": [
-          "G",
+          "W",
           "U",
-          "W"
+          "G"
         ],
-        "edhrec_rank": 2853,
+        "edhrec_rank": 2866,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -228,7 +228,7 @@
         "oracle_text": [
           "At the beginning of your end step, put a +1/+1 counter on each creature you control and a loyalty counter on each planeswalker you control."
         ],
-        "price": 2.27,
+        "price": 2.21,
         "quantity": 1,
         "reserved": false,
         "type_line": "Enchantment"
@@ -236,11 +236,11 @@
       {
         "cmc": 5.0,
         "colors": [
-          "G",
+          "W",
           "U",
-          "W"
+          "G"
         ],
-        "edhrec_rank": 10349,
+        "edhrec_rank": 10589,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -248,7 +248,7 @@
         "oracle_text": [
           "Choose three. You may choose the same mode more than once.\n• Proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)\n• Target creature phases out. (Treat it and anything attached to it as though they don't exist until its controller's next turn.)\n• Counter target activated or triggered ability."
         ],
-        "price": 1.36,
+        "price": 1.43,
         "quantity": 1,
         "reserved": false,
         "type_line": "Instant"
@@ -256,7 +256,7 @@
       {
         "cmc": 3.0,
         "colors": [],
-        "edhrec_rank": 85,
+        "edhrec_rank": 86,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -264,7 +264,7 @@
         "oracle_text": [
           "Lands you control have \"{T}: Add one mana of any color.\"\n{T}: Add one mana of any color."
         ],
-        "price": 0.51,
+        "price": 0.57,
         "quantity": 1,
         "reserved": false,
         "type_line": "Artifact"
@@ -280,7 +280,7 @@
         "oracle_text": [
           "{T}: Add one mana of any color in your commander's color identity."
         ],
-        "price": 0.19,
+        "price": 0.16,
         "quantity": 1,
         "reserved": false,
         "type_line": "Land"
@@ -288,7 +288,7 @@
       {
         "cmc": 2.0,
         "colors": [],
-        "edhrec_rank": 1415,
+        "edhrec_rank": 1423,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -296,7 +296,7 @@
         "oracle_text": [
           "When this artifact enters, put a -1/-1 counter on target creature.\n{4}, {T}: Proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)"
         ],
-        "price": 0.37,
+        "price": 0.36,
         "quantity": 1,
         "reserved": false,
         "type_line": "Artifact"
@@ -304,7 +304,7 @@
       {
         "cmc": 6.0,
         "colors": [],
-        "edhrec_rank": 1859,
+        "edhrec_rank": 1880,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -312,7 +312,7 @@
         "oracle_text": [
           "When this artifact enters, put a -1/-1 counter on each creature target player controls.\n{4}, {T}: Proliferate twice. (Choose any number of permanents and/or players, then give each another counter of each kind already there. Then do it again.)"
         ],
-        "price": 12.6,
+        "price": 10.67,
         "quantity": 1,
         "reserved": false,
         "type_line": "Artifact"
@@ -322,7 +322,7 @@
         "colors": [
           "U"
         ],
-        "edhrec_rank": 2198,
+        "edhrec_rank": 2214,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -330,7 +330,7 @@
         "oracle_text": [
           "Proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)\nDraw a card."
         ],
-        "price": 0.37,
+        "price": 0.33,
         "quantity": 1,
         "reserved": false,
         "type_line": "Sorcery"
@@ -348,7 +348,7 @@
         "oracle_text": [
           "Counter target spell."
         ],
-        "price": 2.18,
+        "price": 2.3,
         "quantity": 1,
         "reserved": false,
         "type_line": "Instant"
@@ -356,7 +356,7 @@
       {
         "cmc": 4.0,
         "colors": [],
-        "edhrec_rank": 2882,
+        "edhrec_rank": 2841,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -372,7 +372,7 @@
       {
         "cmc": 4.0,
         "colors": [],
-        "edhrec_rank": 3588,
+        "edhrec_rank": 3477,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -380,7 +380,7 @@
         "oracle_text": [
           "Indestructible (Effects that say \"destroy\" don't destroy this artifact.)\nAt the beginning of your upkeep, you may put a charge counter on this artifact.\nWhen this artifact has twenty or more charge counters on it, you win the game."
         ],
-        "price": 0.38,
+        "price": 0.33,
         "quantity": 1,
         "reserved": false,
         "type_line": "Artifact"
@@ -390,7 +390,7 @@
         "colors": [
           "W"
         ],
-        "edhrec_rank": 14758,
+        "edhrec_rank": 14884,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -408,7 +408,7 @@
         "colors": [
           "U"
         ],
-        "edhrec_rank": 1187,
+        "edhrec_rank": 1196,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -416,7 +416,7 @@
         "oracle_text": [
           "Vanishing 2 (This creature enters with two time counters on it. At the beginning of your upkeep, remove a time counter from it. When the last is removed, sacrifice it.)\nWhenever a player casts their second spell each turn, proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)"
         ],
-        "price": 5.18,
+        "price": 5.58,
         "quantity": 1,
         "reserved": false,
         "type_line": "Creature — Whale"
@@ -424,7 +424,7 @@
       {
         "cmc": 0.0,
         "colors": [],
-        "edhrec_rank": 251,
+        "edhrec_rank": 252,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -432,7 +432,7 @@
         "oracle_text": [
           "Multikicker {2} (You may pay an additional {2} any number of times as you cast this spell.)\nThis artifact enters with a charge counter on it for each time it was kicked.\n{T}: Add {C} for each charge counter on this artifact."
         ],
-        "price": 0.28,
+        "price": 0.25,
         "quantity": 1,
         "reserved": false,
         "type_line": "Artifact"
@@ -442,7 +442,7 @@
         "colors": [
           "G"
         ],
-        "edhrec_rank": 400,
+        "edhrec_rank": 403,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -450,7 +450,7 @@
         "oracle_text": [
           "Landfall — Whenever a land you control enters, proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)"
         ],
-        "price": 2.06,
+        "price": 2.49,
         "quantity": 1,
         "reserved": false,
         "type_line": "Creature — Elf Druid"
@@ -466,7 +466,7 @@
         "oracle_text": [
           "{T}: Add one mana of any color that a land an opponent controls could produce."
         ],
-        "price": 0.21,
+        "price": 0.24,
         "quantity": 1,
         "reserved": false,
         "type_line": "Land"
@@ -476,7 +476,7 @@
         "colors": [
           "U"
         ],
-        "edhrec_rank": 5577,
+        "edhrec_rank": 5057,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -484,7 +484,7 @@
         "oracle_text": [
           "Proliferate X times. (To proliferate, choose any number of permanents and/or players, then give each another counter of each kind already there.)"
         ],
-        "price": 2.53,
+        "price": 2.78,
         "quantity": 1,
         "reserved": false,
         "type_line": "Sorcery"
@@ -502,7 +502,7 @@
         "oracle_text": [
           "Look at the top three cards of your library. Put one of them into your hand and the rest on the bottom of your library in any order. Proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)"
         ],
-        "price": 0.2,
+        "price": 0.21,
         "quantity": 1,
         "reserved": false,
         "type_line": "Instant"
@@ -510,10 +510,10 @@
       {
         "cmc": 4.0,
         "colors": [
-          "G",
-          "U"
+          "U",
+          "G"
         ],
-        "edhrec_rank": 3283,
+        "edhrec_rank": 3333,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -521,7 +521,7 @@
         "oracle_text": [
           "When Ezuri enters, you may pay {3}. If you do, proliferate twice.\nWhenever you proliferate, draw a card."
         ],
-        "price": 0.61,
+        "price": 0.6,
         "quantity": 1,
         "reserved": false,
         "type_line": "Legendary Creature — Phyrexian Elf Warrior"
@@ -529,7 +529,7 @@
       {
         "cmc": 0.0,
         "colors": [],
-        "edhrec_rank": 37,
+        "edhrec_rank": 38,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -537,7 +537,7 @@
         "oracle_text": [
           "{T}, Pay 1 life, Sacrifice this land: Search your library for a Plains or Island card, put it onto the battlefield, then shuffle."
         ],
-        "price": 15.73,
+        "price": 17.68,
         "quantity": 1,
         "reserved": false,
         "type_line": "Land"
@@ -547,7 +547,7 @@
         "colors": [
           "U"
         ],
-        "edhrec_rank": 1241,
+        "edhrec_rank": 1224,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -555,7 +555,7 @@
         "oracle_text": [
           "Whenever you cast a noncreature spell, proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)"
         ],
-        "price": 2.59,
+        "price": 2.7,
         "quantity": 1,
         "reserved": false,
         "type_line": "Creature — Human Wizard"
@@ -571,7 +571,7 @@
         "oracle_text": [
           "({T}: Add {G}.)"
         ],
-        "price": 0.09,
+        "price": 0.1,
         "quantity": 1,
         "reserved": false,
         "type_line": "Basic Land — Forest"
@@ -581,7 +581,7 @@
         "colors": [
           "U"
         ],
-        "edhrec_rank": 6599,
+        "edhrec_rank": 6773,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -589,7 +589,7 @@
         "oracle_text": [
           "Counter target spell, then proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)"
         ],
-        "price": 0.4,
+        "price": 0.37,
         "quantity": 1,
         "reserved": false,
         "type_line": "Instant"
@@ -597,7 +597,7 @@
       {
         "cmc": 3.0,
         "colors": [],
-        "edhrec_rank": 2922,
+        "edhrec_rank": 2996,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -605,7 +605,7 @@
         "oracle_text": [
           "This artifact enters tapped.\nWhen this artifact enters, proliferate.\n{T}: Add one mana of any color.\nCorrupted — {T}: Add three mana of any one color. Activate only if an opponent has three or more poison counters."
         ],
-        "price": 13.27,
+        "price": 12.14,
         "quantity": 1,
         "reserved": false,
         "type_line": "Artifact"
@@ -613,7 +613,7 @@
       {
         "cmc": 0.0,
         "colors": [],
-        "edhrec_rank": 59,
+        "edhrec_rank": 58,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -621,7 +621,7 @@
         "oracle_text": [
           "({T}: Add {W} or {B}.)\nAs this land enters, you may pay 2 life. If you don't, it enters tapped."
         ],
-        "price": 5.22,
+        "price": 6.96,
         "quantity": 1,
         "reserved": false,
         "type_line": "Land — Plains Swamp"
@@ -631,7 +631,7 @@
         "colors": [
           "W"
         ],
-        "edhrec_rank": 1815,
+        "edhrec_rank": 1809,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -639,7 +639,7 @@
         "oracle_text": [
           "Flying\nWhenever this creature deals combat damage to a player or planeswalker, proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)"
         ],
-        "price": 0.18,
+        "price": 0.19,
         "quantity": 1,
         "reserved": false,
         "type_line": "Creature — Spirit"
@@ -649,7 +649,7 @@
         "colors": [
           "B"
         ],
-        "edhrec_rank": 4559,
+        "edhrec_rank": 4574,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -657,7 +657,7 @@
         "oracle_text": [
           "Put a -1/-1 counter on target creature, then proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)"
         ],
-        "price": 0.34,
+        "price": 0.28,
         "quantity": 1,
         "reserved": false,
         "type_line": "Instant"
@@ -665,7 +665,7 @@
       {
         "cmc": 0.0,
         "colors": [],
-        "edhrec_rank": 60,
+        "edhrec_rank": 57,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -673,7 +673,7 @@
         "oracle_text": [
           "({T}: Add {W} or {U}.)\nAs this land enters, you may pay 2 life. If you don't, it enters tapped."
         ],
-        "price": 6.88,
+        "price": 6.01,
         "quantity": 1,
         "reserved": false,
         "type_line": "Land — Plains Island"
@@ -681,7 +681,7 @@
       {
         "cmc": 0.0,
         "colors": [],
-        "edhrec_rank": 6202,
+        "edhrec_rank": 6127,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -689,7 +689,7 @@
         "oracle_text": [
           "This land enters tapped with two depletion counters on it.\n{T}, Remove a depletion counter from this land: Add {G}{G}. If there are no depletion counters on this land, sacrifice it."
         ],
-        "price": 4.68,
+        "price": 2.56,
         "quantity": 1,
         "reserved": false,
         "type_line": "Land"
@@ -697,10 +697,10 @@
       {
         "cmc": 2.0,
         "colors": [
-          "G",
-          "W"
+          "W",
+          "G"
         ],
-        "edhrec_rank": 15964,
+        "edhrec_rank": 16202,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -708,7 +708,7 @@
         "oracle_text": [
           "Vigilance\nWhen this creature enters, proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)"
         ],
-        "price": 0.27,
+        "price": 0.23,
         "quantity": 1,
         "reserved": false,
         "type_line": "Creature — Dinosaur"
@@ -718,7 +718,7 @@
         "colors": [
           "U"
         ],
-        "edhrec_rank": 2505,
+        "edhrec_rank": 2448,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -726,7 +726,7 @@
         "oracle_text": [
           "Planeswalkers you control have \"[0]: Proliferate\" and \"[−12]: Take an extra turn after this one.\"\nWhenever you cast a noncreature spell, choose a counter on target permanent. Put an additional counter of that kind on that permanent."
         ],
-        "price": 17.17,
+        "price": 18.1,
         "quantity": 1,
         "reserved": false,
         "type_line": "Artifact"
@@ -734,7 +734,7 @@
       {
         "cmc": 0.0,
         "colors": [],
-        "edhrec_rank": 479,
+        "edhrec_rank": 485,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -742,7 +742,7 @@
         "oracle_text": [
           "({T}: Add {W}, {B}, or {G}.)\nThis land enters tapped.\nCycling {3} ({3}, Discard this card: Draw a card.)"
         ],
-        "price": 16.04,
+        "price": 15.63,
         "quantity": 1,
         "reserved": false,
         "type_line": "Land — Plains Swamp Forest"
@@ -752,7 +752,7 @@
         "colors": [
           "U"
         ],
-        "edhrec_rank": 992,
+        "edhrec_rank": 981,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -760,7 +760,7 @@
         "oracle_text": [
           "Whenever you cast a spell, proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)"
         ],
-        "price": 1.11,
+        "price": 0.72,
         "quantity": 1,
         "reserved": false,
         "type_line": "Enchantment"
@@ -770,7 +770,7 @@
         "colors": [
           "G"
         ],
-        "edhrec_rank": 2791,
+        "edhrec_rank": 2856,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -778,7 +778,7 @@
         "oracle_text": [
           "Target creature you control deals damage equal to its power to target creature you don't control. Each opponent gets a poison counter."
         ],
-        "price": 0.4,
+        "price": 0.37,
         "quantity": 1,
         "reserved": false,
         "type_line": "Instant"
@@ -788,7 +788,7 @@
         "colors": [
           "B"
         ],
-        "edhrec_rank": 2475,
+        "edhrec_rank": 2505,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -796,7 +796,7 @@
         "oracle_text": [
           "You draw two cards and you lose 2 life. Each opponent gets a poison counter."
         ],
-        "price": 0.38,
+        "price": 0.34,
         "quantity": 1,
         "reserved": false,
         "type_line": "Sorcery"
@@ -820,7 +820,7 @@
       {
         "cmc": 0.0,
         "colors": [],
-        "edhrec_rank": 207,
+        "edhrec_rank": 209,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -828,7 +828,7 @@
         "oracle_text": [
           "{T}: Add {C}.\n{4}, {T}: Proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)"
         ],
-        "price": 3.25,
+        "price": 2.94,
         "quantity": 1,
         "reserved": false,
         "type_line": "Land"
@@ -836,7 +836,7 @@
       {
         "cmc": 0.0,
         "colors": [],
-        "edhrec_rank": 114,
+        "edhrec_rank": 111,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -844,7 +844,7 @@
         "oracle_text": [
           "{T}, Pay 1 life: Add one mana of any color."
         ],
-        "price": 34.01,
+        "price": 39.21,
         "quantity": 1,
         "reserved": false,
         "type_line": "Land"
@@ -854,7 +854,7 @@
         "colors": [
           "G"
         ],
-        "edhrec_rank": 1847,
+        "edhrec_rank": 1867,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -862,7 +862,7 @@
         "oracle_text": [
           "If you tap a permanent for mana, it produces twice as much of that mana instead."
         ],
-        "price": 2.58,
+        "price": 2.53,
         "quantity": 1,
         "reserved": false,
         "type_line": "Enchantment"
@@ -878,7 +878,7 @@
         "oracle_text": [
           "{T}, Pay 1 life, Sacrifice this land: Search your library for a Plains or Swamp card, put it onto the battlefield, then shuffle."
         ],
-        "price": 32.03,
+        "price": 32.27,
         "quantity": 1,
         "reserved": false,
         "type_line": "Land"
@@ -896,7 +896,7 @@
         "oracle_text": [
           "Whenever another nontoken creature you control enters, proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)"
         ],
-        "price": 0.39,
+        "price": 0.35,
         "quantity": 1,
         "reserved": false,
         "type_line": "Creature — Phyrexian Human Cleric"
@@ -904,7 +904,7 @@
       {
         "cmc": 0.0,
         "colors": [],
-        "edhrec_rank": 42,
+        "edhrec_rank": 41,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -912,7 +912,7 @@
         "oracle_text": [
           "{T}, Pay 1 life, Sacrifice this land: Search your library for a Forest or Island card, put it onto the battlefield, then shuffle."
         ],
-        "price": 36.45,
+        "price": 35.69,
         "quantity": 1,
         "reserved": false,
         "type_line": "Land"
@@ -922,7 +922,7 @@
         "colors": [
           "G"
         ],
-        "edhrec_rank": 9338,
+        "edhrec_rank": 9290,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -930,7 +930,7 @@
         "oracle_text": [
           "Your commander costs {1} less to cast for each time it's been cast from the command zone this game.\nWhenever your commander is put into the command zone from anywhere, draw a card."
         ],
-        "price": 4.9,
+        "price": 4.66,
         "quantity": 1,
         "reserved": false,
         "type_line": "Enchantment"
@@ -940,15 +940,15 @@
         "colors": [
           "B"
         ],
-        "edhrec_rank": 526,
-        "gamechanger": true,
+        "edhrec_rank": 522,
+        "gamechanger": "advantage",
         "isCommander": false,
         "layout": "normal",
         "name": "Necropotence",
         "oracle_text": [
           "Skip your draw step.\nWhenever you discard a card, exile that card from your graveyard.\nPay 1 life: Exile the top card of your library face down. Put that card into your hand at the beginning of your next end step."
         ],
-        "price": 30.31,
+        "price": 34.53,
         "quantity": 1,
         "reserved": false,
         "type_line": "Enchantment"
@@ -956,18 +956,18 @@
       {
         "cmc": 4.0,
         "colors": [
-          "B",
-          "U"
+          "U",
+          "B"
         ],
-        "edhrec_rank": 1223,
-        "gamechanger": true,
+        "edhrec_rank": 1237,
+        "gamechanger": "disruption",
         "isCommander": false,
         "layout": "normal",
         "name": "Notion Thief",
         "oracle_text": [
           "Flash\nIf an opponent would draw a card except the first one they draw in each of their draw steps, instead that player skips that draw and you draw a card."
         ],
-        "price": 1.73,
+        "price": 1.41,
         "quantity": 1,
         "reserved": false,
         "type_line": "Creature — Human Rogue"
@@ -975,7 +975,7 @@
       {
         "cmc": 0.0,
         "colors": [],
-        "edhrec_rank": 6228,
+        "edhrec_rank": 6024,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -983,7 +983,7 @@
         "oracle_text": [
           "This land enters tapped with two depletion counters on it.\n{T}, Remove a depletion counter from this land: Add {B}{B}. If there are no depletion counters on this land, sacrifice it."
         ],
-        "price": 1.28,
+        "price": 1.15,
         "quantity": 1,
         "reserved": false,
         "type_line": "Land"
@@ -1007,7 +1007,7 @@
       {
         "cmc": 8.0,
         "colors": [],
-        "edhrec_rank": 4857,
+        "edhrec_rank": 4909,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -1015,7 +1015,7 @@
         "oracle_text": [
           "Your life total can't change. (You can't gain or lose life. You can't pay any amount of life except 0.)"
         ],
-        "price": 19.01,
+        "price": 17.53,
         "quantity": 1,
         "reserved": false,
         "type_line": "Artifact Creature — Golem"
@@ -1025,7 +1025,7 @@
         "colors": [
           "G"
         ],
-        "edhrec_rank": 5742,
+        "edhrec_rank": 5845,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -1033,7 +1033,7 @@
         "oracle_text": [
           "When this creature enters, choose one —\n• Put a +1/+1 counter on target creature.\n• Proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)"
         ],
-        "price": 0.15,
+        "price": 0.13,
         "quantity": 1,
         "reserved": false,
         "type_line": "Creature — Elf Druid"
@@ -1049,7 +1049,7 @@
         "oracle_text": [
           "{T}, Pay 1 life, Sacrifice this land: Search your library for an Island or Swamp card, put it onto the battlefield, then shuffle."
         ],
-        "price": 20.53,
+        "price": 22.32,
         "quantity": 1,
         "reserved": false,
         "type_line": "Land"
@@ -1059,7 +1059,7 @@
         "colors": [
           "U"
         ],
-        "edhrec_rank": 2668,
+        "edhrec_rank": 2694,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -1067,7 +1067,7 @@
         "oracle_text": [
           "Each opponent gets a poison counter.\nDraw a card."
         ],
-        "price": 0.61,
+        "price": 0.38,
         "quantity": 1,
         "reserved": false,
         "type_line": "Instant"
@@ -1077,7 +1077,7 @@
         "colors": [
           "U"
         ],
-        "edhrec_rank": 3123,
+        "edhrec_rank": 3183,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -1085,7 +1085,7 @@
         "oracle_text": [
           "Storm (When you cast this spell, copy it for each spell cast before it this turn.)\nProliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)"
         ],
-        "price": 4.26,
+        "price": 3.27,
         "quantity": 1,
         "reserved": false,
         "type_line": "Instant"
@@ -1095,7 +1095,7 @@
         "colors": [
           "W"
         ],
-        "edhrec_rank": 21067,
+        "edhrec_rank": 21318,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -1103,7 +1103,7 @@
         "oracle_text": [
           "Destroy target enchantment.\nFlashback {G} (You may cast this card from your graveyard for its flashback cost. Then exile it.)"
         ],
-        "price": 0.14,
+        "price": 0.12,
         "quantity": 1,
         "reserved": false,
         "type_line": "Instant"
@@ -1113,7 +1113,7 @@
         "colors": [
           "U"
         ],
-        "edhrec_rank": 4803,
+        "edhrec_rank": 4908,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -1121,7 +1121,7 @@
         "oracle_text": [
           "Counter target spell. If that spell's mana value was 3 or less, proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)"
         ],
-        "price": 0.31,
+        "price": 0.34,
         "quantity": 1,
         "reserved": false,
         "type_line": "Instant"
@@ -1129,7 +1129,7 @@
       {
         "cmc": 0.0,
         "colors": [],
-        "edhrec_rank": 9086,
+        "edhrec_rank": 8924,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -1137,7 +1137,7 @@
         "oracle_text": [
           "This land enters tapped with two depletion counters on it.\n{T}, Remove a depletion counter from this land: Add {W}{W}. If there are no depletion counters on this land, sacrifice it."
         ],
-        "price": 1.27,
+        "price": 1.25,
         "quantity": 1,
         "reserved": false,
         "type_line": "Land"
@@ -1145,7 +1145,7 @@
       {
         "cmc": 3.0,
         "colors": [],
-        "edhrec_rank": 1642,
+        "edhrec_rank": 1690,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -1153,7 +1153,7 @@
         "oracle_text": [
           "{T}: Add one mana of any color.\nAt the beginning of your upkeep, put a night counter on this artifact. Then if it has eight or more night counters on it, remove all of them and create eight colorless snow artifact tokens named Replicated Ring with \"{T}: Add one mana of any color.\""
         ],
-        "price": 0.45,
+        "price": 0.46,
         "quantity": 1,
         "reserved": false,
         "type_line": "Snow Artifact"
@@ -1163,7 +1163,7 @@
         "colors": [
           "W"
         ],
-        "edhrec_rank": 1196,
+        "edhrec_rank": 1182,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -1171,7 +1171,7 @@
         "oracle_text": [
           "Spree (Choose one or more additional costs.)\n+ {1} — Destroy target artifact.\n+ {1} — Destroy target enchantment.\n+ {1} — Put a +1/+1 counter on each creature target player controls."
         ],
-        "price": 0.33,
+        "price": 0.26,
         "quantity": 1,
         "reserved": false,
         "type_line": "Sorcery"
@@ -1179,7 +1179,7 @@
       {
         "cmc": 0.0,
         "colors": [],
-        "edhrec_rank": 513,
+        "edhrec_rank": 526,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -1187,7 +1187,7 @@
         "oracle_text": [
           "This land enters tapped.\n{T}: Add {W}, {B}, or {G}."
         ],
-        "price": 0.27,
+        "price": 0.26,
         "quantity": 1,
         "reserved": false,
         "type_line": "Land"
@@ -1195,7 +1195,7 @@
       {
         "cmc": 0.0,
         "colors": [],
-        "edhrec_rank": 6165,
+        "edhrec_rank": 6012,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -1203,7 +1203,7 @@
         "oracle_text": [
           "This land enters tapped with two depletion counters on it.\n{T}, Remove a depletion counter from this land: Add {U}{U}. If there are no depletion counters on this land, sacrifice it."
         ],
-        "price": 3.17,
+        "price": 1.39,
         "quantity": 1,
         "reserved": false,
         "type_line": "Land"
@@ -1211,7 +1211,7 @@
       {
         "cmc": 0.0,
         "colors": [],
-        "edhrec_rank": 458,
+        "edhrec_rank": 450,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -1219,7 +1219,7 @@
         "oracle_text": [
           "({T}: Add {G} or {W}.)"
         ],
-        "price": 408.23,
+        "price": 411.17,
         "quantity": 1,
         "reserved": true,
         "type_line": "Land — Forest Plains"
@@ -1227,7 +1227,7 @@
       {
         "cmc": 0.0,
         "colors": [],
-        "edhrec_rank": 379,
+        "edhrec_rank": 368,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -1235,7 +1235,7 @@
         "oracle_text": [
           "({T}: Add {W} or {B}.)"
         ],
-        "price": 452.96,
+        "price": 467.66,
         "quantity": 1,
         "reserved": true,
         "type_line": "Land — Plains Swamp"
@@ -1243,7 +1243,7 @@
       {
         "cmc": 0.0,
         "colors": [],
-        "edhrec_rank": 412,
+        "edhrec_rank": 416,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -1251,7 +1251,7 @@
         "oracle_text": [
           "This land enters tapped.\n{T}: Add {G}, {W}, or {U}."
         ],
-        "price": 0.28,
+        "price": 0.23,
         "quantity": 1,
         "reserved": false,
         "type_line": "Land"
@@ -1261,7 +1261,7 @@
         "colors": [
           "U"
         ],
-        "edhrec_rank": 4625,
+        "edhrec_rank": 4733,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -1269,7 +1269,7 @@
         "oracle_text": [
           "Return target nonland permanent to its owner's hand. If that permanent had mana value 3 or less, proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)"
         ],
-        "price": 0.25,
+        "price": 0.26,
         "quantity": 1,
         "reserved": false,
         "type_line": "Instant"
@@ -1285,7 +1285,7 @@
         "oracle_text": [
           "{T}: Add {C}{C}."
         ],
-        "price": 1.22,
+        "price": 1.26,
         "quantity": 1,
         "reserved": false,
         "type_line": "Artifact"
@@ -1293,7 +1293,7 @@
       {
         "cmc": 0.0,
         "colors": [],
-        "edhrec_rank": 398,
+        "edhrec_rank": 400,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -1301,7 +1301,7 @@
         "oracle_text": [
           "({T}: Add {G}, {W}, or {U}.)\nThis land enters tapped.\nCycling {3} ({3}, Discard this card: Draw a card.)"
         ],
-        "price": 12.81,
+        "price": 13.8,
         "quantity": 1,
         "reserved": false,
         "type_line": "Land — Forest Plains Island"
@@ -1309,7 +1309,7 @@
       {
         "cmc": 3.0,
         "colors": [],
-        "edhrec_rank": 1343,
+        "edhrec_rank": 1349,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -1317,7 +1317,7 @@
         "oracle_text": [
           "{T}, Pay 1 life: Destroy target permanent you own.\n{T}, Pay 2 life: Add one mana of any color.\n{T}, Pay 3 life: Proliferate.\n{T}, Pay 4 life: Draw a card.\n{5}: Untap this artifact."
         ],
-        "price": 4.01,
+        "price": 4.38,
         "quantity": 1,
         "reserved": false,
         "type_line": "Artifact"
@@ -1327,7 +1327,7 @@
         "colors": [
           "B"
         ],
-        "edhrec_rank": 4927,
+        "edhrec_rank": 4595,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -1335,7 +1335,7 @@
         "oracle_text": [
           "Menace\nWhenever another permanent leaves the battlefield, put a +1/+1 counter on Super Shredder."
         ],
-        "price": 17.59,
+        "price": 18.64,
         "quantity": 1,
         "reserved": false,
         "type_line": "Legendary Creature — Mutant Ninja Human"
@@ -1351,7 +1351,7 @@
         "oracle_text": [
           "({T}: Add {B}.)"
         ],
-        "price": 0.11,
+        "price": 0.1,
         "quantity": 1,
         "reserved": false,
         "type_line": "Basic Land — Swamp"
@@ -1369,7 +1369,7 @@
         "oracle_text": [
           "Exile target creature. Its controller gains life equal to its power."
         ],
-        "price": 1.22,
+        "price": 1.43,
         "quantity": 1,
         "reserved": false,
         "type_line": "Instant"
@@ -1379,7 +1379,7 @@
         "colors": [
           "U"
         ],
-        "edhrec_rank": 1168,
+        "edhrec_rank": 1147,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -1387,7 +1387,7 @@
         "oracle_text": [
           "Flying\nIf you would proliferate, proliferate twice instead.\n{1}{U/P}{U/P}, Remove three counters from among other artifacts, creatures, and planeswalkers you control: Put an indestructible counter on Tekuthal. ({U/P} can be paid with either {U} or 2 life.)"
         ],
-        "price": 1.97,
+        "price": 2.24,
         "quantity": 1,
         "reserved": false,
         "type_line": "Legendary Creature — Phyrexian Horror"
@@ -1395,7 +1395,7 @@
       {
         "cmc": 0.0,
         "colors": [],
-        "edhrec_rank": 81,
+        "edhrec_rank": 79,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -1403,7 +1403,7 @@
         "oracle_text": [
           "({T}: Add {G} or {W}.)\nAs this land enters, you may pay 2 life. If you don't, it enters tapped."
         ],
-        "price": 2.76,
+        "price": 4.95,
         "quantity": 1,
         "reserved": false,
         "type_line": "Land — Forest Plains"
@@ -1413,7 +1413,7 @@
         "colors": [
           "G"
         ],
-        "edhrec_rank": 2403,
+        "edhrec_rank": 2463,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -1421,26 +1421,10 @@
         "oracle_text": [
           "Choose one —\n• Search your library for a basic land card, reveal it, put it into your hand, then shuffle.\n• Proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)"
         ],
-        "price": 0.46,
+        "price": 0.35,
         "quantity": 1,
         "reserved": false,
         "type_line": "Sorcery"
-      },
-      {
-        "cmc": 0.0,
-        "colors": [],
-        "edhrec_rank": 352,
-        "gamechanger": false,
-        "isCommander": false,
-        "layout": "normal",
-        "name": "Tropical Island",
-        "oracle_text": [
-          "({T}: Add {G} or {U}.)"
-        ],
-        "price": 603.57,
-        "quantity": 1,
-        "reserved": true,
-        "type_line": "Land — Forest Island"
       },
       {
         "cmc": 0.0,
@@ -1449,11 +1433,27 @@
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
+        "name": "Tropical Island",
+        "oracle_text": [
+          "({T}: Add {G} or {U}.)"
+        ],
+        "price": 616.57,
+        "quantity": 1,
+        "reserved": true,
+        "type_line": "Land — Forest Island"
+      },
+      {
+        "cmc": 0.0,
+        "colors": [],
+        "edhrec_rank": 338,
+        "gamechanger": false,
+        "isCommander": false,
+        "layout": "normal",
         "name": "Tundra",
         "oracle_text": [
           "({T}: Add {W} or {U}.)"
         ],
-        "price": 715.24,
+        "price": 714.25,
         "quantity": 1,
         "reserved": true,
         "type_line": "Land — Plains Island"
@@ -1463,7 +1463,7 @@
         "colors": [
           "G"
         ],
-        "edhrec_rank": 3141,
+        "edhrec_rank": 3222,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -1471,7 +1471,7 @@
         "oracle_text": [
           "This spell can't be countered.\nTrample, ward {4}, haste\nToxic 4 (Players dealt combat damage by this creature also get four poison counters.)"
         ],
-        "price": 5.97,
+        "price": 5.78,
         "quantity": 1,
         "reserved": false,
         "type_line": "Creature — Phyrexian Dinosaur"
@@ -1479,7 +1479,7 @@
       {
         "cmc": 0.0,
         "colors": [],
-        "edhrec_rank": 296,
+        "edhrec_rank": 295,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -1487,7 +1487,7 @@
         "oracle_text": [
           "({T}: Add {U} or {B}.)"
         ],
-        "price": 1099.49,
+        "price": 1159.46,
         "quantity": 1,
         "reserved": true,
         "type_line": "Land — Island Swamp"
@@ -1495,7 +1495,7 @@
       {
         "cmc": 0.0,
         "colors": [],
-        "edhrec_rank": 17304,
+        "edhrec_rank": 17359,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -1503,7 +1503,7 @@
         "oracle_text": [
           "{T}: Add one mana of any color. During your next untap step, as you untap your permanents, return this land to its owner's hand."
         ],
-        "price": 34.97,
+        "price": 33.83,
         "quantity": 1,
         "reserved": true,
         "type_line": "Land"
@@ -1513,7 +1513,7 @@
         "colors": [
           "G"
         ],
-        "edhrec_rank": 1549,
+        "edhrec_rank": 1594,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -1521,7 +1521,7 @@
         "oracle_text": [
           "Return target permanent card from your graveyard to your hand. Proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)"
         ],
-        "price": 0.9,
+        "price": 0.74,
         "quantity": 1,
         "reserved": false,
         "type_line": "Sorcery"
@@ -1529,7 +1529,7 @@
       {
         "cmc": 0.0,
         "colors": [],
-        "edhrec_rank": 76,
+        "edhrec_rank": 77,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -1537,7 +1537,7 @@
         "oracle_text": [
           "Each land is a Swamp in addition to its other land types."
         ],
-        "price": 52.47,
+        "price": 57.85,
         "quantity": 1,
         "reserved": false,
         "type_line": "Legendary Land"
@@ -1545,7 +1545,7 @@
       {
         "cmc": 0.0,
         "colors": [],
-        "edhrec_rank": 48,
+        "edhrec_rank": 49,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -1553,7 +1553,7 @@
         "oracle_text": [
           "{T}, Pay 1 life, Sacrifice this land: Search your library for a Swamp or Forest card, put it onto the battlefield, then shuffle."
         ],
-        "price": 28.72,
+        "price": 31.26,
         "quantity": 1,
         "reserved": false,
         "type_line": "Land"
@@ -1563,7 +1563,7 @@
         "colors": [
           "U"
         ],
-        "edhrec_rank": 7938,
+        "edhrec_rank": 8126,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -1571,7 +1571,7 @@
         "oracle_text": [
           "Draw three cards. Proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)"
         ],
-        "price": 0.28,
+        "price": 0.26,
         "quantity": 1,
         "reserved": false,
         "type_line": "Sorcery"
@@ -1579,10 +1579,10 @@
       {
         "cmc": 2.0,
         "colors": [
-          "B",
-          "U"
+          "U",
+          "B"
         ],
-        "edhrec_rank": 7611,
+        "edhrec_rank": 7746,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -1600,7 +1600,7 @@
         "colors": [
           "G"
         ],
-        "edhrec_rank": 1256,
+        "edhrec_rank": 1273,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -1608,7 +1608,7 @@
         "oracle_text": [
           "Trample, haste\nIf you would put one or more counters on a permanent or player, put twice that many of each of those kinds of counters on that permanent or player instead.\nIf an opponent would put one or more counters on a permanent or player, they put half that many of each of those kinds of counters on that permanent or player instead, rounded down."
         ],
-        "price": 36.8,
+        "price": 36.07,
         "quantity": 1,
         "reserved": false,
         "type_line": "Legendary Creature — Phyrexian Praetor"
@@ -1618,7 +1618,7 @@
         "colors": [
           "B"
         ],
-        "edhrec_rank": 2349,
+        "edhrec_rank": 2364,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -1626,7 +1626,7 @@
         "oracle_text": [
           "Each opponent sacrifices a creature or planeswalker of their choice and gets a poison counter."
         ],
-        "price": 0.39,
+        "price": 0.37,
         "quantity": 1,
         "reserved": false,
         "type_line": "Instant"
@@ -1636,7 +1636,7 @@
         "colors": [
           "B"
         ],
-        "edhrec_rank": 1250,
+        "edhrec_rank": 1235,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -1644,7 +1644,7 @@
         "oracle_text": [
           "Compleated ({B/P} can be paid with {B} or 2 life. If life was paid, this planeswalker enters with two fewer loyalty counters.)\n0: You draw a card and lose 1 life. Proliferate.\n−2: Target creature becomes a Treasure artifact with \"{T}, Sacrifice this artifact: Add one mana of any color\" and loses all other card types and abilities.\n−9: If target player has fewer than nine poison counters, they get a number of poison counters equal to the difference."
         ],
-        "price": 2.77,
+        "price": 3.12,
         "quantity": 1,
         "reserved": false,
         "type_line": "Legendary Planeswalker — Vraska"
@@ -1654,7 +1654,7 @@
         "colors": [
           "B"
         ],
-        "edhrec_rank": 3710,
+        "edhrec_rank": 3769,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -1662,7 +1662,7 @@
         "oracle_text": [
           "Target creature gets -1/-1 until end of turn. Proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)"
         ],
-        "price": 0.36,
+        "price": 0.31,
         "quantity": 1,
         "reserved": false,
         "type_line": "Instant"
@@ -1670,7 +1670,7 @@
       {
         "cmc": 0.0,
         "colors": [],
-        "edhrec_rank": 45,
+        "edhrec_rank": 44,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -1678,7 +1678,7 @@
         "oracle_text": [
           "{T}, Pay 1 life, Sacrifice this land: Search your library for a Forest or Plains card, put it onto the battlefield, then shuffle."
         ],
-        "price": 11.6,
+        "price": 12.71,
         "quantity": 1,
         "reserved": false,
         "type_line": "Land"
@@ -1686,7 +1686,7 @@
       {
         "cmc": 0.0,
         "colors": [],
-        "edhrec_rank": 80,
+        "edhrec_rank": 81,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -1694,7 +1694,7 @@
         "oracle_text": [
           "Each land is a Forest in addition to its other land types."
         ],
-        "price": 11.88,
+        "price": 13.47,
         "quantity": 1,
         "reserved": false,
         "type_line": "Legendary Land"
@@ -1710,7 +1710,7 @@
         "oracle_text": [
           "({T}: Add {B}, {G}, or {U}.)\nThis land enters tapped.\nCycling {3} ({3}, Discard this card: Draw a card.)"
         ],
-        "price": 20.54,
+        "price": 21.83,
         "quantity": 1,
         "reserved": false,
         "type_line": "Land — Swamp Forest Island"
@@ -1777,7 +1777,7 @@
         "colors": [
           "W"
         ],
-        "edhrec_rank": 3160,
+        "edhrec_rank": 3161,
         "gamechanger": false,
         "isCommander": true,
         "layout": "normal",
@@ -1785,7 +1785,7 @@
         "oracle_text": [
           "{R}: All creatures gain trample and haste until end of turn.\n{1}{G}: Put a +1/+1 counter on target creature.\n{2}{W}: Target player gains 5 life.\n{3}{U}: Target player draws a card.\n{4}{B}: Put target creature card from a graveyard onto the battlefield under its owner's control."
         ],
-        "price": 0.84,
+        "price": 0.58,
         "quantity": 1,
         "reserved": false,
         "type_line": "Legendary Creature — Human Noble"
@@ -1795,7 +1795,7 @@
         "colors": [
           "W"
         ],
-        "edhrec_rank": 4078,
+        "edhrec_rank": 4122,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -1803,7 +1803,7 @@
         "oracle_text": [
           "Destroy all lands."
         ],
-        "price": 7.2,
+        "price": 7.33,
         "quantity": 1,
         "reserved": false,
         "type_line": "Sorcery"
@@ -1813,7 +1813,7 @@
         "colors": [
           "W"
         ],
-        "edhrec_rank": 7117,
+        "edhrec_rank": 7230,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -1837,7 +1837,7 @@
         "oracle_text": [
           "{T}: Add one mana of any color in your commander's color identity."
         ],
-        "price": 0.19,
+        "price": 0.16,
         "quantity": 1,
         "reserved": false,
         "type_line": "Land"
@@ -1847,15 +1847,15 @@
         "colors": [
           "U"
         ],
-        "edhrec_rank": 58,
-        "gamechanger": true,
+        "edhrec_rank": 60,
+        "gamechanger": "disruption",
         "isCommander": false,
         "layout": "normal",
         "name": "Cyclonic Rift",
         "oracle_text": [
           "Return target nonland permanent you don't control to its owner's hand.\nOverload {6}{U} (You may cast this spell for its overload cost. If you do, change \"target\" in its text to \"each.\")"
         ],
-        "price": 29.49,
+        "price": 29.07,
         "quantity": 1,
         "reserved": false,
         "type_line": "Instant"
@@ -1865,15 +1865,15 @@
         "colors": [
           "B"
         ],
-        "edhrec_rank": 931,
-        "gamechanger": false,
+        "edhrec_rank": 937,
+        "gamechanger": "tutor",
         "isCommander": false,
         "layout": "normal",
         "name": "Demonic Consultation",
         "oracle_text": [
           "Choose a card name. Exile the top six cards of your library, then reveal cards from the top of your library until you reveal a card with the chosen name. Put that card into your hand and exile all other cards revealed this way."
         ],
-        "price": 5.08,
+        "price": 6.08,
         "quantity": 1,
         "reserved": false,
         "type_line": "Instant"
@@ -1883,15 +1883,15 @@
         "colors": [
           "B"
         ],
-        "edhrec_rank": 64,
-        "gamechanger": true,
+        "edhrec_rank": 66,
+        "gamechanger": "tutor",
         "isCommander": false,
         "layout": "normal",
         "name": "Demonic Tutor",
         "oracle_text": [
           "Search your library for a card, put that card into your hand, then shuffle."
         ],
-        "price": 59.36,
+        "price": 59.8,
         "quantity": 1,
         "reserved": false,
         "type_line": "Sorcery"
@@ -1901,7 +1901,7 @@
         "colors": [
           "W"
         ],
-        "edhrec_rank": 2759,
+        "edhrec_rank": 2781,
         "gamechanger": false,
         "isCommander": false,
         "layout": "modal_dfc",
@@ -1910,7 +1910,7 @@
           "Create two 4/4 white Angel Warrior creature tokens with flying. Non-Angel creatures you control gain indestructible until your next turn.",
           "As this land enters, you may pay 3 life. If you don't, it enters tapped.\n{T}: Add {W}."
         ],
-        "price": 4.02,
+        "price": 3.9,
         "quantity": 1,
         "reserved": false,
         "type_line": "Sorcery // Land"
@@ -1920,7 +1920,7 @@
         "colors": [
           "G"
         ],
-        "edhrec_rank": 2503,
+        "edhrec_rank": 2523,
         "gamechanger": false,
         "isCommander": false,
         "layout": "modal_dfc",
@@ -1929,7 +1929,7 @@
           "Vigilance\n{T}: Add one mana of any color.\nOther legendary creatures you control have vigilance and \"{T}: Add one mana of any color.\"",
           "At the beginning of your upkeep, reveal cards from the top of your library until you reveal a creature or planeswalker card. Put that card onto the battlefield and the rest on the bottom of your library in a random order."
         ],
-        "price": 17.39,
+        "price": 19.61,
         "quantity": 1,
         "reserved": false,
         "type_line": "Legendary Creature — God // Legendary Enchantment"
@@ -1939,7 +1939,7 @@
         "colors": [
           "B"
         ],
-        "edhrec_rank": 521,
+        "edhrec_rank": 528,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -1947,7 +1947,7 @@
         "oracle_text": [
           "Whenever an opponent loses life, you gain that much life."
         ],
-        "price": 40.65,
+        "price": 41.11,
         "quantity": 1,
         "reserved": false,
         "type_line": "Enchantment"
@@ -1957,7 +1957,7 @@
         "colors": [
           "W"
         ],
-        "edhrec_rank": 15465,
+        "edhrec_rank": 15561,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -1965,7 +1965,7 @@
         "oracle_text": [
           "Noncreature spells cost {1} more to cast."
         ],
-        "price": 6.87,
+        "price": 6.09,
         "quantity": 1,
         "reserved": false,
         "type_line": "Creature — Human Cleric"
@@ -2007,15 +2007,15 @@
         "colors": [
           "U"
         ],
-        "edhrec_rank": 46,
-        "gamechanger": true,
+        "edhrec_rank": 48,
+        "gamechanger": "advantage",
         "isCommander": false,
         "layout": "normal",
         "name": "Rhystic Study",
         "oracle_text": [
           "Whenever an opponent casts a spell, you may draw a card unless that player pays {1}."
         ],
-        "price": 65.76,
+        "price": 62.84,
         "quantity": 1,
         "reserved": false,
         "type_line": "Enchantment"
@@ -2025,7 +2025,7 @@
         "colors": [
           "B"
         ],
-        "edhrec_rank": 505,
+        "edhrec_rank": 514,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -2033,7 +2033,7 @@
         "oracle_text": [
           "Whenever you gain life, target opponent loses that much life."
         ],
-        "price": 5.37,
+        "price": 5.49,
         "quantity": 1,
         "reserved": false,
         "type_line": "Enchantment"
@@ -2043,15 +2043,15 @@
         "colors": [
           "W"
         ],
-        "edhrec_rank": 68,
-        "gamechanger": true,
+        "edhrec_rank": 70,
+        "gamechanger": "advantage",
         "isCommander": false,
         "layout": "normal",
         "name": "Smothering Tithe",
         "oracle_text": [
           "Whenever an opponent draws a card, that player may pay {2}. If the player doesn't, you create a Treasure token. (It's an artifact with \"{T}, Sacrifice this token: Add one mana of any color.\")"
         ],
-        "price": 55.62,
+        "price": 56.6,
         "quantity": 1,
         "reserved": false,
         "type_line": "Enchantment"
@@ -2067,7 +2067,7 @@
         "oracle_text": [
           "{T}: Add {C}{C}."
         ],
-        "price": 1.22,
+        "price": 1.26,
         "quantity": 1,
         "reserved": false,
         "type_line": "Artifact"
@@ -2083,7 +2083,7 @@
         "oracle_text": [
           "({T}: Add {B}.)"
         ],
-        "price": 0.11,
+        "price": 0.1,
         "quantity": 10,
         "reserved": false,
         "type_line": "Basic Land — Swamp"
@@ -2093,7 +2093,7 @@
         "colors": [
           "U"
         ],
-        "edhrec_rank": 2681,
+        "edhrec_rank": 2723,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -2101,7 +2101,7 @@
         "oracle_text": [
           "Take an extra turn after this one. Exile Temporal Mastery.\nMiracle {1}{U} (You may cast this card for its miracle cost when you draw it if it's the first card you drew this turn.)"
         ],
-        "price": 4.56,
+        "price": 4.84,
         "quantity": 1,
         "reserved": false,
         "type_line": "Sorcery"
@@ -2111,7 +2111,7 @@
         "colors": [
           "W"
         ],
-        "edhrec_rank": 2407,
+        "edhrec_rank": 2444,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -2119,7 +2119,7 @@
         "oracle_text": [
           "First strike\nNoncreature spells cost {1} more to cast."
         ],
-        "price": 0.43,
+        "price": 0.4,
         "quantity": 1,
         "reserved": false,
         "type_line": "Legendary Creature — Human Soldier"
@@ -2129,15 +2129,15 @@
         "colors": [
           "U"
         ],
-        "edhrec_rank": 461,
-        "gamechanger": true,
+        "edhrec_rank": 466,
+        "gamechanger": "combo",
         "isCommander": false,
         "layout": "normal",
         "name": "Thassa's Oracle",
         "oracle_text": [
           "When this creature enters, look at the top X cards of your library, where X is your devotion to blue. Put up to one of them on top of your library and the rest on the bottom of your library in a random order. If X is greater than or equal to the number of cards in your library, you win the game. (Each {U} in the mana costs of permanents you control counts toward your devotion to blue.)"
         ],
-        "price": 17.26,
+        "price": 18.09,
         "quantity": 1,
         "reserved": false,
         "type_line": "Creature — Merfolk Wizard"
@@ -2147,7 +2147,7 @@
         "colors": [
           "U"
         ],
-        "edhrec_rank": 2006,
+        "edhrec_rank": 2011,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -2155,7 +2155,7 @@
         "oracle_text": [
           "Target player takes an extra turn after this one."
         ],
-        "price": 7.16,
+        "price": 8.95,
         "quantity": 1,
         "reserved": false,
         "type_line": "Sorcery"
@@ -2163,7 +2163,7 @@
       {
         "cmc": 2.0,
         "colors": [],
-        "edhrec_rank": 3464,
+        "edhrec_rank": 3505,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -2171,7 +2171,7 @@
         "oracle_text": [
           "As long as this artifact is untapped, players can't untap more than one land during their untap steps."
         ],
-        "price": 11.65,
+        "price": 11.33,
         "quantity": 1,
         "reserved": false,
         "type_line": "Artifact"
@@ -2181,13 +2181,13 @@
       {
         "cards": [
           {
-            "name": "Sanguine Bond",
+            "name": "Exquisite Blood",
             "zone": [
               "B"
             ]
           },
           {
-            "name": "Exquisite Blood",
+            "name": "Sanguine Bond",
             "zone": [
               "B"
             ]
@@ -2243,11 +2243,887 @@
   {
     "cards": [
       {
+        "cmc": 5.0,
+        "colors": [
+          "W"
+        ],
+        "edhrec_rank": 3161,
+        "gamechanger": false,
+        "isCommander": true,
+        "layout": "normal",
+        "name": "Kenrith, the Returned King",
+        "oracle_text": [
+          "{R}: All creatures gain trample and haste until end of turn.\n{1}{G}: Put a +1/+1 counter on target creature.\n{2}{W}: Target player gains 5 life.\n{3}{U}: Target player draws a card.\n{4}{B}: Put target creature card from a graveyard onto the battlefield under its owner's control."
+        ],
+        "price": 0.58,
+        "quantity": 1,
+        "reserved": false,
+        "type_line": "Legendary Creature — Human Noble"
+      },
+      {
+        "cmc": 4.0,
+        "colors": [
+          "U"
+        ],
+        "edhrec_rank": 989,
+        "gamechanger": false,
+        "isCommander": false,
+        "layout": "normal",
+        "name": "Archaeomancer",
+        "oracle_text": [
+          "When this creature enters, return target instant or sorcery card from your graveyard to your hand."
+        ],
+        "price": 0.25,
+        "quantity": 1,
+        "reserved": false,
+        "type_line": "Creature — Human Wizard"
+      },
+      {
+        "cmc": 0.0,
+        "colors": [],
+        "edhrec_rank": null,
+        "gamechanger": false,
+        "isCommander": false,
+        "layout": "normal",
+        "name": "Forest",
+        "oracle_text": [
+          "({T}: Add {G}.)"
+        ],
+        "price": 0.1,
+        "quantity": 5,
+        "reserved": false,
+        "type_line": "Basic Land — Forest"
+      },
+      {
+        "cmc": 0.0,
+        "colors": [],
+        "edhrec_rank": null,
+        "gamechanger": false,
+        "isCommander": false,
+        "layout": "normal",
+        "name": "Island",
+        "oracle_text": [
+          "({T}: Add {U}.)"
+        ],
+        "price": 0.08,
+        "quantity": 5,
+        "reserved": false,
+        "type_line": "Basic Land — Island"
+      },
+      {
+        "cmc": 2.0,
+        "colors": [
+          "G"
+        ],
+        "edhrec_rank": 1416,
+        "gamechanger": false,
+        "isCommander": false,
+        "layout": "normal",
+        "name": "Regrowth",
+        "oracle_text": [
+          "Return target card from your graveyard to your hand."
+        ],
+        "price": 0.43,
+        "quantity": 1,
+        "reserved": false,
+        "type_line": "Sorcery"
+      },
+      {
+        "cmc": 2.0,
+        "colors": [
+          "R"
+        ],
+        "edhrec_rank": 1462,
+        "gamechanger": false,
+        "isCommander": false,
+        "layout": "normal",
+        "name": "Reverberate",
+        "oracle_text": [
+          "Copy target instant or sorcery spell. You may choose new targets for the copy."
+        ],
+        "price": 2.71,
+        "quantity": 1,
+        "reserved": false,
+        "type_line": "Instant"
+      },
+      {
+        "cmc": 7.0,
+        "colors": [
+          "U"
+        ],
+        "edhrec_rank": 2723,
+        "gamechanger": false,
+        "isCommander": false,
+        "layout": "normal",
+        "name": "Temporal Mastery",
+        "oracle_text": [
+          "Take an extra turn after this one. Exile Temporal Mastery.\nMiracle {1}{U} (You may cast this card for its miracle cost when you draw it if it's the first card you drew this turn.)"
+        ],
+        "price": 4.84,
+        "quantity": 1,
+        "reserved": false,
+        "type_line": "Sorcery"
+      },
+      {
+        "cmc": 2.0,
+        "colors": [
+          "U"
+        ],
+        "edhrec_rank": 6220,
+        "gamechanger": false,
+        "isCommander": false,
+        "layout": "normal",
+        "name": "Twincast",
+        "oracle_text": [
+          "Copy target instant or sorcery spell. You may choose new targets for the copy."
+        ],
+        "price": 6.97,
+        "quantity": 1,
+        "reserved": false,
+        "type_line": "Instant"
+      }
+    ],
+    "combos": [
+      {
+        "cards": [
+          {
+            "name": "Twincast",
+            "zone": [
+              "H"
+            ]
+          },
+          {
+            "name": "Reverberate",
+            "zone": [
+              "H"
+            ]
+          }
+        ],
+        "id": "1534-5026",
+        "mv": 4.0,
+        "notablePrerequisites": "",
+        "produces": [
+          {
+            "id": 77
+          }
+        ],
+        "requires": []
+      }
+    ],
+    "file": "bracket_bait_extra_turn_copies.txt"
+  },
+  {
+    "cards": [
+      {
+        "cmc": 5.0,
+        "colors": [
+          "W"
+        ],
+        "edhrec_rank": 3161,
+        "gamechanger": false,
+        "isCommander": true,
+        "layout": "normal",
+        "name": "Kenrith, the Returned King",
+        "oracle_text": [
+          "{R}: All creatures gain trample and haste until end of turn.\n{1}{G}: Put a +1/+1 counter on target creature.\n{2}{W}: Target player gains 5 life.\n{3}{U}: Target player draws a card.\n{4}{B}: Put target creature card from a graveyard onto the battlefield under its owner's control."
+        ],
+        "price": 0.58,
+        "quantity": 1,
+        "reserved": false,
+        "type_line": "Legendary Creature — Human Noble"
+      },
+      {
+        "cmc": 3.0,
+        "colors": [
+          "G"
+        ],
+        "edhrec_rank": 123,
+        "gamechanger": false,
+        "isCommander": false,
+        "layout": "normal",
+        "name": "Eternal Witness",
+        "oracle_text": [
+          "When this creature enters, you may return target card from your graveyard to your hand."
+        ],
+        "price": 1.57,
+        "quantity": 1,
+        "reserved": false,
+        "type_line": "Creature — Human Shaman"
+      },
+      {
+        "cmc": 0.0,
+        "colors": [],
+        "edhrec_rank": null,
+        "gamechanger": false,
+        "isCommander": false,
+        "layout": "normal",
+        "name": "Forest",
+        "oracle_text": [
+          "({T}: Add {G}.)"
+        ],
+        "price": 0.1,
+        "quantity": 5,
+        "reserved": false,
+        "type_line": "Basic Land — Forest"
+      },
+      {
+        "cmc": 0.0,
+        "colors": [],
+        "edhrec_rank": null,
+        "gamechanger": false,
+        "isCommander": false,
+        "layout": "normal",
+        "name": "Island",
+        "oracle_text": [
+          "({T}: Add {U}.)"
+        ],
+        "price": 0.08,
+        "quantity": 5,
+        "reserved": false,
+        "type_line": "Basic Land — Island"
+      },
+      {
+        "cmc": 2.0,
+        "colors": [
+          "G"
+        ],
+        "edhrec_rank": 1416,
+        "gamechanger": false,
+        "isCommander": false,
+        "layout": "normal",
+        "name": "Regrowth",
+        "oracle_text": [
+          "Return target card from your graveyard to your hand."
+        ],
+        "price": 0.43,
+        "quantity": 1,
+        "reserved": false,
+        "type_line": "Sorcery"
+      },
+      {
+        "cmc": 5.0,
+        "colors": [
+          "U"
+        ],
+        "edhrec_rank": 2011,
+        "gamechanger": false,
+        "isCommander": false,
+        "layout": "normal",
+        "name": "Time Warp",
+        "oracle_text": [
+          "Target player takes an extra turn after this one."
+        ],
+        "price": 8.95,
+        "quantity": 1,
+        "reserved": false,
+        "type_line": "Sorcery"
+      }
+    ],
+    "combos": [],
+    "file": "bracket_bait_extra_turn_recursion.txt"
+  },
+  {
+    "cards": [
+      {
+        "cmc": 5.0,
+        "colors": [
+          "W"
+        ],
+        "edhrec_rank": 3161,
+        "gamechanger": false,
+        "isCommander": true,
+        "layout": "normal",
+        "name": "Kenrith, the Returned King",
+        "oracle_text": [
+          "{R}: All creatures gain trample and haste until end of turn.\n{1}{G}: Put a +1/+1 counter on target creature.\n{2}{W}: Target player gains 5 life.\n{3}{U}: Target player draws a card.\n{4}{B}: Put target creature card from a graveyard onto the battlefield under its owner's control."
+        ],
+        "price": 0.58,
+        "quantity": 1,
+        "reserved": false,
+        "type_line": "Legendary Creature — Human Noble"
+      },
+      {
+        "cmc": 2.0,
+        "colors": [
+          "B"
+        ],
+        "edhrec_rank": 66,
+        "gamechanger": "tutor",
+        "isCommander": false,
+        "layout": "normal",
+        "name": "Demonic Tutor",
+        "oracle_text": [
+          "Search your library for a card, put that card into your hand, then shuffle."
+        ],
+        "price": 59.8,
+        "quantity": 1,
+        "reserved": false,
+        "type_line": "Sorcery"
+      },
+      {
+        "cmc": 0.0,
+        "colors": [],
+        "edhrec_rank": null,
+        "gamechanger": false,
+        "isCommander": false,
+        "layout": "normal",
+        "name": "Island",
+        "oracle_text": [
+          "({T}: Add {U}.)"
+        ],
+        "price": 0.08,
+        "quantity": 5,
+        "reserved": false,
+        "type_line": "Basic Land — Island"
+      },
+      {
+        "cmc": 1.0,
+        "colors": [],
+        "edhrec_rank": 155,
+        "gamechanger": "fastmana",
+        "isCommander": false,
+        "layout": "normal",
+        "name": "Mana Vault",
+        "oracle_text": [
+          "This artifact doesn't untap during your untap step.\nAt the beginning of your upkeep, you may pay {4}. If you do, untap this artifact.\nAt the beginning of your draw step, if this artifact is tapped, it deals 1 damage to you.\n{T}: Add {C}{C}{C}."
+        ],
+        "price": 98.78,
+        "quantity": 1,
+        "reserved": false,
+        "type_line": "Artifact"
+      },
+      {
+        "cmc": 3.0,
+        "colors": [
+          "U"
+        ],
+        "edhrec_rank": 48,
+        "gamechanger": "advantage",
+        "isCommander": false,
+        "layout": "normal",
+        "name": "Rhystic Study",
+        "oracle_text": [
+          "Whenever an opponent casts a spell, you may draw a card unless that player pays {1}."
+        ],
+        "price": 62.84,
+        "quantity": 1,
+        "reserved": false,
+        "type_line": "Enchantment"
+      },
+      {
+        "cmc": 1.0,
+        "colors": [],
+        "edhrec_rank": 1,
+        "gamechanger": false,
+        "isCommander": false,
+        "layout": "normal",
+        "name": "Sol Ring",
+        "oracle_text": [
+          "{T}: Add {C}{C}."
+        ],
+        "price": 1.26,
+        "quantity": 1,
+        "reserved": false,
+        "type_line": "Artifact"
+      },
+      {
+        "cmc": 0.0,
+        "colors": [],
+        "edhrec_rank": null,
+        "gamechanger": false,
+        "isCommander": false,
+        "layout": "normal",
+        "name": "Swamp",
+        "oracle_text": [
+          "({T}: Add {B}.)"
+        ],
+        "price": 0.1,
+        "quantity": 5,
+        "reserved": false,
+        "type_line": "Basic Land — Swamp"
+      }
+    ],
+    "combos": [],
+    "file": "bracket_bait_fast_mana.txt"
+  },
+  {
+    "cards": [
+      {
+        "cmc": 5.0,
+        "colors": [
+          "W"
+        ],
+        "edhrec_rank": 3161,
+        "gamechanger": false,
+        "isCommander": true,
+        "layout": "normal",
+        "name": "Kenrith, the Returned King",
+        "oracle_text": [
+          "{R}: All creatures gain trample and haste until end of turn.\n{1}{G}: Put a +1/+1 counter on target creature.\n{2}{W}: Target player gains 5 life.\n{3}{U}: Target player draws a card.\n{4}{B}: Put target creature card from a graveyard onto the battlefield under its owner's control."
+        ],
+        "price": 0.58,
+        "quantity": 1,
+        "reserved": false,
+        "type_line": "Legendary Creature — Human Noble"
+      },
+      {
+        "cmc": 0.0,
+        "colors": [],
+        "edhrec_rank": 72,
+        "gamechanger": "fastmana",
+        "isCommander": false,
+        "layout": "normal",
+        "name": "Ancient Tomb",
+        "oracle_text": [
+          "{T}: Add {C}{C}. This land deals 2 damage to you."
+        ],
+        "price": 130.9,
+        "quantity": 1,
+        "reserved": false,
+        "type_line": "Land"
+      },
+      {
+        "cmc": 0.0,
+        "colors": [],
+        "edhrec_rank": 156,
+        "gamechanger": "fastmana",
+        "isCommander": false,
+        "layout": "normal",
+        "name": "Chrome Mox",
+        "oracle_text": [
+          "Imprint — When this artifact enters, you may exile a nonartifact, nonland card from your hand.\n{T}: Add one mana of any of the exiled card's colors."
+        ],
+        "price": 156.55,
+        "quantity": 1,
+        "reserved": false,
+        "type_line": "Artifact"
+      },
+      {
+        "cmc": 0.0,
+        "colors": [],
+        "edhrec_rank": null,
+        "gamechanger": false,
+        "isCommander": false,
+        "layout": "normal",
+        "name": "Island",
+        "oracle_text": [
+          "({T}: Add {U}.)"
+        ],
+        "price": 0.08,
+        "quantity": 5,
+        "reserved": false,
+        "type_line": "Basic Land — Island"
+      },
+      {
+        "cmc": 1.0,
+        "colors": [],
+        "edhrec_rank": 155,
+        "gamechanger": "fastmana",
+        "isCommander": false,
+        "layout": "normal",
+        "name": "Mana Vault",
+        "oracle_text": [
+          "This artifact doesn't untap during your untap step.\nAt the beginning of your upkeep, you may pay {4}. If you do, untap this artifact.\nAt the beginning of your draw step, if this artifact is tapped, it deals 1 damage to you.\n{T}: Add {C}{C}{C}."
+        ],
+        "price": 98.78,
+        "quantity": 1,
+        "reserved": false,
+        "type_line": "Artifact"
+      },
+      {
+        "cmc": 0.0,
+        "colors": [],
+        "edhrec_rank": 250,
+        "gamechanger": "fastmana",
+        "isCommander": false,
+        "layout": "normal",
+        "name": "Mox Diamond",
+        "oracle_text": [
+          "If this artifact would enter, you may discard a land card instead. If you do, put this artifact onto the battlefield. If you don't, put it into its owner's graveyard.\n{T}: Add one mana of any color."
+        ],
+        "price": 1161.4,
+        "quantity": 1,
+        "reserved": true,
+        "type_line": "Artifact"
+      },
+      {
+        "cmc": 0.0,
+        "colors": [],
+        "edhrec_rank": null,
+        "gamechanger": false,
+        "isCommander": false,
+        "layout": "normal",
+        "name": "Swamp",
+        "oracle_text": [
+          "({T}: Add {B}.)"
+        ],
+        "price": 0.1,
+        "quantity": 5,
+        "reserved": false,
+        "type_line": "Basic Land — Swamp"
+      }
+    ],
+    "combos": [],
+    "file": "bracket_bait_four_fast_mana.txt"
+  },
+  {
+    "cards": [
+      {
+        "cmc": 4.0,
+        "colors": [
+          "W",
+          "B",
+          "R"
+        ],
+        "edhrec_rank": 3502,
+        "gamechanger": false,
+        "isCommander": true,
+        "layout": "normal",
+        "name": "Kaalia of the Vast",
+        "oracle_text": [
+          "Flying\nWhenever Kaalia attacks an opponent, you may put an Angel, Demon, or Dragon creature card from your hand onto the battlefield tapped and attacking that opponent."
+        ],
+        "price": 4.18,
+        "quantity": 1,
+        "reserved": false,
+        "type_line": "Legendary Creature — Human Cleric"
+      },
+      {
+        "cmc": 2.0,
+        "colors": [
+          "W"
+        ],
+        "edhrec_rank": 7230,
+        "gamechanger": false,
+        "isCommander": false,
+        "layout": "normal",
+        "name": "Charitable Levy",
+        "oracle_text": [
+          "Noncreature spells cost {1} more to cast.\nWhenever a player casts a noncreature spell, put a collection counter on this enchantment. Then if there are three or more collection counters on it, sacrifice it. If you do, draw a card, then you may search your library for a Plains card, put it onto the battlefield tapped, then shuffle."
+        ],
+        "price": 0.22,
+        "quantity": 1,
+        "reserved": false,
+        "type_line": "Enchantment"
+      },
+      {
+        "cmc": 0.0,
+        "colors": [],
+        "edhrec_rank": null,
+        "gamechanger": false,
+        "isCommander": false,
+        "layout": "normal",
+        "name": "Island",
+        "oracle_text": [
+          "({T}: Add {U}.)"
+        ],
+        "price": 0.08,
+        "quantity": 5,
+        "reserved": false,
+        "type_line": "Basic Land — Island"
+      },
+      {
+        "cmc": 3.0,
+        "colors": [
+          "U"
+        ],
+        "edhrec_rank": 10890,
+        "gamechanger": false,
+        "isCommander": false,
+        "layout": "normal",
+        "name": "Mana Breach",
+        "oracle_text": [
+          "Whenever a player casts a spell, that player returns a land they control to its owner's hand."
+        ],
+        "price": 0.36,
+        "quantity": 1,
+        "reserved": false,
+        "type_line": "Enchantment"
+      },
+      {
+        "cmc": 0.0,
+        "colors": [],
+        "edhrec_rank": null,
+        "gamechanger": false,
+        "isCommander": false,
+        "layout": "normal",
+        "name": "Plains",
+        "oracle_text": [
+          "({T}: Add {W}.)"
+        ],
+        "price": 0.08,
+        "quantity": 5,
+        "reserved": false,
+        "type_line": "Basic Land — Plains"
+      }
+    ],
+    "combos": [],
+    "file": "bracket_bait_land_denial.txt"
+  },
+  {
+    "cards": [
+      {
+        "cmc": 5.0,
+        "colors": [
+          "W"
+        ],
+        "edhrec_rank": 3161,
+        "gamechanger": false,
+        "isCommander": true,
+        "layout": "normal",
+        "name": "Kenrith, the Returned King",
+        "oracle_text": [
+          "{R}: All creatures gain trample and haste until end of turn.\n{1}{G}: Put a +1/+1 counter on target creature.\n{2}{W}: Target player gains 5 life.\n{3}{U}: Target player draws a card.\n{4}{B}: Put target creature card from a graveyard onto the battlefield under its owner's control."
+        ],
+        "price": 0.58,
+        "quantity": 1,
+        "reserved": false,
+        "type_line": "Legendary Creature — Human Noble"
+      },
+      {
+        "cmc": 0.0,
+        "colors": [],
+        "edhrec_rank": null,
+        "gamechanger": false,
+        "isCommander": false,
+        "layout": "normal",
+        "name": "Island",
+        "oracle_text": [
+          "({T}: Add {U}.)"
+        ],
+        "price": 0.08,
+        "quantity": 5,
+        "reserved": false,
+        "type_line": "Basic Land — Island"
+      },
+      {
+        "cmc": 3.0,
+        "colors": [],
+        "edhrec_rank": 5531,
+        "gamechanger": false,
+        "isCommander": false,
+        "layout": "normal",
+        "name": "Magistrate's Scepter",
+        "oracle_text": [
+          "{4}, {T}: Put a charge counter on this artifact.\n{T}, Remove three charge counters from this artifact: Take an extra turn after this one."
+        ],
+        "price": 3.58,
+        "quantity": 1,
+        "reserved": false,
+        "type_line": "Artifact"
+      },
+      {
+        "cmc": 0.0,
+        "colors": [],
+        "edhrec_rank": null,
+        "gamechanger": false,
+        "isCommander": false,
+        "layout": "normal",
+        "name": "Swamp",
+        "oracle_text": [
+          "({T}: Add {B}.)"
+        ],
+        "price": 0.1,
+        "quantity": 5,
+        "reserved": false,
+        "type_line": "Basic Land — Swamp"
+      },
+      {
+        "cmc": 2.0,
+        "colors": [
+          "U"
+        ],
+        "edhrec_rank": 6220,
+        "gamechanger": false,
+        "isCommander": false,
+        "layout": "normal",
+        "name": "Twincast",
+        "oracle_text": [
+          "Copy target instant or sorcery spell. You may choose new targets for the copy."
+        ],
+        "price": 6.97,
+        "quantity": 1,
+        "reserved": false,
+        "type_line": "Instant"
+      }
+    ],
+    "combos": [],
+    "file": "bracket_bait_one_extra_turn.txt"
+  },
+  {
+    "cards": [
+      {
+        "cmc": 5.0,
+        "colors": [
+          "W"
+        ],
+        "edhrec_rank": 3161,
+        "gamechanger": false,
+        "isCommander": true,
+        "layout": "normal",
+        "name": "Kenrith, the Returned King",
+        "oracle_text": [
+          "{R}: All creatures gain trample and haste until end of turn.\n{1}{G}: Put a +1/+1 counter on target creature.\n{2}{W}: Target player gains 5 life.\n{3}{U}: Target player draws a card.\n{4}{B}: Put target creature card from a graveyard onto the battlefield under its owner's control."
+        ],
+        "price": 0.58,
+        "quantity": 1,
+        "reserved": false,
+        "type_line": "Legendary Creature — Human Noble"
+      },
+      {
+        "cmc": 0.0,
+        "colors": [],
+        "edhrec_rank": null,
+        "gamechanger": false,
+        "isCommander": false,
+        "layout": "normal",
+        "name": "Island",
+        "oracle_text": [
+          "({T}: Add {U}.)"
+        ],
+        "price": 0.08,
+        "quantity": 5,
+        "reserved": false,
+        "type_line": "Basic Land — Island"
+      },
+      {
+        "cmc": 0.0,
+        "colors": [],
+        "edhrec_rank": null,
+        "gamechanger": false,
+        "isCommander": false,
+        "layout": "normal",
+        "name": "Plains",
+        "oracle_text": [
+          "({T}: Add {W}.)"
+        ],
+        "price": 0.08,
+        "quantity": 5,
+        "reserved": false,
+        "type_line": "Basic Land — Plains"
+      },
+      {
+        "cmc": 4.0,
+        "colors": [
+          "U"
+        ],
+        "edhrec_rank": 2154,
+        "gamechanger": false,
+        "isCommander": false,
+        "layout": "normal",
+        "name": "Teferi, Master of Time",
+        "oracle_text": [
+          "You may activate loyalty abilities of Teferi on any player's turn any time you could cast an instant.\n+1: Draw a card, then discard a card.\n−3: Target creature you don't control phases out. (Treat it and anything attached to it as though they don't exist until its controller's next turn.)\n−10: Take two extra turns after this one."
+        ],
+        "price": 9.08,
+        "quantity": 1,
+        "reserved": false,
+        "type_line": "Legendary Planeswalker — Teferi"
+      }
+    ],
+    "combos": [],
+    "file": "bracket_bait_restricted_extra_turns.txt"
+  },
+  {
+    "cards": [
+      {
+        "cmc": 5.0,
+        "colors": [
+          "W"
+        ],
+        "edhrec_rank": 3161,
+        "gamechanger": false,
+        "isCommander": true,
+        "layout": "normal",
+        "name": "Kenrith, the Returned King",
+        "oracle_text": [
+          "{R}: All creatures gain trample and haste until end of turn.\n{1}{G}: Put a +1/+1 counter on target creature.\n{2}{W}: Target player gains 5 life.\n{3}{U}: Target player draws a card.\n{4}{B}: Put target creature card from a graveyard onto the battlefield under its owner's control."
+        ],
+        "price": 0.58,
+        "quantity": 1,
+        "reserved": false,
+        "type_line": "Legendary Creature — Human Noble"
+      },
+      {
+        "cmc": 0.0,
+        "colors": [],
+        "edhrec_rank": null,
+        "gamechanger": false,
+        "isCommander": false,
+        "layout": "normal",
+        "name": "Island",
+        "oracle_text": [
+          "({T}: Add {U}.)"
+        ],
+        "price": 0.08,
+        "quantity": 5,
+        "reserved": false,
+        "type_line": "Basic Land — Island"
+      },
+      {
+        "cmc": 0.0,
+        "colors": [],
+        "edhrec_rank": null,
+        "gamechanger": false,
+        "isCommander": false,
+        "layout": "normal",
+        "name": "Swamp",
+        "oracle_text": [
+          "({T}: Add {B}.)"
+        ],
+        "price": 0.1,
+        "quantity": 5,
+        "reserved": false,
+        "type_line": "Basic Land — Swamp"
+      },
+      {
+        "cmc": 7.0,
+        "colors": [
+          "U"
+        ],
+        "edhrec_rank": 2723,
+        "gamechanger": false,
+        "isCommander": false,
+        "layout": "normal",
+        "name": "Temporal Mastery",
+        "oracle_text": [
+          "Take an extra turn after this one. Exile Temporal Mastery.\nMiracle {1}{U} (You may cast this card for its miracle cost when you draw it if it's the first card you drew this turn.)"
+        ],
+        "price": 4.84,
+        "quantity": 1,
+        "reserved": false,
+        "type_line": "Sorcery"
+      },
+      {
+        "cmc": 5.0,
+        "colors": [
+          "U"
+        ],
+        "edhrec_rank": 2011,
+        "gamechanger": false,
+        "isCommander": false,
+        "layout": "normal",
+        "name": "Time Warp",
+        "oracle_text": [
+          "Target player takes an extra turn after this one."
+        ],
+        "price": 8.95,
+        "quantity": 1,
+        "reserved": false,
+        "type_line": "Sorcery"
+      }
+    ],
+    "combos": [],
+    "file": "bracket_bait_two_extra_turns.txt"
+  },
+  {
+    "cards": [
+      {
         "cmc": 1.0,
         "colors": [
           "R"
         ],
-        "edhrec_rank": 4973,
+        "edhrec_rank": 4988,
         "gamechanger": false,
         "isCommander": true,
         "layout": "normal",
@@ -2255,7 +3131,7 @@
         "oracle_text": [
           "When a player casts a spell or a creature attacks, exile Norin. Return it to the battlefield under its owner's control at the beginning of the next end step."
         ],
-        "price": 18.14,
+        "price": 15.88,
         "quantity": 1,
         "reserved": false,
         "type_line": "Legendary Creature — Human Warrior"
@@ -2265,7 +3141,7 @@
         "colors": [
           "R"
         ],
-        "edhrec_rank": 26125,
+        "edhrec_rank": 26469,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -2273,7 +3149,7 @@
         "oracle_text": [
           ""
         ],
-        "price": 0.03,
+        "price": 0.05,
         "quantity": 1,
         "reserved": false,
         "type_line": "Creature — Goblin Warrior"
@@ -2289,7 +3165,7 @@
         "oracle_text": [
           "({T}: Add {R}.)"
         ],
-        "price": 0.09,
+        "price": 0.1,
         "quantity": 20,
         "reserved": false,
         "type_line": "Basic Land — Mountain"
@@ -2299,7 +3175,7 @@
         "colors": [
           "R"
         ],
-        "edhrec_rank": 11183,
+        "edhrec_rank": 11285,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -2321,7 +3197,7 @@
       {
         "cmc": 10.0,
         "colors": [],
-        "edhrec_rank": 1109,
+        "edhrec_rank": 1107,
         "gamechanger": false,
         "isCommander": true,
         "layout": "normal",
@@ -2329,7 +3205,7 @@
         "oracle_text": [
           "When you cast this spell, draw four cards.\nAnnihilator 4 (Whenever this creature attacks, defending player sacrifices four permanents of their choice.)\nWhen Kozilek is put into a graveyard from anywhere, its owner shuffles their graveyard into their library."
         ],
-        "price": 43.09,
+        "price": 44.44,
         "quantity": 1,
         "reserved": false,
         "type_line": "Legendary Creature — Eldrazi"
@@ -2337,7 +3213,7 @@
       {
         "cmc": 7.0,
         "colors": [],
-        "edhrec_rank": 976,
+        "edhrec_rank": 959,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -2345,7 +3221,7 @@
         "oracle_text": [
           "Each player sacrifices all permanents they control that are one or more colors."
         ],
-        "price": 3.18,
+        "price": 2.82,
         "quantity": 1,
         "reserved": false,
         "type_line": "Kindred Sorcery — Eldrazi"
@@ -2353,7 +3229,7 @@
       {
         "cmc": 3.0,
         "colors": [],
-        "edhrec_rank": 566,
+        "edhrec_rank": 567,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -2361,7 +3237,7 @@
         "oracle_text": [
           "This artifact doesn't untap during your untap step.\n{T}: Add {C}{C}{C}.\n{3}: Untap this artifact."
         ],
-        "price": 2.99,
+        "price": 3.63,
         "quantity": 1,
         "reserved": false,
         "type_line": "Artifact"
@@ -2369,7 +3245,7 @@
       {
         "cmc": 0.0,
         "colors": [],
-        "edhrec_rank": 193,
+        "edhrec_rank": 192,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -2377,7 +3253,7 @@
         "oracle_text": [
           "{T}: Add {C}.\n{2}, {T}, Sacrifice this land: Return target artifact card from your graveyard to your hand."
         ],
-        "price": 0.27,
+        "price": 0.34,
         "quantity": 1,
         "reserved": false,
         "type_line": "Land"
@@ -2385,7 +3261,7 @@
       {
         "cmc": 3.0,
         "colors": [],
-        "edhrec_rank": 522,
+        "edhrec_rank": 550,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -2393,7 +3269,7 @@
         "oracle_text": [
           "{3}, Sacrifice this creature: Search your library for up to two basic land cards, put them onto the battlefield tapped, then shuffle."
         ],
-        "price": 0.11,
+        "price": 0.1,
         "quantity": 1,
         "reserved": false,
         "type_line": "Artifact Creature — Elk"
@@ -2401,7 +3277,7 @@
       {
         "cmc": 6.0,
         "colors": [],
-        "edhrec_rank": 4600,
+        "edhrec_rank": 4662,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -2409,7 +3285,7 @@
         "oracle_text": [
           "As an additional cost to cast this spell, reveal a colorless creature card from your hand.\nExile each creature and planeswalker with mana value less than the revealed card's mana value."
         ],
-        "price": 3.79,
+        "price": 4.3,
         "quantity": 1,
         "reserved": false,
         "type_line": "Sorcery"
@@ -2417,7 +3293,7 @@
       {
         "cmc": 7.0,
         "colors": [],
-        "edhrec_rank": 3912,
+        "edhrec_rank": 3965,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -2425,7 +3301,7 @@
         "oracle_text": [
           "For each opponent, exile up to one target permanent that player controls with an even mana value. (Zero is even.)\nAdamant — If at least three colorless mana was spent to cast this spell, return a permanent card with an odd mana value from your graveyard to the battlefield."
         ],
-        "price": 4.93,
+        "price": 4.96,
         "quantity": 1,
         "reserved": false,
         "type_line": "Instant"
@@ -2433,7 +3309,7 @@
       {
         "cmc": 6.0,
         "colors": [],
-        "edhrec_rank": 1957,
+        "edhrec_rank": 1979,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -2441,7 +3317,7 @@
         "oracle_text": [
           "{T}: Add {C}{C}{C}.\n{3}, {T}, Sacrifice this artifact: Draw three cards."
         ],
-        "price": 0.17,
+        "price": 0.16,
         "quantity": 1,
         "reserved": false,
         "type_line": "Artifact"
@@ -2449,7 +3325,7 @@
       {
         "cmc": 4.0,
         "colors": [],
-        "edhrec_rank": 2590,
+        "edhrec_rank": 2594,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -2457,7 +3333,7 @@
         "oracle_text": [
           "Choose three. You may choose the same mode more than once.\n• Target creature gets +3/-3 until end of turn.\n• Exile target nonland permanent, then return it to the battlefield tapped under its owner's control.\n• Create a 1/1 colorless Eldrazi Scion creature token with \"Sacrifice this token: Add {C}.\""
         ],
-        "price": 18.73,
+        "price": 16.38,
         "quantity": 1,
         "reserved": false,
         "type_line": "Instant"
@@ -2473,7 +3349,7 @@
         "oracle_text": [
           "Target creature you control gains protection from each color until end of turn.\nOverload {4}{C} (You may cast this spell for its overload cost. If you do, change \"target\" in its text to \"each.\")"
         ],
-        "price": 9.77,
+        "price": 9.4,
         "quantity": 1,
         "reserved": false,
         "type_line": "Kindred Instant — Eldrazi"
@@ -2481,7 +3357,7 @@
       {
         "cmc": 10.0,
         "colors": [],
-        "edhrec_rank": 7905,
+        "edhrec_rank": 5290,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -2489,7 +3365,7 @@
         "oracle_text": [
           "When you cast this spell, untap all lands you control.\nFlying, trample\nWard—Sacrifice three permanents.\n{3}, Exile this card from your hand: Target land gains \"{T}: Add {C}{C}\" until this card is cast from exile. You may cast this card for as long as it remains exiled."
         ],
-        "price": 12.58,
+        "price": 8.8,
         "quantity": 1,
         "reserved": false,
         "type_line": "Legendary Creature — Eldrazi"
@@ -2497,7 +3373,7 @@
       {
         "cmc": 12.0,
         "colors": [],
-        "edhrec_rank": 2420,
+        "edhrec_rank": 2422,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -2505,7 +3381,7 @@
         "oracle_text": [
           "When you cast this spell, gain control of all creatures target player controls.\nFlying, protection from spells and from permanents that were cast this turn\nWhen Emrakul leaves the battlefield, sacrifice all creatures you control.\nMadness—Pay six {C}."
         ],
-        "price": 6.09,
+        "price": 7.09,
         "quantity": 1,
         "reserved": false,
         "type_line": "Legendary Creature — Eldrazi"
@@ -2513,7 +3389,7 @@
       {
         "cmc": 6.0,
         "colors": [],
-        "edhrec_rank": 2405,
+        "edhrec_rank": 2441,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -2521,7 +3397,7 @@
         "oracle_text": [
           "Untap this creature during each other player's untap step.\n{T}: This creature deals 1 damage to any target.\n{C}, {T}: Target creature can't attack or block this turn.\n{C}{C}, {T}: Draw a card."
         ],
-        "price": 0.37,
+        "price": 0.36,
         "quantity": 1,
         "reserved": false,
         "type_line": "Creature — Eldrazi"
@@ -2529,7 +3405,7 @@
       {
         "cmc": 0.0,
         "colors": [],
-        "edhrec_rank": 251,
+        "edhrec_rank": 252,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -2537,7 +3413,7 @@
         "oracle_text": [
           "Multikicker {2} (You may pay an additional {2} any number of times as you cast this spell.)\nThis artifact enters with a charge counter on it for each time it was kicked.\n{T}: Add {C} for each charge counter on this artifact."
         ],
-        "price": 0.28,
+        "price": 0.25,
         "quantity": 1,
         "reserved": false,
         "type_line": "Artifact"
@@ -2545,7 +3421,7 @@
       {
         "cmc": 1.0,
         "colors": [],
-        "edhrec_rank": 452,
+        "edhrec_rank": 458,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -2569,7 +3445,7 @@
         "oracle_text": [
           "{T}: Add one mana of any color that a land an opponent controls could produce."
         ],
-        "price": 0.84,
+        "price": 1.02,
         "quantity": 1,
         "reserved": false,
         "type_line": "Artifact"
@@ -2577,7 +3453,7 @@
       {
         "cmc": 5.0,
         "colors": [],
-        "edhrec_rank": 869,
+        "edhrec_rank": 836,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -2585,7 +3461,7 @@
         "oracle_text": [
           "Colorless creatures you control get +2/+2.\nWhenever you tap a permanent for {C}, add an additional {C}.\nWhenever you cast a colorless spell, you gain 2 life."
         ],
-        "price": 3.57,
+        "price": 1.49,
         "quantity": 1,
         "reserved": false,
         "type_line": "Legendary Artifact"
@@ -2593,7 +3469,7 @@
       {
         "cmc": 3.0,
         "colors": [],
-        "edhrec_rank": 249,
+        "edhrec_rank": 247,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -2601,7 +3477,7 @@
         "oracle_text": [
           "Artifact spells you cast cost {1} less to cast."
         ],
-        "price": 0.31,
+        "price": 0.28,
         "quantity": 1,
         "reserved": false,
         "type_line": "Artifact Creature — Construct"
@@ -2617,7 +3493,7 @@
         "oracle_text": [
           "{T}: Add {C}.\n{2}, {T}: Each player draws a card, then discards a card."
         ],
-        "price": 0.82,
+        "price": 1.14,
         "quantity": 1,
         "reserved": false,
         "type_line": "Legendary Land"
@@ -2625,7 +3501,7 @@
       {
         "cmc": 5.0,
         "colors": [],
-        "edhrec_rank": 3244,
+        "edhrec_rank": 3315,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -2633,7 +3509,7 @@
         "oracle_text": [
           "Trample\nWhenever this creature deals combat damage to a player, you may cast your commander from the command zone without paying its mana cost. (You still pay any additional costs.)"
         ],
-        "price": 0.25,
+        "price": 0.22,
         "quantity": 1,
         "reserved": false,
         "type_line": "Artifact Creature — Golem"
@@ -2641,7 +3517,7 @@
       {
         "cmc": 5.0,
         "colors": [],
-        "edhrec_rank": 415,
+        "edhrec_rank": 423,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -2649,7 +3525,7 @@
         "oracle_text": [
           "{T}: Add three mana of any one color."
         ],
-        "price": 0.91,
+        "price": 0.76,
         "quantity": 1,
         "reserved": false,
         "type_line": "Artifact"
@@ -2657,7 +3533,7 @@
       {
         "cmc": 3.0,
         "colors": [],
-        "edhrec_rank": 1197,
+        "edhrec_rank": 1190,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -2665,7 +3541,7 @@
         "oracle_text": [
           "Whenever you cast a colorless spell, create a 0/1 colorless Eldrazi Spawn creature token with \"Sacrifice this token: Add {C}.\"\nWhenever another colorless creature you control enters, this creature deals 1 damage to each opponent."
         ],
-        "price": 1.96,
+        "price": 1.74,
         "quantity": 1,
         "reserved": false,
         "type_line": "Creature — Eldrazi Drone"
@@ -2673,7 +3549,7 @@
       {
         "cmc": 4.0,
         "colors": [],
-        "edhrec_rank": 545,
+        "edhrec_rank": 544,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -2681,7 +3557,7 @@
         "oracle_text": [
           "{T}: Add {C}{C}.\n{2}, {T}, Sacrifice this artifact: Draw two cards."
         ],
-        "price": 0.24,
+        "price": 0.23,
         "quantity": 1,
         "reserved": false,
         "type_line": "Artifact"
@@ -2689,7 +3565,7 @@
       {
         "cmc": 3.0,
         "colors": [],
-        "edhrec_rank": 152,
+        "edhrec_rank": 157,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -2697,7 +3573,7 @@
         "oracle_text": [
           "As this artifact enters, choose a creature type.\nCreature spells you cast of the chosen type cost {1} less to cast.\nAt the beginning of your upkeep, look at the top card of your library. If it's a creature card of the chosen type, you may reveal it and put it into your hand."
         ],
-        "price": 3.01,
+        "price": 2.45,
         "quantity": 1,
         "reserved": false,
         "type_line": "Artifact"
@@ -2705,7 +3581,7 @@
       {
         "cmc": 2.0,
         "colors": [],
-        "edhrec_rank": 5170,
+        "edhrec_rank": 5293,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -2713,7 +3589,7 @@
         "oracle_text": [
           "{1}{C}, {T}: Create a 0/1 colorless Eldrazi Spawn creature token with \"Sacrifice this token: Add {C}.\"\nWhenever another Eldrazi you control dies, put a +1/+1 counter on this artifact.\nAs long as this artifact has eight or more +1/+1 counters on it, it's a 0/0 creature in addition to its other types and it has annihilator 2."
         ],
-        "price": 0.33,
+        "price": 0.27,
         "quantity": 1,
         "reserved": false,
         "type_line": "Kindred Artifact — Eldrazi"
@@ -2721,7 +3597,7 @@
       {
         "cmc": 12.0,
         "colors": [],
-        "edhrec_rank": 1558,
+        "edhrec_rank": 1568,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -2729,7 +3605,7 @@
         "oracle_text": [
           "Annihilator 2 (Whenever this creature attacks, defending player sacrifices two permanents of their choice.)\nWhenever an opponent sacrifices a nontoken permanent, put that card onto the battlefield under your control."
         ],
-        "price": 11.21,
+        "price": 10.8,
         "quantity": 1,
         "reserved": false,
         "type_line": "Creature — Eldrazi"
@@ -2737,7 +3613,7 @@
       {
         "cmc": 2.0,
         "colors": [],
-        "edhrec_rank": 2285,
+        "edhrec_rank": 2296,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -2745,7 +3621,7 @@
         "oracle_text": [
           "Colorless spells you cast with mana value 7 or greater cost {1} less to cast.\nOther colorless creatures you control get +1/+1."
         ],
-        "price": 0.34,
+        "price": 0.36,
         "quantity": 1,
         "reserved": false,
         "type_line": "Creature — Eldrazi Drone"
@@ -2753,7 +3629,7 @@
       {
         "cmc": 4.0,
         "colors": [],
-        "edhrec_rank": 1067,
+        "edhrec_rank": 1076,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -2761,7 +3637,7 @@
         "oracle_text": [
           "Flying\nHistoric spells you cast cost {1} less to cast. (Artifacts, legendaries, and Sagas are historic.)"
         ],
-        "price": 1.56,
+        "price": 1.25,
         "quantity": 1,
         "reserved": false,
         "type_line": "Artifact Creature — Bird"
@@ -2769,7 +3645,7 @@
       {
         "cmc": 2.0,
         "colors": [],
-        "edhrec_rank": 2051,
+        "edhrec_rank": 2023,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -2777,7 +3653,7 @@
         "oracle_text": [
           "Choose two —\n• Target player creates X 0/1 colorless Eldrazi Spawn creature tokens with \"Sacrifice this token: Add {C}.\"\n• Target player scries X, then draws a card.\n• Exile target creature with mana value X or less.\n• Exile up to X target cards from graveyards."
         ],
-        "price": 7.46,
+        "price": 6.62,
         "quantity": 1,
         "reserved": false,
         "type_line": "Kindred Instant — Eldrazi"
@@ -2785,7 +3661,7 @@
       {
         "cmc": 9.0,
         "colors": [],
-        "edhrec_rank": 2466,
+        "edhrec_rank": 2489,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -2793,7 +3669,7 @@
         "oracle_text": [
           "When you cast this spell, up to two target players each manifest two cards from their hands. For each card manifested this way, you draw a card. (To manifest a card, put it onto the battlefield face down as a 2/2 creature. Turn it face up any time for its mana cost if it's a creature card.)\nOther colorless creatures you control get +3/+2."
         ],
-        "price": 5.22,
+        "price": 5.17,
         "quantity": 1,
         "reserved": false,
         "type_line": "Legendary Creature — Eldrazi"
@@ -2801,7 +3677,7 @@
       {
         "cmc": 10.0,
         "colors": [],
-        "edhrec_rank": 1569,
+        "edhrec_rank": 1576,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -2809,7 +3685,7 @@
         "oracle_text": [
           "When you cast this spell, if you have fewer than seven cards in hand, draw cards equal to the difference.\nMenace\nDiscard a card with mana value X: Counter target spell with mana value X."
         ],
-        "price": 4.78,
+        "price": 5.38,
         "quantity": 1,
         "reserved": false,
         "type_line": "Legendary Creature — Eldrazi"
@@ -2825,7 +3701,7 @@
         "oracle_text": [
           "Equipped creature has haste and shroud. (It can't be the target of spells or abilities.)\nEquip {0}"
         ],
-        "price": 3.88,
+        "price": 3.86,
         "quantity": 1,
         "reserved": false,
         "type_line": "Artifact — Equipment"
@@ -2833,7 +3709,7 @@
       {
         "cmc": 3.0,
         "colors": [],
-        "edhrec_rank": 8101,
+        "edhrec_rank": 8227,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -2841,7 +3717,7 @@
         "oracle_text": [
           "({C} represents colorless mana.)\nWhen this creature dies, reveal the top card of your library. You may put that card onto the battlefield if it's a permanent card with mana value 3 or less. Otherwise, put that card into your hand."
         ],
-        "price": 0.42,
+        "price": 0.34,
         "quantity": 1,
         "reserved": false,
         "type_line": "Creature — Eldrazi"
@@ -2849,7 +3725,7 @@
       {
         "cmc": 2.0,
         "colors": [],
-        "edhrec_rank": 32,
+        "edhrec_rank": 31,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -2857,7 +3733,7 @@
         "oracle_text": [
           "{T}: Add {C}.\n{1}, {T}, Sacrifice this artifact: Draw a card."
         ],
-        "price": 0.21,
+        "price": 0.24,
         "quantity": 1,
         "reserved": false,
         "type_line": "Artifact"
@@ -2865,7 +3741,7 @@
       {
         "cmc": 5.0,
         "colors": [],
-        "edhrec_rank": 2191,
+        "edhrec_rank": 2148,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -2873,7 +3749,7 @@
         "oracle_text": [
           "Whenever an opponent draws a card, you may pay {1}. If you do, draw a card."
         ],
-        "price": 0.33,
+        "price": 0.29,
         "quantity": 1,
         "reserved": false,
         "type_line": "Artifact"
@@ -2881,7 +3757,7 @@
       {
         "cmc": 2.0,
         "colors": [],
-        "edhrec_rank": 1715,
+        "edhrec_rank": 1749,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -2889,7 +3765,7 @@
         "oracle_text": [
           "{1}, {T}, Sacrifice this artifact: Search your library for an artifact card with a mana ability or a basic land card, reveal it, put it into your hand, then shuffle."
         ],
-        "price": 1.02,
+        "price": 0.76,
         "quantity": 1,
         "reserved": false,
         "type_line": "Artifact"
@@ -2897,7 +3773,7 @@
       {
         "cmc": 7.0,
         "colors": [],
-        "edhrec_rank": 932,
+        "edhrec_rank": 939,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -2905,7 +3781,7 @@
         "oracle_text": [
           "When this creature enters, create four 1/1 colorless Myr artifact creature tokens.\nWhenever this creature attacks, you may tap X untapped Myr you control. If you do, this creature gets +X/+0 until end of turn and deals X damage to the player or planeswalker it's attacking."
         ],
-        "price": 0.24,
+        "price": 0.25,
         "quantity": 1,
         "reserved": false,
         "type_line": "Artifact Creature — Myr Construct"
@@ -2913,7 +3789,7 @@
       {
         "cmc": 4.0,
         "colors": [],
-        "edhrec_rank": 416,
+        "edhrec_rank": 415,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -2921,7 +3797,7 @@
         "oracle_text": [
           "You may look at the top card of your library any time.\nYou may cast artifact spells and colorless spells from the top of your library.\n{T}, Pay 1 life: Exile the top card of your library."
         ],
-        "price": 2.85,
+        "price": 3.47,
         "quantity": 1,
         "reserved": false,
         "type_line": "Artifact"
@@ -2929,7 +3805,7 @@
       {
         "cmc": 7.0,
         "colors": [],
-        "edhrec_rank": 2370,
+        "edhrec_rank": 2339,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -2937,7 +3813,7 @@
         "oracle_text": [
           "Counter target spell or ability that targets a permanent you control.\nThis spell costs {7} less to cast if it targets a spell or ability that targets a creature you control with power 7 or greater."
         ],
-        "price": 6.01,
+        "price": 5.67,
         "quantity": 1,
         "reserved": false,
         "type_line": "Kindred Instant — Eldrazi"
@@ -2945,7 +3821,7 @@
       {
         "cmc": 1.0,
         "colors": [],
-        "edhrec_rank": 1544,
+        "edhrec_rank": 1537,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -2953,7 +3829,7 @@
         "oracle_text": [
           "Choose one —\n• Counter target multicolored spell.\n• Destroy target multicolored permanent."
         ],
-        "price": 0.36,
+        "price": 0.38,
         "quantity": 1,
         "reserved": false,
         "type_line": "Instant"
@@ -2961,7 +3837,7 @@
       {
         "cmc": 6.0,
         "colors": [],
-        "edhrec_rank": 2352,
+        "edhrec_rank": 2387,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -2969,7 +3845,7 @@
         "oracle_text": [
           "When you cast this spell, target opponent exiles the top four cards of their library, then you may put any number of land cards that player owns from exile onto the battlefield under your control."
         ],
-        "price": 0.55,
+        "price": 0.58,
         "quantity": 1,
         "reserved": false,
         "type_line": "Creature — Eldrazi"
@@ -2977,7 +3853,7 @@
       {
         "cmc": 2.0,
         "colors": [],
-        "edhrec_rank": 219,
+        "edhrec_rank": 221,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -3001,7 +3877,7 @@
         "oracle_text": [
           "{T}: Add {C}{C}."
         ],
-        "price": 0.29,
+        "price": 0.43,
         "quantity": 1,
         "reserved": false,
         "type_line": "Artifact Creature — Myr"
@@ -3009,7 +3885,7 @@
       {
         "cmc": 2.0,
         "colors": [],
-        "edhrec_rank": 2147,
+        "edhrec_rank": 2172,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -3017,7 +3893,7 @@
         "oracle_text": [
           "Infect (This creature deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.)\n{T}: Add {C}."
         ],
-        "price": 2.79,
+        "price": 2.04,
         "quantity": 1,
         "reserved": false,
         "type_line": "Artifact Creature — Phyrexian Myr"
@@ -3033,7 +3909,7 @@
         "oracle_text": [
           "You have no maximum hand size.\n{T}: Add {C}."
         ],
-        "price": 3.4,
+        "price": 2.85,
         "quantity": 1,
         "reserved": false,
         "type_line": "Land"
@@ -3057,7 +3933,7 @@
       {
         "cmc": 5.0,
         "colors": [],
-        "edhrec_rank": 3469,
+        "edhrec_rank": 3460,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -3065,7 +3941,7 @@
         "oracle_text": [
           "Each player chooses a color. Then exile each permanent unless it's colorless or it's only the color its controller chose."
         ],
-        "price": 1.99,
+        "price": 1.78,
         "quantity": 1,
         "reserved": false,
         "type_line": "Sorcery"
@@ -3073,7 +3949,7 @@
       {
         "cmc": 0.0,
         "colors": [],
-        "edhrec_rank": 1220,
+        "edhrec_rank": 1225,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -3081,7 +3957,7 @@
         "oracle_text": [
           "{T}: Add {C}.\n{T}: Add {C}{C}. Spend this mana only to cast colorless spells. Activate only if you control seven or more lands."
         ],
-        "price": 0.33,
+        "price": 0.3,
         "quantity": 1,
         "reserved": false,
         "type_line": "Land"
@@ -3089,7 +3965,7 @@
       {
         "cmc": 7.0,
         "colors": [],
-        "edhrec_rank": 1992,
+        "edhrec_rank": 2003,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -3097,7 +3973,7 @@
         "oracle_text": [
           "Reach, first strike\nVigilance, menace\nTrample, lifelink\nWard—Pay 7 life."
         ],
-        "price": 18.02,
+        "price": 19.7,
         "quantity": 1,
         "reserved": false,
         "type_line": "Creature — Eldrazi"
@@ -3105,7 +3981,7 @@
       {
         "cmc": 4.0,
         "colors": [],
-        "edhrec_rank": 4879,
+        "edhrec_rank": 4892,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -3113,7 +3989,7 @@
         "oracle_text": [
           "{T}: Add {C}{C}."
         ],
-        "price": 0.31,
+        "price": 0.26,
         "quantity": 1,
         "reserved": false,
         "type_line": "Artifact"
@@ -3129,7 +4005,7 @@
         "oracle_text": [
           "{T}: Add {C}{C}."
         ],
-        "price": 1.22,
+        "price": 1.26,
         "quantity": 1,
         "reserved": false,
         "type_line": "Artifact"
@@ -3137,7 +4013,7 @@
       {
         "cmc": 4.0,
         "colors": [],
-        "edhrec_rank": 43,
+        "edhrec_rank": 45,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -3145,7 +4021,7 @@
         "oracle_text": [
           "When this creature enters, you may search your library for a basic land card, put that card onto the battlefield tapped, then shuffle.\nWhen this creature dies, you may draw a card."
         ],
-        "price": 0.24,
+        "price": 0.26,
         "quantity": 1,
         "reserved": false,
         "type_line": "Artifact Creature — Golem"
@@ -3153,7 +4029,7 @@
       {
         "cmc": 3.0,
         "colors": [],
-        "edhrec_rank": 1963,
+        "edhrec_rank": 2002,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -3161,7 +4037,7 @@
         "oracle_text": [
           "{T}: Add one mana of any color.\n{1}, {T}: Untap another target artifact.\n{2}, {T}: Scry 1. (Look at the top card of your library. You may put that card on the bottom.)\n{3}, {T}: Target creature can't be blocked this turn."
         ],
-        "price": 3.17,
+        "price": 3.13,
         "quantity": 1,
         "reserved": false,
         "type_line": "Artifact"
@@ -3177,7 +4053,7 @@
         "oracle_text": [
           "Equipped creature has hexproof and haste. (It can't be the target of spells or abilities your opponents control. It can attack and {T} no matter when it came under your control.)\nEquip {1} ({1}: Attach to target creature you control. Equip only as a sorcery.)"
         ],
-        "price": 1.89,
+        "price": 1.8,
         "quantity": 1,
         "reserved": false,
         "type_line": "Artifact — Equipment"
@@ -3185,7 +4061,7 @@
       {
         "cmc": 0.0,
         "colors": [],
-        "edhrec_rank": 84,
+        "edhrec_rank": 91,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -3193,7 +4069,7 @@
         "oracle_text": [
           "{T}: Add {C}{C}. Activate only if you control five or more lands."
         ],
-        "price": 0.19,
+        "price": 0.17,
         "quantity": 1,
         "reserved": false,
         "type_line": "Land"
@@ -3201,7 +4077,7 @@
       {
         "cmc": 2.0,
         "colors": [],
-        "edhrec_rank": 21,
+        "edhrec_rank": 22,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -3209,7 +4085,7 @@
         "oracle_text": [
           "You have no maximum hand size.\n{T}: Add {C}."
         ],
-        "price": 2.36,
+        "price": 1.94,
         "quantity": 1,
         "reserved": false,
         "type_line": "Artifact"
@@ -3225,7 +4101,7 @@
         "oracle_text": [
           "{T}: Add {C}{C}{C}."
         ],
-        "price": 2.32,
+        "price": 3.56,
         "quantity": 1,
         "reserved": false,
         "type_line": "Artifact"
@@ -3233,7 +4109,7 @@
       {
         "cmc": 3.0,
         "colors": [],
-        "edhrec_rank": 3478,
+        "edhrec_rank": 3486,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -3241,7 +4117,7 @@
         "oracle_text": [
           "As an additional cost to cast this spell, reveal a colorless creature card from your hand.\nExile target creature if its power is less than or equal to the revealed card's power."
         ],
-        "price": 0.34,
+        "price": 0.29,
         "quantity": 1,
         "reserved": false,
         "type_line": "Instant"
@@ -3249,7 +4125,7 @@
       {
         "cmc": 6.0,
         "colors": [],
-        "edhrec_rank": 1099,
+        "edhrec_rank": 1112,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -3257,7 +4133,7 @@
         "oracle_text": [
           "Colorless spells you cast cost {2} less to cast.\n+1: Exile the top card of your library face down and look at it. Create a 2/2 colorless Spirit creature token. When that token leaves the battlefield, put the exiled card into your hand.\n−3: Destroy target permanent that's one or more colors."
         ],
-        "price": 1.96,
+        "price": 1.3,
         "quantity": 1,
         "reserved": false,
         "type_line": "Legendary Planeswalker — Ugin"
@@ -3265,7 +4141,7 @@
       {
         "cmc": 10.0,
         "colors": [],
-        "edhrec_rank": 1337,
+        "edhrec_rank": 1334,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -3273,7 +4149,7 @@
         "oracle_text": [
           "When you cast this spell, exile two target permanents.\nIndestructible\nWhenever Ulamog attacks, defending player exiles the top twenty cards of their library."
         ],
-        "price": 21.68,
+        "price": 17.66,
         "quantity": 1,
         "reserved": false,
         "type_line": "Legendary Creature — Eldrazi"
@@ -3281,7 +4157,7 @@
       {
         "cmc": 11.0,
         "colors": [],
-        "edhrec_rank": 1377,
+        "edhrec_rank": 1387,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -3289,7 +4165,7 @@
         "oracle_text": [
           "When you cast this spell, destroy target permanent.\nIndestructible\nAnnihilator 4 (Whenever this creature attacks, defending player sacrifices four permanents of their choice.)\nWhen Ulamog is put into a graveyard from anywhere, its owner shuffles their graveyard into their library."
         ],
-        "price": 35.03,
+        "price": 36.2,
         "quantity": 1,
         "reserved": false,
         "type_line": "Legendary Creature — Eldrazi"
@@ -3297,7 +4173,7 @@
       {
         "cmc": 5.0,
         "colors": [],
-        "edhrec_rank": 2837,
+        "edhrec_rank": 2700,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -3305,7 +4181,7 @@
         "oracle_text": [
           "Flying\nWhenever Ultima attacks, put a blight counter on target land. For as long as that land has a blight counter on it, it loses all land types and abilities and has \"{T}: Add {C}.\"\nWhenever you tap a land for {C}, add an additional {C}."
         ],
-        "price": 1.15,
+        "price": 0.99,
         "quantity": 1,
         "reserved": false,
         "type_line": "Legendary Creature — God"
@@ -3313,7 +4189,7 @@
       {
         "cmc": 3.0,
         "colors": [],
-        "edhrec_rank": 5107,
+        "edhrec_rank": 5238,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -3321,7 +4197,7 @@
         "oracle_text": [
           "{T}: Add {C}.\n{7}, {T}, Sacrifice this artifact: Destroy target permanent."
         ],
-        "price": 0.14,
+        "price": 0.12,
         "quantity": 1,
         "reserved": false,
         "type_line": "Artifact"
@@ -3329,7 +4205,7 @@
       {
         "cmc": 3.0,
         "colors": [],
-        "edhrec_rank": 311,
+        "edhrec_rank": 312,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -3337,7 +4213,7 @@
         "oracle_text": [
           "As this artifact enters, choose a creature type.\nCreature spells of the chosen type cost {2} less to cast."
         ],
-        "price": 21.05,
+        "price": 21.84,
         "quantity": 1,
         "reserved": false,
         "type_line": "Artifact"
@@ -3345,7 +4221,7 @@
       {
         "cmc": 1.0,
         "colors": [],
-        "edhrec_rank": 1712,
+        "edhrec_rank": 1682,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -3353,7 +4229,7 @@
         "oracle_text": [
           "{1}, {T}: Untap target artifact."
         ],
-        "price": 3.85,
+        "price": 2.11,
         "quantity": 1,
         "reserved": false,
         "type_line": "Artifact"
@@ -3361,7 +4237,7 @@
       {
         "cmc": 0.0,
         "colors": [],
-        "edhrec_rank": 138,
+        "edhrec_rank": 137,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -3369,7 +4245,7 @@
         "oracle_text": [
           "{T}: Add {C}.\n{3}, {T}, Pay life equal to the number of colors in your commanders' color identity: Draw a card."
         ],
-        "price": 1.12,
+        "price": 1.51,
         "quantity": 1,
         "reserved": false,
         "type_line": "Land"
@@ -3377,7 +4253,7 @@
       {
         "cmc": 2.0,
         "colors": [],
-        "edhrec_rank": 1977,
+        "edhrec_rank": 1946,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -3385,7 +4261,7 @@
         "oracle_text": [
           "({C} represents colorless mana.)\nChoose one —\n• Exile target creature with power or toughness 1 or less.\n• Counter target sorcery spell.\n• Create a 1/1 colorless Eldrazi Scion creature token. It has \"Sacrifice this token: Add {C}.\""
         ],
-        "price": 0.49,
+        "price": 0.36,
         "quantity": 1,
         "reserved": false,
         "type_line": "Instant"
@@ -3401,7 +4277,7 @@
         "oracle_text": [
           "{T}: Add {C}."
         ],
-        "price": 0.68,
+        "price": 0.72,
         "quantity": 31,
         "reserved": false,
         "type_line": "Basic Land"
@@ -3409,7 +4285,7 @@
       {
         "cmc": 1.0,
         "colors": [],
-        "edhrec_rank": 126,
+        "edhrec_rank": 131,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -3417,7 +4293,7 @@
         "oracle_text": [
           "{2}, {T}, Sacrifice this artifact: Search your library for a basic land card, put that card onto the battlefield tapped, then shuffle."
         ],
-        "price": 0.2,
+        "price": 0.3,
         "quantity": 1,
         "reserved": false,
         "type_line": "Artifact"
@@ -3425,7 +4301,7 @@
       {
         "cmc": 6.0,
         "colors": [],
-        "edhrec_rank": 1080,
+        "edhrec_rank": 1092,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -3433,7 +4309,7 @@
         "oracle_text": [
           "Deathtouch, lifelink\nWhen this creature dies, create a 3/3 colorless Phyrexian Wurm artifact creature token with deathtouch and a 3/3 colorless Phyrexian Wurm artifact creature token with lifelink."
         ],
-        "price": 9.44,
+        "price": 8.25,
         "quantity": 1,
         "reserved": false,
         "type_line": "Artifact Creature — Phyrexian Wurm"
@@ -3475,7 +4351,7 @@
         "colors": [
           "R"
         ],
-        "edhrec_rank": 1090,
+        "edhrec_rank": 1103,
         "gamechanger": false,
         "isCommander": true,
         "layout": "normal",
@@ -3483,7 +4359,7 @@
         "oracle_text": [
           "{T}: Create X 1/1 red Goblin creature tokens, where X is the number of Goblins you control."
         ],
-        "price": 2.28,
+        "price": 2.42,
         "quantity": 1,
         "reserved": false,
         "type_line": "Legendary Creature — Goblin Warrior"
@@ -3501,7 +4377,7 @@
         "oracle_text": [
           "Choose one —\n• Abrade deals 3 damage to target creature.\n• Destroy target artifact."
         ],
-        "price": 0.18,
+        "price": 0.16,
         "quantity": 1,
         "reserved": false,
         "type_line": "Instant"
@@ -3511,7 +4387,7 @@
         "colors": [
           "R"
         ],
-        "edhrec_rank": 695,
+        "edhrec_rank": 696,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -3519,7 +4395,7 @@
         "oracle_text": [
           "{3}{R}{R}: Untap all creatures you control. After this main phase, there is an additional combat phase followed by an additional main phase. Activate only as a sorcery."
         ],
-        "price": 24.87,
+        "price": 24.18,
         "quantity": 1,
         "reserved": false,
         "type_line": "Enchantment"
@@ -3535,7 +4411,7 @@
         "oracle_text": [
           "{T}: Add one mana of any color in your commander's color identity."
         ],
-        "price": 0.4,
+        "price": 0.37,
         "quantity": 1,
         "reserved": false,
         "type_line": "Artifact"
@@ -3543,7 +4419,7 @@
       {
         "cmc": 0.0,
         "colors": [],
-        "edhrec_rank": 2645,
+        "edhrec_rank": 2704,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -3551,7 +4427,7 @@
         "oracle_text": [
           "Ascend (If you control ten or more permanents, you get the city's blessing for the rest of the game.)\n{T}: Add {C}.\n{5}, {T}: Draw a card. Activate only if you have the city's blessing."
         ],
-        "price": 0.34,
+        "price": 0.32,
         "quantity": 1,
         "reserved": false,
         "type_line": "Land"
@@ -3559,7 +4435,7 @@
       {
         "cmc": 0.0,
         "colors": [],
-        "edhrec_rank": 372,
+        "edhrec_rank": 373,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -3567,7 +4443,7 @@
         "oracle_text": [
           "This land enters tapped unless you control a Mountain.\n{T}: Add {R}.\n{R}, {T}, Exert this land: Add {R}{R}. If any of that mana is spent on a creature spell, it gains haste until end of turn. (An exerted permanent won't untap during your next untap step.)"
         ],
-        "price": 8.33,
+        "price": 9.21,
         "quantity": 1,
         "reserved": false,
         "type_line": "Land"
@@ -3577,7 +4453,7 @@
         "colors": [
           "R"
         ],
-        "edhrec_rank": 137,
+        "edhrec_rank": 139,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -3585,7 +4461,7 @@
         "oracle_text": [
           "As an additional cost to cast this spell, discard a card.\nDraw two cards and create two Treasure tokens. (They're artifacts with \"{T}, Sacrifice this token: Add one mana of any color.\")"
         ],
-        "price": 0.49,
+        "price": 0.46,
         "quantity": 1,
         "reserved": false,
         "type_line": "Instant"
@@ -3595,7 +4471,7 @@
         "colors": [
           "R"
         ],
-        "edhrec_rank": 22,
+        "edhrec_rank": 21,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -3603,7 +4479,7 @@
         "oracle_text": [
           "This spell costs {1} less to cast for each creature on the battlefield.\nBlasphemous Act deals 13 damage to each creature."
         ],
-        "price": 0.78,
+        "price": 0.96,
         "quantity": 1,
         "reserved": false,
         "type_line": "Sorcery"
@@ -3611,7 +4487,7 @@
       {
         "cmc": 0.0,
         "colors": [],
-        "edhrec_rank": 1102,
+        "edhrec_rank": 1119,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -3619,7 +4495,7 @@
         "oracle_text": [
           "This land enters tapped unless you control a Mountain.\n{T}: Add {R}.\n{1}{R}{R}, {T}: Creatures you control get +1/+0 until end of turn."
         ],
-        "price": 0.31,
+        "price": 0.27,
         "quantity": 1,
         "reserved": false,
         "type_line": "Land"
@@ -3629,7 +4505,7 @@
         "colors": [
           "R"
         ],
-        "edhrec_rank": 29,
+        "edhrec_rank": 28,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -3637,7 +4513,7 @@
         "oracle_text": [
           "The owner of target permanent shuffles it into their library, then reveals the top card of their library. If it's a permanent card, they put it onto the battlefield."
         ],
-        "price": 0.32,
+        "price": 0.33,
         "quantity": 1,
         "reserved": false,
         "type_line": "Instant"
@@ -3647,7 +4523,7 @@
         "colors": [
           "R"
         ],
-        "edhrec_rank": 2949,
+        "edhrec_rank": 2719,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -3655,7 +4531,7 @@
         "oracle_text": [
           "Convoke (Your creatures can help cast this spell. Each creature you tap while casting this spell pays for {1} or one mana of that creature's color.)\nAs this enchantment enters, choose a creature type.\nDouble all damage that sources you control of the chosen type would deal."
         ],
-        "price": 1.37,
+        "price": 1.44,
         "quantity": 1,
         "reserved": false,
         "type_line": "Enchantment"
@@ -3665,7 +4541,7 @@
         "colors": [
           "R"
         ],
-        "edhrec_rank": 3263,
+        "edhrec_rank": 3295,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -3673,7 +4549,7 @@
         "oracle_text": [
           "Play with the top card of your library revealed.\nYou may cast Goblin spells from the top of your library.\nAs long as the top card of your library is a Goblin card, this creature has all activated abilities of that card."
         ],
-        "price": 3.21,
+        "price": 2.96,
         "quantity": 1,
         "reserved": false,
         "type_line": "Creature — Goblin Rogue"
@@ -3683,7 +4559,7 @@
         "colors": [
           "R"
         ],
-        "edhrec_rank": 7538,
+        "edhrec_rank": 7715,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -3691,7 +4567,7 @@
         "oracle_text": [
           "{1}, Sacrifice a creature: Exile the top card of your library. You may play that card this turn. (You still pay its costs. You can play a land this way only if you have an available land play remaining.)"
         ],
-        "price": 0.21,
+        "price": 0.15,
         "quantity": 1,
         "reserved": false,
         "type_line": "Creature — Goblin Shaman"
@@ -3699,7 +4575,7 @@
       {
         "cmc": 0.0,
         "colors": [],
-        "edhrec_rank": 3056,
+        "edhrec_rank": 3061,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -3707,7 +4583,7 @@
         "oracle_text": [
           "If you control two or more other lands, this land enters tapped.\n{T}: Add {R}.\n{3}{R}: Until end of turn, this land becomes a 3/2 red Goblin creature with \"Whenever this creature attacks, create a 1/1 red Goblin creature token that's tapped and attacking.\" It's still a land."
         ],
-        "price": 1.53,
+        "price": 1.63,
         "quantity": 1,
         "reserved": false,
         "type_line": "Land"
@@ -3715,7 +4591,7 @@
       {
         "cmc": 0.0,
         "colors": [],
-        "edhrec_rank": 2732,
+        "edhrec_rank": 2710,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -3723,7 +4599,7 @@
         "oracle_text": [
           "({T}: Add {R}.)\nThis land enters tapped unless you control three or more other Mountains.\nWhen this land enters untapped, create a 1/1 red Dwarf creature token."
         ],
-        "price": 0.35,
+        "price": 0.49,
         "quantity": 1,
         "reserved": false,
         "type_line": "Land — Mountain"
@@ -3733,7 +4609,7 @@
         "colors": [
           "R"
         ],
-        "edhrec_rank": 2538,
+        "edhrec_rank": 2561,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -3741,7 +4617,7 @@
         "oracle_text": [
           "Create two 1/1 red Goblin creature tokens.\nStorm (When you cast this spell, copy it for each spell cast before it this turn.)"
         ],
-        "price": 0.17,
+        "price": 0.16,
         "quantity": 1,
         "reserved": false,
         "type_line": "Sorcery"
@@ -3751,7 +4627,7 @@
         "colors": [
           "R"
         ],
-        "edhrec_rank": 10056,
+        "edhrec_rank": 10148,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -3759,7 +4635,7 @@
         "oracle_text": [
           "As an additional cost to cast this spell, you may tap any number of untapped creatures you control. This spell costs {1} less to cast for each creature tapped this way.\nExplosive Singularity deals 10 damage to any target."
         ],
-        "price": 0.45,
+        "price": 0.35,
         "quantity": 1,
         "reserved": false,
         "type_line": "Sorcery"
@@ -3769,7 +4645,7 @@
         "colors": [
           "R"
         ],
-        "edhrec_rank": 13223,
+        "edhrec_rank": 13212,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -3777,7 +4653,7 @@
         "oracle_text": [
           "Trample\nThis creature gets +1/+0 for each oil counter on it.\nWhen this creature enters and whenever another creature or artifact you control is put into a graveyard from the battlefield, put an oil counter on this creature."
         ],
-        "price": 0.12,
+        "price": 0.13,
         "quantity": 1,
         "reserved": false,
         "type_line": "Creature — Phyrexian Goblin Warrior"
@@ -3787,7 +4663,7 @@
         "colors": [
           "R"
         ],
-        "edhrec_rank": 1758,
+        "edhrec_rank": 1763,
         "gamechanger": false,
         "isCommander": false,
         "layout": "transform",
@@ -3796,7 +4672,7 @@
           "(As this Saga enters and after your draw step, add a lore counter.)\nI — Create a 2/2 red Goblin Shaman creature token with \"Whenever this token attacks, create a Treasure token.\"\nII — You may discard up to two cards. If you do, draw that many cards.\nIII — Exile this Saga, then return it to the battlefield transformed under your control.",
           "{1}, {T}: Create a token that's a copy of another target nonlegendary creature you control, except it has haste. Sacrifice it at the beginning of the next end step."
         ],
-        "price": 5.75,
+        "price": 6.25,
         "quantity": 1,
         "reserved": false,
         "type_line": "Enchantment — Saga // Enchantment Creature — Goblin Shaman"
@@ -3812,7 +4688,7 @@
         "oracle_text": [
           "{T}: Add one mana of any color that a land an opponent controls could produce."
         ],
-        "price": 0.84,
+        "price": 1.02,
         "quantity": 1,
         "reserved": false,
         "type_line": "Artifact"
@@ -3820,7 +4696,7 @@
       {
         "cmc": 2.0,
         "colors": [],
-        "edhrec_rank": 741,
+        "edhrec_rank": 765,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -3828,7 +4704,7 @@
         "oracle_text": [
           "This artifact enters tapped.\n{T}: Add {R}."
         ],
-        "price": 0.26,
+        "price": 0.24,
         "quantity": 1,
         "reserved": false,
         "type_line": "Artifact"
@@ -3838,7 +4714,7 @@
         "colors": [
           "R"
         ],
-        "edhrec_rank": 2168,
+        "edhrec_rank": 2162,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -3846,7 +4722,7 @@
         "oracle_text": [
           "Whenever one or more Goblins you control attack, create a 1/1 red Goblin creature token that's tapped and attacking.\nWhenever another creature you control enters, General Kreat deals 1 damage to each opponent."
         ],
-        "price": 6.91,
+        "price": 7.8,
         "quantity": 1,
         "reserved": false,
         "type_line": "Legendary Creature — Goblin Soldier"
@@ -3856,7 +4732,7 @@
         "colors": [
           "R"
         ],
-        "edhrec_rank": 6105,
+        "edhrec_rank": 5956,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -3864,7 +4740,7 @@
         "oracle_text": [
           "Add {R}{R}{R}{R}{R}{R}{R}. Spend this mana only to cast artifact or creature spells."
         ],
-        "price": 4.15,
+        "price": 4.57,
         "quantity": 1,
         "reserved": false,
         "type_line": "Sorcery"
@@ -3874,7 +4750,7 @@
         "colors": [
           "R"
         ],
-        "edhrec_rank": 465,
+        "edhrec_rank": 464,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -3882,7 +4758,7 @@
         "oracle_text": [
           "Sacrifice a creature: This enchantment deals 1 damage to any target."
         ],
-        "price": 2.47,
+        "price": 1.92,
         "quantity": 1,
         "reserved": false,
         "type_line": "Enchantment"
@@ -3892,7 +4768,7 @@
         "colors": [
           "R"
         ],
-        "edhrec_rank": 2580,
+        "edhrec_rank": 2612,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -3900,7 +4776,7 @@
         "oracle_text": [
           "Haste (This creature can attack and {T} as soon as it comes under your control.)\nOther Goblin creatures you control get +1/+1 and have haste."
         ],
-        "price": 4.55,
+        "price": 4.44,
         "quantity": 1,
         "reserved": false,
         "type_line": "Creature — Goblin"
@@ -3910,7 +4786,7 @@
         "colors": [
           "R"
         ],
-        "edhrec_rank": 3348,
+        "edhrec_rank": 3369,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -3918,7 +4794,7 @@
         "oracle_text": [
           "Sacrifice a Goblin: Regenerate target creature."
         ],
-        "price": 1.0,
+        "price": 0.72,
         "quantity": 1,
         "reserved": false,
         "type_line": "Creature — Goblin Shaman"
@@ -3928,7 +4804,7 @@
         "colors": [
           "R"
         ],
-        "edhrec_rank": 1803,
+        "edhrec_rank": 1818,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -3936,7 +4812,7 @@
         "oracle_text": [
           "When this creature enters, you may search your library for a Goblin card, reveal that card, put it into your hand, then shuffle."
         ],
-        "price": 0.22,
+        "price": 0.24,
         "quantity": 1,
         "reserved": false,
         "type_line": "Creature — Goblin"
@@ -3946,7 +4822,7 @@
         "colors": [
           "R"
         ],
-        "edhrec_rank": 3366,
+        "edhrec_rank": 3389,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -3954,7 +4830,7 @@
         "oracle_text": [
           "When this creature enters, search your library for any number of Goblin cards, reveal them, then shuffle and put those cards on top in any order."
         ],
-        "price": 3.84,
+        "price": 2.93,
         "quantity": 1,
         "reserved": false,
         "type_line": "Creature — Goblin"
@@ -3964,7 +4840,7 @@
         "colors": [
           "R"
         ],
-        "edhrec_rank": 4410,
+        "edhrec_rank": 4488,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -3972,7 +4848,7 @@
         "oracle_text": [
           "Haste (This creature can attack and {T} as soon as it comes under your control.)\nWhen this creature enters, reveal the top four cards of your library. Put all Goblin cards revealed this way into your hand and the rest on the bottom of your library in any order."
         ],
-        "price": 0.46,
+        "price": 0.56,
         "quantity": 1,
         "reserved": false,
         "type_line": "Creature — Goblin"
@@ -3982,7 +4858,7 @@
         "colors": [
           "R"
         ],
-        "edhrec_rank": 8021,
+        "edhrec_rank": 7984,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -3990,7 +4866,7 @@
         "oracle_text": [
           "Whenever this creature attacks, flip three coins. For each flip you win, create a 1/1 red Goblin creature token that's tapped and attacking."
         ],
-        "price": 0.35,
+        "price": 0.28,
         "quantity": 1,
         "reserved": false,
         "type_line": "Creature — Goblin"
@@ -4000,7 +4876,7 @@
         "colors": [
           "R"
         ],
-        "edhrec_rank": 4704,
+        "edhrec_rank": 4790,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -4008,7 +4884,7 @@
         "oracle_text": [
           "Goblin War Strike deals damage to target player or planeswalker equal to the number of Goblins you control."
         ],
-        "price": 2.86,
+        "price": 1.9,
         "quantity": 1,
         "reserved": false,
         "type_line": "Sorcery"
@@ -4018,7 +4894,7 @@
         "colors": [
           "R"
         ],
-        "edhrec_rank": 2066,
+        "edhrec_rank": 2087,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -4026,7 +4902,7 @@
         "oracle_text": [
           "Goblin spells you cast cost {1} less to cast.\nGoblins you control have haste."
         ],
-        "price": 0.98,
+        "price": 1.14,
         "quantity": 1,
         "reserved": false,
         "type_line": "Creature — Goblin Warrior"
@@ -4036,7 +4912,7 @@
         "colors": [
           "R"
         ],
-        "edhrec_rank": 3303,
+        "edhrec_rank": 3439,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -4044,7 +4920,7 @@
         "oracle_text": [
           "{R}: Creatures you control gain haste until end of turn.\n{3}{R}{R}: Create a 5/5 red Dragon Spirit creature token with flying. Activate only if you control an attacking modified creature. (Equipment, Auras you control, and counters are modifications.)"
         ],
-        "price": 0.97,
+        "price": 0.85,
         "quantity": 1,
         "reserved": false,
         "type_line": "Legendary Creature — Goblin Samurai"
@@ -4054,7 +4930,7 @@
         "colors": [
           "R"
         ],
-        "edhrec_rank": 7114,
+        "edhrec_rank": 7245,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -4062,7 +4938,7 @@
         "oracle_text": [
           "Whenever you attack, you may sacrifice another creature or an artifact. If you do, create a 4/1 black Skeleton creature token with menace that's tapped and attacking. (It can't be blocked except by two or more creatures.)\nChoose a Background (You can have a Background as a second commander.)"
         ],
-        "price": 0.14,
+        "price": 0.18,
         "quantity": 1,
         "reserved": false,
         "type_line": "Legendary Creature — Goblin Shaman"
@@ -4080,7 +4956,7 @@
         "oracle_text": [
           "Creatures you control have haste.\n{2}{R}, {T}, Sacrifice a land: Create a 3/3 colorless Golem enchantment artifact creature token."
         ],
-        "price": 0.33,
+        "price": 0.37,
         "quantity": 1,
         "reserved": false,
         "type_line": "Legendary Enchantment Artifact"
@@ -4090,7 +4966,7 @@
         "colors": [
           "R"
         ],
-        "edhrec_rank": 5709,
+        "edhrec_rank": 5674,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -4098,7 +4974,7 @@
         "oracle_text": [
           "Haste\nWhenever a creature you control attacks, this creature deals 1 damage to the player or planeswalker it's attacking."
         ],
-        "price": 0.51,
+        "price": 0.52,
         "quantity": 1,
         "reserved": false,
         "type_line": "Creature — Devil"
@@ -4108,7 +4984,7 @@
         "colors": [
           "R"
         ],
-        "edhrec_rank": 3707,
+        "edhrec_rank": 3815,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -4116,7 +4992,7 @@
         "oracle_text": [
           "Other Goblins you control get +1/+1.\n{R}, {T}: This creature deals damage equal to the number of Goblins that entered the battlefield under your control this turn to any target."
         ],
-        "price": 3.39,
+        "price": 3.38,
         "quantity": 1,
         "reserved": false,
         "type_line": "Creature — Goblin Rogue"
@@ -4126,7 +5002,7 @@
         "colors": [
           "R"
         ],
-        "edhrec_rank": 2957,
+        "edhrec_rank": 2845,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -4134,7 +5010,7 @@
         "oracle_text": [
           "Start your engines!\nOther Goblins you control have haste.\nAt the beginning of combat on your turn, create a 1/1 red Goblin creature token. That token attacks this combat if able.\nMax speed — {T}: Add {R} for each Goblin you control."
         ],
-        "price": 2.43,
+        "price": 2.6,
         "quantity": 1,
         "reserved": false,
         "type_line": "Creature — Goblin Mercenary"
@@ -4144,7 +5020,7 @@
         "colors": [
           "R"
         ],
-        "edhrec_rank": 204,
+        "edhrec_rank": 207,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -4152,7 +5028,7 @@
         "oracle_text": [
           "Whenever a creature you control enters, this enchantment deals 1 damage to each opponent."
         ],
-        "price": 2.32,
+        "price": 2.15,
         "quantity": 1,
         "reserved": false,
         "type_line": "Enchantment"
@@ -4162,7 +5038,7 @@
         "colors": [
           "R"
         ],
-        "edhrec_rank": 4427,
+        "edhrec_rank": 4437,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -4170,7 +5046,7 @@
         "oracle_text": [
           "Haste\nBattalion — Whenever this creature and at least two other creatures attack, creatures you control gain first strike and trample until end of turn and can't be blocked by creature tokens this turn."
         ],
-        "price": 4.27,
+        "price": 4.08,
         "quantity": 1,
         "reserved": false,
         "type_line": "Creature — Goblin Soldier"
@@ -4180,7 +5056,7 @@
         "colors": [
           "R"
         ],
-        "edhrec_rank": 158,
+        "edhrec_rank": 161,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -4188,7 +5064,7 @@
         "oracle_text": [
           "Lightning Bolt deals 3 damage to any target."
         ],
-        "price": 0.1,
+        "price": 0.63,
         "quantity": 1,
         "reserved": false,
         "type_line": "Instant"
@@ -4196,7 +5072,7 @@
       {
         "cmc": 2.0,
         "colors": [],
-        "edhrec_rank": 512,
+        "edhrec_rank": 518,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -4204,7 +5080,7 @@
         "oracle_text": [
           "{T}: Add {C}.\n{T}: Target nonland permanent becomes an artifact in addition to its other types until end of turn."
         ],
-        "price": 2.87,
+        "price": 2.59,
         "quantity": 1,
         "reserved": false,
         "type_line": "Artifact"
@@ -4214,7 +5090,7 @@
         "colors": [
           "R"
         ],
-        "edhrec_rank": 11395,
+        "edhrec_rank": 11393,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -4222,7 +5098,7 @@
         "oracle_text": [
           "{1}, Sacrifice an artifact or creature: This enchantment deals 1 damage to any target."
         ],
-        "price": 0.23,
+        "price": 0.25,
         "quantity": 1,
         "reserved": false,
         "type_line": "Enchantment"
@@ -4230,7 +5106,7 @@
       {
         "cmc": 2.0,
         "colors": [],
-        "edhrec_rank": 32,
+        "edhrec_rank": 31,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -4238,7 +5114,7 @@
         "oracle_text": [
           "{T}: Add {C}.\n{1}, {T}, Sacrifice this artifact: Draw a card."
         ],
-        "price": 0.21,
+        "price": 0.24,
         "quantity": 1,
         "reserved": false,
         "type_line": "Artifact"
@@ -4248,7 +5124,7 @@
         "colors": [
           "R"
         ],
-        "edhrec_rank": 3041,
+        "edhrec_rank": 3055,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -4256,7 +5132,7 @@
         "oracle_text": [
           "Echo {1}{R} (At the beginning of your upkeep, if this came under your control since the beginning of your last upkeep, sacrifice it unless you pay its echo cost.)\nWhen this creature enters or dies, create a 1/1 red Goblin creature token."
         ],
-        "price": 0.17,
+        "price": 0.23,
         "quantity": 1,
         "reserved": false,
         "type_line": "Creature — Goblin Warrior"
@@ -4272,7 +5148,7 @@
         "oracle_text": [
           "({T}: Add {R}.)"
         ],
-        "price": 0.09,
+        "price": 0.1,
         "quantity": 29,
         "reserved": false,
         "type_line": "Basic Land — Mountain"
@@ -4282,7 +5158,7 @@
         "colors": [
           "R"
         ],
-        "edhrec_rank": 3326,
+        "edhrec_rank": 3368,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -4290,7 +5166,7 @@
         "oracle_text": [
           "Whenever another creature you control enters, that creature gets +2/+0 and gains haste until end of turn. (It can attack and {T} this turn.)"
         ],
-        "price": 0.33,
+        "price": 0.27,
         "quantity": 1,
         "reserved": false,
         "type_line": "Creature — Ogre Warrior"
@@ -4300,7 +5176,7 @@
         "colors": [
           "R"
         ],
-        "edhrec_rank": 2690,
+        "edhrec_rank": 2731,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -4308,7 +5184,7 @@
         "oracle_text": [
           "Whenever Pashalik Mons or another Goblin you control dies, Pashalik Mons deals 1 damage to any target.\n{3}{R}, Sacrifice a Goblin: Create two 1/1 red Goblin creature tokens."
         ],
-        "price": 2.26,
+        "price": 2.01,
         "quantity": 1,
         "reserved": false,
         "type_line": "Legendary Creature — Goblin Warrior"
@@ -4316,7 +5192,7 @@
       {
         "cmc": 3.0,
         "colors": [],
-        "edhrec_rank": 1252,
+        "edhrec_rank": 1270,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -4324,7 +5200,7 @@
         "oracle_text": [
           "{T}: Add one mana of any color.\n{1}, {T}: Untap target legendary creature you control."
         ],
-        "price": 2.73,
+        "price": 3.26,
         "quantity": 1,
         "reserved": false,
         "type_line": "Artifact"
@@ -4334,7 +5210,7 @@
         "colors": [
           "R"
         ],
-        "edhrec_rank": 697,
+        "edhrec_rank": 705,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -4342,7 +5218,7 @@
         "oracle_text": [
           "Indestructible\nAs long as your devotion to red is less than five, Purphoros isn't a creature.\nWhenever another creature you control enters, Purphoros deals 2 damage to each opponent.\n{2}{R}: Creatures you control get +1/+0 until end of turn."
         ],
-        "price": 24.73,
+        "price": 23.65,
         "quantity": 1,
         "reserved": false,
         "type_line": "Legendary Enchantment Creature — God"
@@ -4352,7 +5228,7 @@
         "colors": [
           "R"
         ],
-        "edhrec_rank": 16391,
+        "edhrec_rank": 16665,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -4360,7 +5236,7 @@
         "oracle_text": [
           "Haste (This creature can attack and {T} as soon as it comes under your control.)"
         ],
-        "price": 0.09,
+        "price": 0.08,
         "quantity": 1,
         "reserved": false,
         "type_line": "Creature — Goblin Berserker"
@@ -4370,7 +5246,7 @@
         "colors": [
           "R"
         ],
-        "edhrec_rank": 3597,
+        "edhrec_rank": 3700,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -4378,7 +5254,7 @@
         "oracle_text": [
           "Whenever a creature you control with power 2 or less attacks, this enchantment deals 1 damage to the player or planeswalker that creature is attacking."
         ],
-        "price": 0.18,
+        "price": 0.21,
         "quantity": 1,
         "reserved": false,
         "type_line": "Enchantment"
@@ -4388,7 +5264,7 @@
         "colors": [
           "R"
         ],
-        "edhrec_rank": 746,
+        "edhrec_rank": 779,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -4396,7 +5272,7 @@
         "oracle_text": [
           "Creatures you control have haste.\nLegendary creatures you control get +1/+0."
         ],
-        "price": 0.44,
+        "price": 0.42,
         "quantity": 1,
         "reserved": false,
         "type_line": "Enchantment"
@@ -4404,7 +5280,7 @@
       {
         "cmc": 0.0,
         "colors": [],
-        "edhrec_rank": 5655,
+        "edhrec_rank": 5703,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -4412,7 +5288,7 @@
         "oracle_text": [
           "{T}: Add {C}. ({C} represents colorless mana.)\n{2}{C}, {T}: Draw a card. Activate only if you have no cards in hand."
         ],
-        "price": 0.3,
+        "price": 0.33,
         "quantity": 1,
         "reserved": false,
         "type_line": "Land"
@@ -4422,7 +5298,7 @@
         "colors": [
           "R"
         ],
-        "edhrec_rank": 687,
+        "edhrec_rank": 685,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -4430,7 +5306,7 @@
         "oracle_text": [
           "Whenever a creature you control attacks, it gets +1/+0 until end of turn for each other attacking creature that shares a creature type with it."
         ],
-        "price": 4.64,
+        "price": 1.55,
         "quantity": 1,
         "reserved": false,
         "type_line": "Enchantment"
@@ -4440,7 +5316,7 @@
         "colors": [
           "R"
         ],
-        "edhrec_rank": 1615,
+        "edhrec_rank": 1635,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -4448,7 +5324,7 @@
         "oracle_text": [
           "When this creature enters, create three 1/1 red Goblin creature tokens.\n{1}{R}, Sacrifice a Goblin: This creature deals 2 damage to any target."
         ],
-        "price": 0.25,
+        "price": 0.24,
         "quantity": 1,
         "reserved": false,
         "type_line": "Creature — Goblin"
@@ -4458,7 +5334,7 @@
         "colors": [
           "R"
         ],
-        "edhrec_rank": 1357,
+        "edhrec_rank": 1373,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -4466,7 +5342,7 @@
         "oracle_text": [
           "Sacrifice a Goblin: Add {R}."
         ],
-        "price": 0.3,
+        "price": 0.31,
         "quantity": 1,
         "reserved": false,
         "type_line": "Creature — Goblin"
@@ -4474,7 +5350,7 @@
       {
         "cmc": 1.0,
         "colors": [],
-        "edhrec_rank": 38,
+        "edhrec_rank": 39,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -4482,7 +5358,7 @@
         "oracle_text": [
           "Equipped creature gets +1/-1.\nWhenever equipped creature dies, draw two cards.\nEquip {1}"
         ],
-        "price": 4.9,
+        "price": 4.24,
         "quantity": 1,
         "reserved": false,
         "type_line": "Artifact — Equipment"
@@ -4498,7 +5374,7 @@
         "oracle_text": [
           "{T}: Add {C}{C}."
         ],
-        "price": 1.22,
+        "price": 1.26,
         "quantity": 1,
         "reserved": false,
         "type_line": "Artifact"
@@ -4508,7 +5384,7 @@
         "colors": [
           "R"
         ],
-        "edhrec_rank": 2273,
+        "edhrec_rank": 2312,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -4516,7 +5392,7 @@
         "oracle_text": [
           "Create X 1/1 black Rat creature tokens with \"This token can't block.\" Creatures you control gain haste until end of turn."
         ],
-        "price": 2.67,
+        "price": 3.37,
         "quantity": 1,
         "reserved": false,
         "type_line": "Sorcery"
@@ -4524,7 +5400,7 @@
       {
         "cmc": 1.0,
         "colors": [],
-        "edhrec_rank": 563,
+        "edhrec_rank": 552,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -4532,7 +5408,7 @@
         "oracle_text": [
           "{T}, Tap an untapped creature you control: Add one mana of any color."
         ],
-        "price": 0.25,
+        "price": 0.27,
         "quantity": 1,
         "reserved": false,
         "type_line": "Artifact"
@@ -4542,7 +5418,7 @@
         "colors": [
           "R"
         ],
-        "edhrec_rank": 9623,
+        "edhrec_rank": 9803,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -4550,7 +5426,7 @@
         "oracle_text": [
           "When this creature enters, roll a d20.\n1—9 | Create a 1/1 red Goblin creature token.\n10—19 | Create two of those tokens.\n20 | Create three of those tokens."
         ],
-        "price": 0.15,
+        "price": 0.14,
         "quantity": 1,
         "reserved": false,
         "type_line": "Creature — Goblin"
@@ -4566,7 +5442,7 @@
         "oracle_text": [
           "Equipped creature has hexproof and haste. (It can't be the target of spells or abilities your opponents control. It can attack and {T} no matter when it came under your control.)\nEquip {1} ({1}: Attach to target creature you control. Equip only as a sorcery.)"
         ],
-        "price": 1.89,
+        "price": 1.8,
         "quantity": 1,
         "reserved": false,
         "type_line": "Artifact — Equipment"
@@ -4574,7 +5450,7 @@
       {
         "cmc": 2.0,
         "colors": [],
-        "edhrec_rank": 21,
+        "edhrec_rank": 22,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -4582,7 +5458,7 @@
         "oracle_text": [
           "You have no maximum hand size.\n{T}: Add {C}."
         ],
-        "price": 2.36,
+        "price": 1.94,
         "quantity": 1,
         "reserved": false,
         "type_line": "Artifact"
@@ -4592,7 +5468,7 @@
         "colors": [
           "R"
         ],
-        "edhrec_rank": 214,
+        "edhrec_rank": 223,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -4610,7 +5486,7 @@
         "colors": [
           "R"
         ],
-        "edhrec_rank": 1011,
+        "edhrec_rank": 1008,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -4618,7 +5494,7 @@
         "oracle_text": [
           "If a red source you control would deal damage to an opponent or a permanent an opponent controls, it deals that much damage plus 2 instead."
         ],
-        "price": 2.88,
+        "price": 0.89,
         "quantity": 1,
         "reserved": false,
         "type_line": "Legendary Creature — Dwarf Noble"
@@ -4628,7 +5504,7 @@
         "colors": [
           "R"
         ],
-        "edhrec_rank": 1485,
+        "edhrec_rank": 1513,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -4646,7 +5522,7 @@
         "colors": [
           "R"
         ],
-        "edhrec_rank": 270,
+        "edhrec_rank": 267,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -4654,7 +5530,7 @@
         "oracle_text": [
           "As an additional cost to cast this spell, discard a card.\nDraw two cards and create two Treasure tokens. (They're artifacts with \"{T}, Sacrifice this token: Add one mana of any color.\")"
         ],
-        "price": 1.93,
+        "price": 0.99,
         "quantity": 1,
         "reserved": false,
         "type_line": "Instant"
@@ -4664,7 +5540,7 @@
         "colors": [
           "R"
         ],
-        "edhrec_rank": 265,
+        "edhrec_rank": 268,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -4672,7 +5548,7 @@
         "oracle_text": [
           "Choose one —\n• Destroy target artifact.\n• Change the target of target spell or ability with a single target.\n• One or two target creatures can't block this turn."
         ],
-        "price": 7.65,
+        "price": 8.52,
         "quantity": 1,
         "reserved": false,
         "type_line": "Instant"
@@ -4680,7 +5556,7 @@
       {
         "cmc": 0.0,
         "colors": [],
-        "edhrec_rank": 138,
+        "edhrec_rank": 137,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -4688,7 +5564,7 @@
         "oracle_text": [
           "{T}: Add {C}.\n{3}, {T}, Pay life equal to the number of colors in your commanders' color identity: Draw a card."
         ],
-        "price": 1.12,
+        "price": 1.51,
         "quantity": 1,
         "reserved": false,
         "type_line": "Land"
@@ -4698,7 +5574,7 @@
         "colors": [
           "R"
         ],
-        "edhrec_rank": 1999,
+        "edhrec_rank": 2021,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -4706,7 +5582,7 @@
         "oracle_text": [
           "Destroy target permanent an opponent controls. Its controller reveals cards from the top of their library until they reveal a permanent card that shares a card type with that permanent. They put that card onto the battlefield and the rest on the bottom of their library in a random order."
         ],
-        "price": 1.34,
+        "price": 0.71,
         "quantity": 1,
         "reserved": false,
         "type_line": "Instant"
@@ -4716,7 +5592,7 @@
         "colors": [
           "R"
         ],
-        "edhrec_rank": 7150,
+        "edhrec_rank": 7356,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -4724,7 +5600,7 @@
         "oracle_text": [
           "Choose one —\n• Charge Them — Creatures you control get +2/+0 until end of turn.\n• Befriend Them — Create two 1/1 red Goblin creature tokens."
         ],
-        "price": 0.32,
+        "price": 0.16,
         "quantity": 1,
         "reserved": false,
         "type_line": "Instant"
@@ -5094,10 +5970,10 @@
       {
         "cmc": 2.0,
         "colors": [
-          "G",
-          "U"
+          "U",
+          "G"
         ],
-        "edhrec_rank": 2575,
+        "edhrec_rank": 2600,
         "gamechanger": false,
         "isCommander": true,
         "layout": "normal",
@@ -5105,7 +5981,7 @@
         "oracle_text": [
           "{4}: Scry 1, then reveal the top card of your library. If it's a land card, put it onto the battlefield tapped. Otherwise, draw a card.\nPartner (You can have two commanders if both have partner.)"
         ],
-        "price": 16.25,
+        "price": 19.18,
         "quantity": 1,
         "reserved": false,
         "type_line": "Legendary Creature — Merfolk Wizard"
@@ -5113,10 +5989,10 @@
       {
         "cmc": 3.0,
         "colors": [
-          "B",
-          "W"
+          "W",
+          "B"
         ],
-        "edhrec_rank": 4157,
+        "edhrec_rank": 4118,
         "gamechanger": false,
         "isCommander": true,
         "layout": "normal",
@@ -5124,7 +6000,7 @@
         "oracle_text": [
           "Lifelink\nAt the beginning of each of your postcombat main phases, you may pay X life, where X is the number of opponents that were dealt combat damage this turn. If you do, draw X cards.\nPartner (You can have two commanders if both have partner.)"
         ],
-        "price": 10.42,
+        "price": 9.88,
         "quantity": 1,
         "reserved": false,
         "type_line": "Legendary Creature — Human Cleric"
@@ -5133,14 +6009,14 @@
         "cmc": 0.0,
         "colors": [],
         "edhrec_rank": 156,
-        "gamechanger": true,
+        "gamechanger": "fastmana",
         "isCommander": false,
         "layout": "normal",
         "name": "Chrome Mox",
         "oracle_text": [
           "Imprint — When this artifact enters, you may exile a nonartifact, nonland card from your hand.\n{T}: Add one mana of any of the exiled card's colors."
         ],
-        "price": 153.13,
+        "price": 156.55,
         "quantity": 1,
         "reserved": false,
         "type_line": "Artifact"
@@ -5150,15 +6026,15 @@
         "colors": [
           "B"
         ],
-        "edhrec_rank": 64,
-        "gamechanger": true,
+        "edhrec_rank": 66,
+        "gamechanger": "tutor",
         "isCommander": false,
         "layout": "normal",
         "name": "Demonic Tutor",
         "oracle_text": [
           "Search your library for a card, put that card into your hand, then shuffle."
         ],
-        "price": 59.36,
+        "price": 59.8,
         "quantity": 1,
         "reserved": false,
         "type_line": "Sorcery"
@@ -5168,15 +6044,15 @@
         "colors": [
           "U"
         ],
-        "edhrec_rank": 83,
-        "gamechanger": true,
+        "edhrec_rank": 84,
+        "gamechanger": "disruption",
         "isCommander": false,
         "layout": "normal",
         "name": "Fierce Guardianship",
         "oracle_text": [
           "If you control a commander, you may cast this spell without paying its mana cost.\nCounter target noncreature spell."
         ],
-        "price": 63.71,
+        "price": 61.5,
         "quantity": 1,
         "reserved": false,
         "type_line": "Instant"
@@ -5186,15 +6062,15 @@
         "colors": [
           "U"
         ],
-        "edhrec_rank": 205,
-        "gamechanger": true,
+        "edhrec_rank": 203,
+        "gamechanger": "disruption",
         "isCommander": false,
         "layout": "normal",
         "name": "Force of Will",
         "oracle_text": [
           "You may pay 1 life and exile a blue card from your hand rather than pay this spell's mana cost.\nCounter target spell."
         ],
-        "price": 55.16,
+        "price": 59.38,
         "quantity": 1,
         "reserved": false,
         "type_line": "Instant"
@@ -5210,7 +6086,7 @@
         "oracle_text": [
           "({T}: Add {G}.)"
         ],
-        "price": 0.09,
+        "price": 0.1,
         "quantity": 5,
         "reserved": false,
         "type_line": "Basic Land — Forest"
@@ -5218,15 +6094,15 @@
       {
         "cmc": 0.0,
         "colors": [],
-        "edhrec_rank": 444,
-        "gamechanger": true,
+        "edhrec_rank": 449,
+        "gamechanger": "fastmana",
         "isCommander": false,
         "layout": "normal",
         "name": "Gaea's Cradle",
         "oracle_text": [
           "{T}: Add {G} for each creature you control."
         ],
-        "price": 1649.66,
+        "price": 1696.21,
         "quantity": 1,
         "reserved": true,
         "type_line": "Legendary Land"
@@ -5258,7 +6134,7 @@
         "oracle_text": [
           "At the beginning of your upkeep, flip a coin. If you lose the flip, this artifact deals 3 damage to you.\n{T}: Add {C}{C}."
         ],
-        "price": 35.98,
+        "price": 41.83,
         "quantity": 1,
         "reserved": false,
         "type_line": "Artifact"
@@ -5266,15 +6142,15 @@
       {
         "cmc": 0.0,
         "colors": [],
-        "edhrec_rank": 247,
-        "gamechanger": true,
+        "edhrec_rank": 250,
+        "gamechanger": "fastmana",
         "isCommander": false,
         "layout": "normal",
         "name": "Mox Diamond",
         "oracle_text": [
           "If this artifact would enter, you may discard a land card instead. If you do, put this artifact onto the battlefield. If you don't, put it into its owner's graveyard.\n{T}: Add one mana of any color."
         ],
-        "price": 1119.7,
+        "price": 1161.4,
         "quantity": 1,
         "reserved": true,
         "type_line": "Artifact"
@@ -5284,15 +6160,15 @@
         "colors": [
           "U"
         ],
-        "edhrec_rank": 164,
-        "gamechanger": true,
+        "edhrec_rank": 167,
+        "gamechanger": "tutor",
         "isCommander": false,
         "layout": "normal",
         "name": "Mystical Tutor",
         "oracle_text": [
           "Search your library for an instant or sorcery card, reveal it, then shuffle and put that card on top."
         ],
-        "price": 16.04,
+        "price": 17.67,
         "quantity": 1,
         "reserved": false,
         "type_line": "Instant"
@@ -5302,15 +6178,15 @@
         "colors": [
           "U"
         ],
-        "edhrec_rank": 46,
-        "gamechanger": true,
+        "edhrec_rank": 48,
+        "gamechanger": "advantage",
         "isCommander": false,
         "layout": "normal",
         "name": "Rhystic Study",
         "oracle_text": [
           "Whenever an opponent casts a spell, you may draw a card unless that player pays {1}."
         ],
-        "price": 65.76,
+        "price": 62.84,
         "quantity": 1,
         "reserved": false,
         "type_line": "Enchantment"
@@ -5326,7 +6202,7 @@
         "oracle_text": [
           "{T}: Add {C}{C}."
         ],
-        "price": 1.22,
+        "price": 1.26,
         "quantity": 1,
         "reserved": false,
         "type_line": "Artifact"
@@ -5334,7 +6210,7 @@
       {
         "cmc": 0.0,
         "colors": [],
-        "edhrec_rank": 352,
+        "edhrec_rank": 348,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -5342,7 +6218,7 @@
         "oracle_text": [
           "({T}: Add {G} or {U}.)"
         ],
-        "price": 603.57,
+        "price": 616.57,
         "quantity": 1,
         "reserved": true,
         "type_line": "Land — Forest Island"
@@ -5350,7 +6226,7 @@
       {
         "cmc": 0.0,
         "colors": [],
-        "edhrec_rank": 296,
+        "edhrec_rank": 295,
         "gamechanger": false,
         "isCommander": false,
         "layout": "normal",
@@ -5358,7 +6234,7 @@
         "oracle_text": [
           "({T}: Add {U} or {B}.)"
         ],
-        "price": 1099.49,
+        "price": 1159.46,
         "quantity": 1,
         "reserved": true,
         "type_line": "Land — Island Swamp"
@@ -5368,15 +6244,15 @@
         "colors": [
           "B"
         ],
-        "edhrec_rank": 117,
-        "gamechanger": true,
+        "edhrec_rank": 118,
+        "gamechanger": "tutor",
         "isCommander": false,
         "layout": "normal",
         "name": "Vampiric Tutor",
         "oracle_text": [
           "Search your library for a card, then shuffle and put that card on top. You lose 2 life."
         ],
-        "price": 49.68,
+        "price": 49.81,
         "quantity": 1,
         "reserved": false,
         "type_line": "Instant"

@@ -1,9 +1,9 @@
 //! The Rust port must agree with the JavaScript transcription of the site (reference/), on the same
-//! inputs. Regenerate with the steps in this crate's README.
+//! inputs, under every bracket system. Regenerate with the steps in this crate's README.
 
 use std::collections::BTreeMap;
 
-use edhpl::{Combo, DeckCard, bracket, curve, power_level};
+use edhpl::{Combo, ComboHit, DeckCard, System, bracket, curve, power_level};
 use serde::Deserialize;
 
 #[derive(Deserialize)]
@@ -24,6 +24,13 @@ struct Golden {
     curve_cmc: usize,
     lands: u32,
     nonlands: u32,
+    brackets: BTreeMap<System, GoldenBracket>,
+}
+
+/// What the reference's `bracket2025` and `bracketDec2026` return; each fills in its own fields.
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+struct GoldenBracket {
     bracket: u8,
     floor: u8,
     from_level: u8,
@@ -32,8 +39,17 @@ struct Golden {
     denial: Vec<String>,
     denial_listed: Vec<String>,
     game_changers: Vec<String>,
+    // 2025
     early: Vec<String>,
     late: Vec<String>,
+    // December 2026
+    turns_recurring: Vec<String>,
+    copies: Vec<String>,
+    recursion: Vec<String>,
+    copy_count: usize,
+    recur_count: usize,
+    fast_mana: Vec<String>,
+    combos: Vec<String>,
 }
 
 const TOLERANCE: f64 = 1e-9;
@@ -45,9 +61,25 @@ fn load() -> (Vec<Fixture>, BTreeMap<String, Golden>) {
     (decks, golden)
 }
 
-fn sorted(mut v: Vec<String>) -> Vec<String> {
+fn sorted(v: &[String]) -> Vec<String> {
+    let mut v = v.to_vec();
     v.sort();
     v
+}
+
+fn ids(v: &[ComboHit]) -> Vec<String> {
+    sorted(&v.iter().map(|h| h.id.clone()).collect::<Vec<_>>())
+}
+
+/// The reference keeps every copy/recursion match and a count; the port keeps the matches only
+/// when they count.
+fn counted(matches: &[String], count: usize) -> Vec<String> {
+    if count > 0 {
+        assert_eq!(matches.len(), count, "the site counts every match: {matches:?}");
+        sorted(matches)
+    } else {
+        vec![]
+    }
 }
 
 #[test]
@@ -71,30 +103,61 @@ fn power_level_matches_reference() {
 }
 
 #[test]
-fn bracket_matches_reference() {
+fn bracket_matches_reference_under_every_system() {
     let (decks, golden) = load();
-    for d in &decks {
-        let g = &golden[&d.file];
-        let r = bracket(&d.cards, &d.combos, g.level);
-        assert_eq!((r.bracket, r.floor, r.from_level), (g.bracket, g.floor, g.from_level), "{}", d.file);
-        assert_eq!(sorted(r.extra_turns), sorted(g.turns.clone()), "{} turns", d.file);
-        assert_eq!(sorted(r.extra_turns_chainable), sorted(g.turns_chainable.clone()), "{}", d.file);
-        assert_eq!(sorted(r.land_denial), sorted(g.denial.clone()), "{} denial", d.file);
-        assert_eq!(sorted(r.land_denial_listed), sorted(g.denial_listed.clone()), "{}", d.file);
-        assert_eq!(sorted(r.game_changers), sorted(g.game_changers.clone()), "{} GCs", d.file);
-        let ids = |v: Vec<edhpl::ComboHit>| sorted(v.into_iter().map(|h| h.id).collect());
-        assert_eq!(ids(r.early_combos), sorted(g.early.clone()), "{} early", d.file);
-        assert_eq!(ids(r.late_combos), sorted(g.late.clone()), "{} late", d.file);
+    for system in System::ALL {
+        for d in &decks {
+            let g = &golden[&d.file];
+            let want = g.brackets.get(&system).unwrap_or_else(|| panic!("{}: no {system} golden", d.file));
+            let at = format!("{} under {system}", d.file);
+            let r = bracket(&d.cards, &d.combos, g.level, system);
+            assert_eq!(r.system, system);
+            assert_eq!((r.bracket, r.floor, r.from_level), (want.bracket, want.floor, want.from_level), "{at}");
+            assert_eq!(sorted(&r.extra_turns), sorted(&want.turns), "{at}: extra turns");
+            assert_eq!(sorted(&r.extra_turns_chainable), sorted(&want.turns_chainable), "{at}: restricted turns");
+            assert_eq!(sorted(&r.land_denial), sorted(&want.denial), "{at}: land denial");
+            assert_eq!(sorted(&r.land_denial_listed), sorted(&want.denial_listed), "{at}: listed land denial");
+            assert_eq!(sorted(&r.game_changers), sorted(&want.game_changers), "{at}: Game Changers");
+            assert_eq!(ids(&r.early_combos), sorted(&want.early), "{at}: early combos");
+            assert_eq!(ids(&r.late_combos), sorted(&want.late), "{at}: late combos");
+            assert_eq!(ids(&r.combos), sorted(&want.combos), "{at}: combos");
+            assert_eq!(sorted(&r.fast_mana), sorted(&want.fast_mana), "{at}: fast mana");
+            assert_eq!(sorted(&r.extra_turns_recurring), sorted(&want.turns_recurring), "{at}: recurring turns");
+            assert_eq!(sorted(&r.extra_turn_copies), counted(&want.copies, want.copy_count), "{at}: copies");
+            assert_eq!(sorted(&r.extra_turn_recursion), counted(&want.recursion, want.recur_count), "{at}: recursion");
+        }
     }
 }
 
 #[test]
 fn fixture_covers_every_rule() {
     let (_, golden) = load();
-    let any = |f: fn(&Golden) -> bool| golden.values().any(f);
-    assert!(any(|g| !g.early.is_empty()) && any(|g| !g.late.is_empty()));
-    assert!(any(|g| !g.turns.is_empty()) && any(|g| !g.turns_chainable.is_empty()));
-    assert!(any(|g| !g.denial.is_empty()) && any(|g| g.game_changers.len() > 3));
+    let any = |system: System, f: fn(&GoldenBracket) -> bool| golden.values().any(|g| f(&g.brackets[&system]));
+    let old = System::Feb2026;
+    assert!(any(old, |g| !g.early.is_empty()) && any(old, |g| !g.late.is_empty()), "2025: early and late combos");
+    assert!(any(old, |g| !g.turns.is_empty()) && any(old, |g| !g.turns_chainable.is_empty()), "2025: extra turns");
+    assert!(any(old, |g| !g.denial.is_empty()) && any(old, |g| g.game_changers.len() > 3), "2025: MLD, GCs");
+
+    let new = System::Dec2026;
+    // A deck where the rule is all that sets the floor, at the floor it sets.
+    let only = |f: fn(&GoldenBracket) -> bool, floor: u8| {
+        golden.values().any(|g| f(&g.brackets[&new]) && g.brackets[&new].floor == floor)
+    };
+    assert!(
+        only(|g| g.game_changers.len() <= 3 && g.fast_mana.len() == 1, 4),
+        "December 2026: a fast-mana Game Changer in an otherwise bracket 3 deck"
+    );
+    assert!(any(new, |g| g.fast_mana.len() > 3), "December 2026: four fast-mana Game Changers");
+    assert!(any(new, |g| g.game_changers.len() > 6), "December 2026: seven Game Changers");
+    assert!(only(|g| g.combos.len() == 1 && g.turns.is_empty() && g.game_changers.is_empty(), 4), "a single combo");
+    assert!(only(|g| g.turns.len() == 2 && g.copy_count + g.recur_count == 0, 4), "two extra-turn cards");
+    assert!(only(|g| g.turns.len() == 1 && g.copy_count > 1, 4), "an extra turn copied twice");
+    assert!(only(|g| g.turns.len() == 1 && g.recur_count > 1, 4), "an extra turn recurred twice");
+    assert!(only(|g| g.turns.len() == 1 && g.copy_count + g.recur_count == 1, 1), "one incidental copy");
+    assert!(any(new, |g| !g.recursion.is_empty() && g.recur_count == 0), "recursion not counted (quirk)");
+    assert!(only(|g| g.turns.is_empty() && !g.turns_chainable.is_empty(), 4), "a restricted card");
+    assert!(only(|g| g.denial.is_empty() && !g.denial_listed.is_empty(), 5), "listed land denial");
+    assert!(any(new, |g| !g.denial.is_empty()), "land denial by text");
 }
 
 #[test]

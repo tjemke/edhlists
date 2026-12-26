@@ -1,0 +1,10 @@
+// Not a real deck: one extra-turn card and one copier, which is incidental (Dec 2026: B1).
+// Magistrate's Scepter is on the site's restricted list without its apostrophe, so it never matches.
+Commander
+1 Kenrith, the Returned King
+
+Deck
+1 Magistrate's Scepter
+1 Twincast
+5 Island
+5 Swamp

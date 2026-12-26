@@ -1,0 +1,9 @@
+// Not a real deck: two extra-turn cards, neither restricted any more (Dec 2026: B4).
+Commander
+1 Kenrith, the Returned King
+
+Deck
+1 Temporal Mastery
+1 Time Warp
+5 Island
+5 Swamp

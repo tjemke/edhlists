@@ -1,0 +1,10 @@
+// Not a real deck: Mana Breach, newly on the mass land denial list (Dec 2026: B5), the
+// whitelisted Charitable Levy, and a commander the site gave an override in December 2026.
+Commander
+1 Kaalia of the Vast
+
+Deck
+1 Mana Breach
+1 Charitable Levy
+5 Island
+5 Plains

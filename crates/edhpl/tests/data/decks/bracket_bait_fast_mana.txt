@@ -1,0 +1,11 @@
+// Not a real deck: three Game Changers, fine in bracket 3, but one of them is fast mana (Dec 2026: B4).
+Commander
+1 Kenrith, the Returned King
+
+Deck
+1 Rhystic Study
+1 Demonic Tutor
+1 Mana Vault
+1 Sol Ring
+5 Island
+5 Swamp

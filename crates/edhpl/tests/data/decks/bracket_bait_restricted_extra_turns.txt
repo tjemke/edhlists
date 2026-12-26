@@ -1,0 +1,8 @@
+// Not a real deck: Teferi, Master of Time takes no extra turn the regex sees, but is restricted (Dec 2026: B4).
+Commander
+1 Kenrith, the Returned King
+
+Deck
+1 Teferi, Master of Time
+5 Island
+5 Plains
