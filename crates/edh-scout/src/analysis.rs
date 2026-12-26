@@ -198,7 +198,7 @@ impl Analysis {
         if why.is_empty() {
             return None;
         }
-        Some(format!("EDHPowerLevel shows {}: it {}", site.system.label(Bracket(site.bracket)), why.join(", ")))
+        Some(format!("EDHPowerLevel shows {}: it {}", site.system.label(site.bracket), why.join(", ")))
     }
 
     /// When the bracket moved since the deck was saved: "was B3 Upgraded under the Feb 2026
@@ -210,7 +210,7 @@ impl Analysis {
         let why = if reasons.is_empty() { String::new() } else { format!(", floor from {}", reasons.join(", ")) };
         Some(format!(
             "was {} under the {} brackets it was saved under{when}{why}",
-            then.system.label(Bracket(then.bracket)),
+            then.system.label(then.bracket),
             then.system.short()
         ))
     }
@@ -220,6 +220,9 @@ impl Analysis {
         self.lands.map(|b| self.power.with_lands_at(b.per_land))
     }
 }
+
+/// The site's "bracket 0" for a power level past the top of its curve ([`Quirks::top_power`]).
+const NO_BRACKET: Bracket = Bracket(0);
 
 /// How far EDHPowerLevel's power level must be from ours to be worth a word. Its curves' jumps
 /// (`Quirks::curve_steps`) make up the difference: on 24.7k stored decks, of the 362 whose power
@@ -254,7 +257,7 @@ fn site_differences((site, site_power): (&BracketReport, f64), (ours, power): (&
     for c in combos(ours).filter(|c| !combos(site).any(|s| s.id == c.id)) {
         why.push(format!("doesn't count {} and a generic piece as a 2-card combo", c.cards.join(" and ")));
     }
-    if site.from_level == 0 && ours.from_level != 0 {
+    if site.from_level == NO_BRACKET && ours.from_level != NO_BRACKET {
         why.push("puts power 10 in no bracket".into());
     } else if site.from_level != ours.from_level && (site_power - power).abs() >= SITE_POWER_NOTICE {
         // Two decimals: the difference is small, and both sit near a bracket threshold.
@@ -338,16 +341,12 @@ impl Score {
         Self {
             power: a.power.level,
             power_star: a.power_star(),
-            bracket: Bracket(a.bracket.bracket),
-            floor: Bracket(a.bracket.floor),
+            bracket: a.bracket.bracket,
+            floor: a.bracket.floor,
             structure: a.structure.score,
             synergy: a.synergy.as_ref().map(|s| s.average),
             salt: a.salt,
-            saved_under: a
-                .saved_under
-                .as_ref()
-                .map(|r| Bracket(r.bracket))
-                .filter(|&b| b != Bracket(a.bracket.bracket)),
+            saved_under: a.saved_under.as_ref().map(|r| r.bracket).filter(|&b| b != a.bracket.bracket),
         }
     }
 
@@ -740,8 +739,12 @@ mod tests {
     #[test]
     fn the_site_note_says_what_edhpowerlevel_reads_differently() {
         let anzrag = edhpl::ComboHit { id: "1".into(), cards: vec!["Anzrag, the Quake-Mole".into()], mana: 3.0 };
-        let site = BracketReport { land_denial: vec!["Thorn of Amethyst".into()], from_level: 0, ..Default::default() };
-        let ours = BracketReport { combos: vec![anzrag], from_level: 5, ..Default::default() };
+        let site = BracketReport {
+            land_denial: vec!["Thorn of Amethyst".into()],
+            from_level: NO_BRACKET,
+            ..Default::default()
+        };
+        let ours = BracketReport { combos: vec![anzrag], from_level: Bracket(5), ..Default::default() };
         assert_eq!(
             site_differences((&site, 10.0), (&ours, 9.8)),
             [
@@ -750,7 +753,7 @@ mod tests {
                 "puts power 10 in no bracket",
             ]
         );
-        let from = |b| BracketReport { from_level: b, ..Default::default() };
+        let from = |b| BracketReport { from_level: Bracket(b), ..Default::default() };
         assert_eq!(
             site_differences((&from(3), 6.84), (&from(2), 6.68)),
             ["scores power 6.84, not 6.68, its price and popularity curves jumping at each step"]

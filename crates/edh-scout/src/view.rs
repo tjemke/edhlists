@@ -194,7 +194,7 @@ pub fn detail_lines(
     let mut b = vec![
         label("Bracket"),
         Span::styled(
-            system.label(Bracket(a.bracket.bracket)),
+            system.label(a.bracket.bracket),
             Style::new().bold().fg(if ranked.is_none_or(|r| r.fits) { GOOD } else { BAD }),
         ),
     ];
@@ -203,7 +203,7 @@ pub fn detail_lines(
         b.push(Span::styled(format!(" ({})", system.short()), Style::new().fg(DIM)));
     }
     b.extend([Span::styled(
-        format!("   power alone {} · rules floor {}", Bracket(a.bracket.from_level), Bracket(a.bracket.floor)),
+        format!("   power alone {} · rules floor {}", a.bracket.from_level, a.bracket.floor),
         Style::new().fg(DIM),
     )]);
     if let Some(edhrec) = deck.meta.edhrec_bracket {

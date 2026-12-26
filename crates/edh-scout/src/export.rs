@@ -12,7 +12,7 @@ use crate::analysis::{Analysis, Score, level_label};
 use crate::filters::CountColumn;
 use crate::rank::{RankMode, Ranked, Target};
 use crate::scout::Entry;
-use edh_data::deck::{Bracket, Deck};
+use edh_data::deck::Deck;
 use edh_data::text::front_face;
 use edhpl::edhpowerlevel_url;
 
@@ -168,9 +168,9 @@ pub fn write_report(dir: &Path, input: &ReportInput) -> Result<PathBuf> {
             a.power.label(),
             a.power.impact,
             a.power.efficiency,
-            a.bracket.system.label(Bracket(a.bracket.bracket)),
-            Bracket(a.bracket.floor),
-            Bracket(a.bracket.from_level)
+            a.bracket.system.label(a.bracket.bracket),
+            a.bracket.floor,
+            a.bracket.from_level
         )?;
         if let (Some(star), Some(lands)) = (a.power_star(), a.lands) {
             writeln!(

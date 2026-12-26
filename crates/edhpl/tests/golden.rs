@@ -112,7 +112,7 @@ fn bracket_matches_reference_under_every_system() {
             let at = format!("{} under {system}", d.file);
             let r = bracket(&d.cards, &d.combos, g.level, system, Quirks::SITE);
             assert_eq!(r.system, system);
-            assert_eq!((r.bracket, r.floor, r.from_level), (want.bracket, want.floor, want.from_level), "{at}");
+            assert_eq!((r.bracket.0, r.floor.0, r.from_level.0), (want.bracket, want.floor, want.from_level), "{at}");
             assert_eq!(sorted(&r.extra_turns), sorted(&want.turns), "{at}: extra turns");
             assert_eq!(sorted(&r.extra_turns_chainable), sorted(&want.turns_chainable), "{at}: restricted turns");
             assert_eq!(sorted(&r.land_denial), sorted(&want.denial), "{at}: land denial");
