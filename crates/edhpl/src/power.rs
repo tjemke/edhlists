@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     CMC_CEILING, CMC_FLOOR, DeckCard, EFFICIENCY_LIMITS, FAVOR_PRICE, LAND, POP_CURVE, POWER_CURVE, PRICE_CURVE,
-    RESERVED, curve, overrides,
+    Quirks, RESERVED, curve_with, overrides,
 };
 
 const BASICS: &[&str] = &[
@@ -42,6 +42,9 @@ pub struct PowerLevel {
     pub land_impact: f64,
     #[serde(default)]
     pub plain_lands: u32,
+    /// The site's mistakes this was worked out with, for [`PowerLevel::with_lands_at`].
+    #[serde(skip)]
+    pub quirks: Quirks,
 }
 
 impl PowerLevel {
@@ -54,7 +57,7 @@ impl PowerLevel {
     /// efficiency, so only the impact changes.
     pub fn with_lands_at(&self, per_land: f64) -> f64 {
         let impact = self.impact - self.land_impact + f64::from(self.plain_lands) * per_land;
-        curve(impact * self.efficiency, &POWER_CURVE, 1.0)
+        curve_with(impact * self.efficiency, &POWER_CURVE, 1.0, self.quirks)
     }
 }
 
@@ -82,6 +85,12 @@ fn bump(buckets: &mut Vec<f64>, index: usize, amount: f64) {
 
 /// Score a deck the way edhpowerlevel.com does.
 pub fn power_level(cards: &[DeckCard]) -> PowerLevel {
+    power_level_with(cards, Quirks::SITE)
+}
+
+/// [`power_level`], repeating the site's mistakes or not.
+pub fn power_level_with(cards: &[DeckCard], quirks: Quirks) -> PowerLevel {
+    let curve = |v, c: &[f64], s| curve_with(v, c, s, quirks);
     let mut total_cmc = 0.0;
     let mut total_impact = 0.0;
     let (mut land_impact, mut plain_lands) = (0.0, 0u32);
@@ -181,12 +190,14 @@ pub fn power_level(cards: &[DeckCard]) -> PowerLevel {
         nonlands,
         land_impact,
         plain_lands,
+        quirks,
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::curve;
 
     #[test]
     fn to_fixed_rounds_half_up_like_javascript() {

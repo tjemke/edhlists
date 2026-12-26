@@ -287,9 +287,9 @@ its source page and a prefilled EDHPowerLevel check.
 
 | Signal | Meaning |
 |---|---|
-| **Power** | EDHPowerLevel's 0–10 score (card prices & popularity, scaled by curve efficiency). |
+| **Power** | EDHPowerLevel's 0–10 score (card prices & popularity, scaled by curve efficiency), its mistakes put right (see below). |
 | **Power\*** | The same score with each land worth an average land, so an expensive mana base doesn't count: duals, fetches and shocks score up to 6× a basic, though what they buy is colour. `--lands` (`lands` in the config) picks the average: by default the newest 1,000 of the commander's stored decks once 100 are stored, before that EDHREC's average deck; or always the stored decks, always EDHREC's average deck, or Wizards' precons of the commander's colours, which run more basics (about 0.3–1 power lower). Without one it shows "–". Not EDHPowerLevel's. |
-| **Bracket** | EDHPowerLevel's bracket: the higher of its rules floor (Game Changers and fast-mana Game Changers, 2-card combos, extra turns, land denial) and the bracket the power level implies. Under Wizards' brackets of December 14, 2026 unless asked otherwise: see *Brackets*. |
+| **Bracket** | EDHPowerLevel's bracket, its mistakes put right: the higher of its rules floor (Game Changers and fast-mana Game Changers, 2-card combos, extra turns, land denial) and the bracket the power level implies. Under Wizards' brackets of December 14, 2026 unless asked otherwise: see *Brackets*. |
 | **Salt** | EDHREC's deck salt (sum of its cards' salt). The detail view lists the saltiest cards. |
 | **Structure** | Closeness to a ~36 land / 10 ramp / 10 draw / 8 removal / 2 wipe template, using Scryfall Tagger's community card tags. |
 | **Synergy** | Average EDHREC synergy of the deck's cards with this commander: how on-plan it is. |
@@ -338,6 +338,19 @@ Both are scored the way EDHPowerLevel does: `2026-02-09` as the site did before 
 December 17, 2026, the latest as it does now. Its power→bracket curve didn't change, so `-b 2-3` is
 the same power band under either. Scores kept in the deck database are worked out again when the
 system changes.
+
+edh-scout puts right seven of the site's mistakes, which moves 311 of 24.7k stored decks (December
+2026 brackets; EDHREC sides with edh-scout in 145 of them, with the site in 33): the price and
+popularity curves run smoothly between their stops instead of jumping at each (246 decks, power 0.02
+lower on average and at most 0.42; the site's bracket thresholds are kept), a 2-card combo needing a
+generic piece ("an instant or sorcery") counts, as the site's code means it to (23, all to B4), a
+power level of 10 gets B5 instead of no bracket (15), taxes such as Thorn of Amethyst aren't mass
+land denial (14, all B5 on the site), magecraft ("whenever you cast or copy …") doesn't copy spells
+(11), Magistrate's Scepter is on the restricted list (1), and a card at exactly $100 keeps its price
+impact. Where the site's page shows another bracket the details say why (`EDHPowerLevel shows B5
+Unlimited: it takes Thorn of Amethyst for mass land denial`), unless all that tells them apart is a
+power level less than 0.1 from ours, just across a threshold. The rest are kept, as
+`crates/edhpl/README.md` explains.
 
 EDHREC's brackets are watched: if its deck table starts leaving decks without a bracket or at B1
 again (owners' declarations, not its estimates), or its combo votes change buckets or drop the

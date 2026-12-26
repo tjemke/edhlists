@@ -19,7 +19,7 @@
 //!
 //! Inputs use the site's own data shapes ([`DeckCard`], [`Combo`]), so the JavaScript reference and
 //! the Rust tests can read the very same fixture. Quirks of the original are reproduced on purpose
-//! and marked "quirk".
+//! and marked "quirk"; [`power_level_with`] and [`bracket_with`] can put them right ([`Quirks`]).
 
 mod bracket;
 mod link;
@@ -30,10 +30,112 @@ use std::sync::LazyLock;
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-pub use bracket::{BracketReport, ComboHit, bracket, classify_combos, two_card_combos};
+pub use bracket::{BracketReport, ComboHit, bracket, bracket_with, classify_combos, two_card_combos};
 pub use edh_brackets::{GameChangerCategory, System};
 pub use link::edhpowerlevel_url;
-pub use power::{PowerLevel, js_to_fixed2, power_level};
+pub use power::{PowerLevel, js_to_fixed2, power_level, power_level_with};
+
+/// The site's mistakes: each is repeated (`true`, as [`Quirks::SITE`]) or put right.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Quirks {
+    /// The curves scale only the stop index by their step, not the way between stops: a card's
+    /// price impact jumps at each price stop, its popularity impact drops at each rank stop.
+    pub curve_steps: bool,
+    /// A value exactly on a curve's last stop scores 0: a card at exactly $100 adds no price
+    /// impact, a deck scoring exactly 1000 has power 0.
+    pub last_stop: bool,
+    /// Power 10 (any deck past the top of the power curve) maps to "bracket 0", so the deck gets
+    /// just its rules floor instead of B5.
+    pub top_power: bool,
+    /// A combo needing any Spellbook template ("any instant or sorcery that untaps a creature")
+    /// never counts as a 2-card combo. Put right, a template is a piece like a card, and a combo
+    /// needing one of the site's `requirements` (template 28) never counts.
+    pub template_combos: bool,
+    /// The land-denial regex counts taxes ("noncreature spells cost {1} more to cast", Thorn of
+    /// Amethyst, God-Pharaoh's Statue) as mass land denial, though only as a face's first line
+    /// (so Glowrider counts, Thalia doesn't). Wizards' definition is about lands.
+    pub denial_taxes: bool,
+    /// The copy regex takes "whenever you cast or copy an instant or sorcery spell" (magecraft:
+    /// Archmage Emeritus, Storm-Kiln Artist) for an effect that copies spells.
+    pub copy_triggers: bool,
+    /// Recursion makes extra turns count only alongside Time Warp, Temporal Manipulation, Walk the
+    /// Aeons or Capture of Jingzhou; copies count alongside any extra-turn card.
+    pub recursion_list: bool,
+    /// The restricted extra-turn list spells "Magistrates Scepter", which no card is named.
+    pub scepter: bool,
+}
+
+impl Quirks {
+    /// What edh-scout uses: the site with its mistakes put right, where its own code or Wizards'
+    /// rules say what was meant. Kept is [`Quirks::recursion_list`], a short list rather than a
+    /// misread (to be extended: see TODO.md).
+    pub const EDH_SCOUT: Self = Self {
+        curve_steps: false,
+        last_stop: false,
+        top_power: false,
+        template_combos: false,
+        denial_taxes: false,
+        copy_triggers: false,
+        recursion_list: true,
+        scepter: false,
+    };
+    /// The site as it is.
+    pub const SITE: Self = Self {
+        curve_steps: true,
+        last_stop: true,
+        top_power: true,
+        template_combos: true,
+        denial_taxes: true,
+        copy_triggers: true,
+        recursion_list: true,
+        scepter: true,
+    };
+    /// Every mistake put right.
+    pub const NONE: Self = Self {
+        curve_steps: false,
+        last_stop: false,
+        top_power: false,
+        template_combos: false,
+        denial_taxes: false,
+        copy_triggers: false,
+        recursion_list: false,
+        scepter: false,
+    };
+}
+
+impl Default for Quirks {
+    fn default() -> Self {
+        Self::SITE
+    }
+}
+
+#[cfg(test)]
+mod quirk_tests {
+    use super::*;
+
+    #[test]
+    fn a_deck_past_the_top_of_the_power_curve_is_bracket_5_once_put_right() {
+        assert_eq!(bracket_from_level_with(10.0, Quirks::SITE), 0, "the site's \"bracket 0\"");
+        assert_eq!(bracket_from_level_with(10.0, Quirks::EDH_SCOUT), 5);
+        assert_eq!(bracket_from_level_with(9.3, Quirks::EDH_SCOUT), 5);
+    }
+
+    #[test]
+    fn a_card_at_exactly_100_dollars_has_the_top_price_impact_once_put_right() {
+        let step = 1.0 + FAVOR_PRICE;
+        assert_eq!(curve_with(100.0, &PRICE_CURVE, step, Quirks::SITE), 0.0, "the site's quirk");
+        assert_eq!(curve_with(100.0, &PRICE_CURVE, step, Quirks::EDH_SCOUT), curve(100.01, &PRICE_CURVE, step));
+    }
+
+    #[test]
+    fn curve_steps_scale_the_way_between_stops_once_put_right() {
+        let step = 1.0 - FAVOR_PRICE;
+        let fixed = Quirks { curve_steps: false, ..Quirks::SITE };
+        let below = POP_CURVE[2] - 1.0;
+        assert!(curve(below, &POP_CURVE, step) > curve(POP_CURVE[2], &POP_CURVE, step), "the site: a drop at the stop");
+        assert!(curve_with(below, &POP_CURVE, step, fixed) < curve_with(POP_CURVE[2], &POP_CURVE, step, fixed));
+    }
+}
 
 pub const LAND: f64 = 0.6;
 pub const RESERVED: f64 = 0.2;
@@ -248,16 +350,22 @@ pub(crate) fn overrides(name: &str) -> Option<&'static Override> {
 /// Piecewise-linear position of `value` on `curve`. Quirks: only the stop index is scaled by
 /// `step`, not the interpolated fraction; a value exactly on the last stop returns 0.
 pub fn curve(value: f64, curve: &[f64], step: f64) -> f64 {
+    curve_with(value, curve, step, Quirks::SITE)
+}
+
+/// [`curve`], repeating the site's mistakes or not.
+pub fn curve_with(value: f64, curve: &[f64], step: f64, quirks: Quirks) -> f64 {
     if value <= curve[0] {
         return 0.0;
     }
     let last = curve.len() - 1;
-    if value > curve[last] {
+    if value > curve[last] || (!quirks.last_stop && value == curve[last]) {
         return last as f64 * step;
     }
     for p in 0..last {
         if value < curve[p + 1] && value >= curve[p] {
-            return p as f64 * step + (value - curve[p]) / (curve[p + 1] - curve[p]);
+            let between = (value - curve[p]) / (curve[p + 1] - curve[p]);
+            return if quirks.curve_steps { p as f64 * step + between } else { (p as f64 + between) * step };
         }
     }
     0.0
@@ -265,7 +373,18 @@ pub fn curve(value: f64, curve: &[f64], step: f64) -> f64 {
 
 /// The bracket a power level maps to on its own (the site's `X`).
 pub fn bracket_from_level(level: f64) -> u8 {
-    if level > 0.0 { curve(level, &BRACKET_CURVE, 1.0).ceil() as u8 } else { 5 }
+    bracket_from_level_with(level, Quirks::SITE)
+}
+
+/// [`bracket_from_level`], repeating the site's mistakes or not.
+pub fn bracket_from_level_with(level: f64, quirks: Quirks) -> u8 {
+    if level <= 0.0 {
+        return 5;
+    }
+    if !quirks.top_power && level >= BRACKET_CURVE[BRACKET_CURVE.len() - 1] {
+        return 5;
+    }
+    curve(level, &BRACKET_CURVE, 1.0).ceil() as u8
 }
 
 /// The power-level interval `(lo, hi]` that maps to brackets `from..=to`.

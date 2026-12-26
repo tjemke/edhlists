@@ -106,7 +106,7 @@ pub fn ranked_table(
 
 pub fn legend(target: &Target, mode: RankMode) -> String {
     format!(
-        "Ranked by {} · target {}, favorites (★) first. Power and bracket follow EDHPowerLevel; {} \
+        "Ranked by {} · target {}, favorites (★) first. Power and bracket follow EDHPowerLevel, its misreads put right; {} \
          ↑/↓ after a bracket: higher/lower than under the brackets in force when the deck was saved. Grey \
          rows are outside the target. Power*: the power level with each land worth the commander's average land (over \
          its stored decks, or EDHREC's average deck), so what the mana base cost doesn't count. \

@@ -188,6 +188,9 @@ pub fn write_report(dir: &Path, input: &ReportInput) -> Result<PathBuf> {
         if let Some(note) = a.saved_under_note(deck.meta.savedate.as_deref()) {
             writeln!(md, "- Bracket {note}")?;
         }
+        if let Some(note) = a.site_note() {
+            writeln!(md, "- {note}")?;
+        }
         if !a.bracket.game_changers.is_empty() {
             writeln!(md, "- Game Changers: {}", a.bracket.game_changers.join(", "))?;
         }

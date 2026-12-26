@@ -9,7 +9,7 @@ use edh_data::deck::{Bracket, Deck};
 use edh_data::edhrec::{CommanderPage, EdhrecCombo};
 use edh_data::flags::Flag;
 use edh_data::text::{fold, front_face};
-use edhpl::{BracketReport, PowerLevel};
+use edhpl::{BracketReport, PowerLevel, Quirks};
 use serde::{Deserialize, Serialize};
 
 use crate::filters::Matched;
@@ -104,7 +104,7 @@ pub fn average_land<'a>(
         for (name, qty) in deck {
             let per = *impact.entry(name).or_insert_with(|| {
                 let card = cards.get(name).filter(|c| c.is_land() && !c.is_mdfc())?;
-                Some(edhpl::power_level(&[edhpl_card(card, 1, false)]).land_impact)
+                Some(edhpl::power_level_with(&[edhpl_card(card, 1, false)], QUIRKS).land_impact)
             });
             if let Some(per) = per {
                 total += per * f64::from(qty);
@@ -176,9 +176,31 @@ pub struct Analysis {
     /// another system than [`Analysis::bracket`]'s: what its owner built against.
     #[serde(default)]
     pub saved_under: Option<BracketReport>,
+    /// The bracket EDHPowerLevel's own page shows, where its mistakes put it elsewhere (see
+    /// [`QUIRKS`]).
+    #[serde(default)]
+    pub site: Option<BracketReport>,
+    /// The power level EDHPowerLevel's page shows, with [`Analysis::site`].
+    #[serde(default)]
+    pub site_power: f64,
 }
 
+/// The mistakes of EDHPowerLevel's that edh-scout repeats: see [`Quirks::EDH_SCOUT`].
+pub const QUIRKS: Quirks = Quirks::EDH_SCOUT;
+
 impl Analysis {
+    /// Why EDHPowerLevel's page shows another bracket: "EDHPowerLevel shows B5: it takes Thorn of
+    /// Amethyst for mass land denial". `None` when only a power level just across a threshold
+    /// tells them apart (less than [`SITE_POWER_NOTICE`]).
+    pub fn site_note(&self) -> Option<String> {
+        let site = self.site.as_ref()?;
+        let why = site_differences((site, self.site_power), (&self.bracket, self.power.level));
+        if why.is_empty() {
+            return None;
+        }
+        Some(format!("EDHPowerLevel shows {}: it {}", site.system.label(Bracket(site.bracket)), why.join(", ")))
+    }
+
     /// When the bracket moved since the deck was saved: "was B3 Upgraded under the Feb 2026
     /// brackets it was saved under (2026-05-31), floor from 1 late 2-card combo(s)".
     pub fn saved_under_note(&self, savedate: Option<&str>) -> Option<String> {
@@ -199,10 +221,57 @@ impl Analysis {
     }
 }
 
+/// How far EDHPowerLevel's power level must be from ours to be worth a word. Its curves' jumps
+/// (`Quirks::curve_steps`) make up the difference: on 24.7k stored decks, of the 362 whose power
+/// lands in another bracket than the site's, half differ by less than 0.02 and 4 by 0.1 or more.
+pub const SITE_POWER_NOTICE: f64 = 0.1;
+
+/// What EDHPowerLevel reads differently from edh-scout, as "it …" clauses: "takes Thorn of
+/// Amethyst for mass land denial", "doesn't count Anzrag, the Quake-Mole and a generic piece as a
+/// 2-card combo".
+fn site_differences((site, site_power): (&BracketReport, f64), (ours, power): (&BracketReport, f64)) -> Vec<String> {
+    let missing = |theirs: &[String], ours: &[String]| -> Vec<String> {
+        theirs.iter().filter(|c| !ours.contains(c)).cloned().collect()
+    };
+    let mut why = Vec::new();
+    let denial = missing(&site.land_denial, &ours.land_denial);
+    if !denial.is_empty() {
+        why.push(format!("takes {} for mass land denial", denial.join(", ")));
+    }
+    let copies = missing(&site.extra_turn_copies, &ours.extra_turn_copies);
+    if !copies.is_empty() {
+        why.push(format!("takes {} for copying spells", copies.join(", ")));
+    }
+    let restricted = missing(&ours.extra_turns_chainable, &site.extra_turns_chainable);
+    if !restricted.is_empty() {
+        why.push(format!("misses {} on its restricted list", restricted.join(", ")));
+    }
+    // Only a combo with a generic piece (a Spellbook template) is ours and not the site's: what
+    // it lists is the one card besides that piece.
+    fn combos(r: &BracketReport) -> impl Iterator<Item = &edhpl::ComboHit> {
+        r.combos.iter().chain(&r.early_combos).chain(&r.late_combos)
+    }
+    for c in combos(ours).filter(|c| !combos(site).any(|s| s.id == c.id)) {
+        why.push(format!("doesn't count {} and a generic piece as a 2-card combo", c.cards.join(" and ")));
+    }
+    if site.from_level == 0 && ours.from_level != 0 {
+        why.push("puts power 10 in no bracket".into());
+    } else if site.from_level != ours.from_level && (site_power - power).abs() >= SITE_POWER_NOTICE {
+        // Two decimals: the difference is small, and both sit near a bracket threshold.
+        let label = |l: f64| if l >= 10.0 { "10+".to_string() } else { format!("{l:.2}") };
+        why.push(format!(
+            "scores power {}, not {}, its price and popularity curves jumping at each step",
+            label(site_power),
+            label(power)
+        ));
+    }
+    why
+}
+
 /// Bump when a change to scoring (here, in `roles.rs` or in `edhpl`) changes any deck's [`Score`]:
 /// scores the deck database kept from an older version are then worked out again. The
 /// `scores_are_pinned_to_the_scorer_version` test fails when a change goes unnoticed.
-pub const SCORER_VERSION: u32 = 2;
+pub const SCORER_VERSION: u32 = 3;
 
 /// What a [`Score`] depends on besides the deck itself: the scorer, the card and combo databases
 /// (prices, Game Changers, Tagger roles and combos all move with `sync`) and the bracket system,
@@ -312,7 +381,7 @@ pub fn level_label(level: f64) -> String {
 pub fn power_level(deck: &Deck, cards: &CardDb) -> PowerLevel {
     let (entries, _) = resolve(deck, cards);
     let pl_cards: Vec<edhpl::DeckCard> = entries.iter().map(|e| edhpl_card(e.card, e.qty, e.commander)).collect();
-    edhpl::power_level(&pl_cards)
+    edhpl::power_level_with(&pl_cards, QUIRKS)
 }
 
 /// A card record in the shape EDHPowerLevel's scorer takes.
@@ -422,15 +491,18 @@ pub fn analyze(deck: &Deck, ctx: &Context) -> Analysis {
         })
         .collect();
     let pl_combos: Vec<edhpl::Combo> = included.iter().map(|c| edhpl_combo(c)).collect();
-    let power = edhpl::power_level(&pl_cards);
-    let bracket = edhpl::bracket(&pl_cards, &pl_combos, power.level, ctx.system);
+    let power = edhpl::power_level_with(&pl_cards, QUIRKS);
+    let bracket = edhpl::bracket_with(&pl_cards, &pl_combos, power.level, ctx.system, QUIRKS);
+    let site_power = edhpl::power_level_with(&pl_cards, Quirks::SITE).level;
+    let site = Some(edhpl::bracket_with(&pl_cards, &pl_combos, site_power, ctx.system, Quirks::SITE))
+        .filter(|s| s.bracket != bracket.bracket);
     let saved_under = saved_under(deck, ctx.system).map(|then| {
         let cards: Vec<edhpl::DeckCard> = entries
             .iter()
             .zip(&pl_cards)
             .map(|(e, c)| edhpl::DeckCard { game_changer: game_changer_under(e.card, then), ..c.clone() })
             .collect();
-        edhpl::bracket(&cards, &pl_combos, power.level, then)
+        edhpl::bracket_with(&cards, &pl_combos, power.level, then, QUIRKS)
     });
     let structure = roles::structure(&entries);
 
@@ -491,6 +563,8 @@ pub fn analyze(deck: &Deck, ctx: &Context) -> Analysis {
         matches: Vec::new(),
         lands: ctx.lands,
         saved_under,
+        site,
+        site_power,
     }
 }
 
@@ -617,11 +691,11 @@ mod tests {
         };
         let score = |system| Score::of(&analyze(&deck, &Context { system, ..ctx }));
         let (new, old) = (score(System::Dec2026), score(System::Feb2026));
-        assert_eq!(SCORER_VERSION, 2, "update the pinned scores below along with the version");
+        assert_eq!(SCORER_VERSION, 3, "update the pinned scores below along with the version");
         // Under the Feb 2026 brackets one Game Changer is fine in B3; under Dec 2026 a fast-mana one isn't.
         let pinned = [
-            (new, (0.411_438_807_189_542_5, Bracket(4), Bracket(4), 0.066_666_666_666_666_65)),
-            (old, (0.411_438_807_189_542_5, Bracket(3), Bracket(3), 0.066_666_666_666_666_65)),
+            (new, (0.410_382_781_862_745_1, Bracket(4), Bracket(4), 0.066_666_666_666_666_65)),
+            (old, (0.410_382_781_862_745_1, Bracket(3), Bracket(3), 0.066_666_666_666_666_65)),
         ];
         for (s, pinned) in pinned {
             assert!(
@@ -661,6 +735,34 @@ mod tests {
         assert_eq!(score(Some(3)).bracket_label(), "B4↑");
         assert_eq!(score(Some(5)).bracket_label(), "B4↓");
         assert_eq!(score(None).bracket_label(), "B4");
+    }
+
+    #[test]
+    fn the_site_note_says_what_edhpowerlevel_reads_differently() {
+        let anzrag = edhpl::ComboHit { id: "1".into(), cards: vec!["Anzrag, the Quake-Mole".into()], mana: 3.0 };
+        let site = BracketReport { land_denial: vec!["Thorn of Amethyst".into()], from_level: 0, ..Default::default() };
+        let ours = BracketReport { combos: vec![anzrag], from_level: 5, ..Default::default() };
+        assert_eq!(
+            site_differences((&site, 10.0), (&ours, 9.8)),
+            [
+                "takes Thorn of Amethyst for mass land denial",
+                "doesn't count Anzrag, the Quake-Mole and a generic piece as a 2-card combo",
+                "puts power 10 in no bracket",
+            ]
+        );
+        let from = |b| BracketReport { from_level: b, ..Default::default() };
+        assert_eq!(
+            site_differences((&from(3), 6.84), (&from(2), 6.68)),
+            ["scores power 6.84, not 6.68, its price and popularity curves jumping at each step"]
+        );
+        assert!(
+            site_differences((&from(3), 6.71), (&from(2), 6.69)).is_empty(),
+            "a power just across a threshold isn't worth a word"
+        );
+        assert!(
+            site_differences((&ours, 9.8), (&ours, 9.8)).is_empty(),
+            "nothing to say when both read the deck alike"
+        );
     }
 
     #[test]

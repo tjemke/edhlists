@@ -62,6 +62,27 @@ recursion - 1` when the sum is over 1); the restricted list spells "Magistrates 
 its apostrophe, so it never matches; Teferi, Master of Time ("take two extra turns") escapes the
 turns regex but not the restricted list.
 
+`power_level` and `bracket` repeat all of them. `power_level_with` and `bracket_with` take a
+`Quirks` saying which to repeat: `Quirks::SITE` (all), `Quirks::NONE`, or `Quirks::EDH_SCOUT`,
+what edh-scout uses. Measured on 24.7k stored decks under the December 2026 brackets:
+
+| Quirk (`Quirks` field) | Decks moved if put right | edh-scout |
+|---|---|---|
+| power 10 maps to no bracket (`top_power`) | 15, B4→B5 | puts right |
+| taxes are land denial (`denial_taxes`) | 14, B5→B3/B4 (EDHREC agrees with the fix in 9) | puts right |
+| magecraft copies spells (`copy_triggers`) | 11, B4→B2/B3 (EDHREC agrees in 8) | puts right |
+| "Magistrates Scepter" (`scepter`) | 1, B3→B4 | puts right |
+| exactly on the last stop scores 0 (`last_stop`) | 0 | puts right |
+| step scales only the stop index (`curve_steps`) | 246 (power ±0.02 on average, up to 0.42), mostly down (149 across B2–3) | puts right: a card's price impact no longer jumps at each price stop, nor its popularity impact drop at each rank stop; the site's bracket thresholds are kept as they are |
+| template combos never count (`template_combos`) | 23 to B4 (EDHREC sides with the site in 9, with neither in 14) | puts right, as the code means it: a template is a piece like a card, and template 28 (the site's `requirements`) keeps a combo out |
+| recursion only with four cards (`recursion_list`) | 11 to B4 when any extra-turn card counts (EDHREC sides with the site in 7) | keeps: looks deliberate, but short (see TODO.md) |
+
+Together, edh-scout's choices move 311 decks (EDHREC sides with edh-scout in 145, with the site in
+33). Fixing only the `^` anchor of the land-denial regex would make Thalia, Guardian of Thraben and
+Grand Arbiter Augustin IV mass land denial (74 decks to B5), so the taxes go instead. The remaining
+quirks change no deck: no listed card lacks oracle text, Teferi is restricted anyway, Wizards
+dropped the tutor rule in October 2025, and no deck scores power 0.
+
 The per-bracket limits (how many Game Changers, fast-mana Game Changers, extra turns, combos; where
 mass land denial is allowed) come from Wizards' rules as `edh-brackets` writes them down
 (`System::rules`), not from a copy here. What stays here is the site's own: its regexes and card

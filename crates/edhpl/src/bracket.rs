@@ -7,7 +7,7 @@ use edh_brackets::{Bracket, Combos, ExtraTurns, Rules, System};
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 
-use crate::{Combo, DeckCard, bracket_from_level};
+use crate::{Combo, DeckCard, Quirks, bracket_from_level_with};
 
 /// JavaScript's `.`: anything but a line terminator. (The regex crate's `.` only stops at `\n`.)
 macro_rules! dot {
@@ -29,8 +29,7 @@ static TURNS_RE: LazyLock<Regex> = LazyLock::new(|| {
         .unwrap()
 });
 // So "Noncreature spells cost {1} more" only counts as a face's first line.
-static DENIAL_RE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(concat!(
+const DENIAL: &str = concat!(
     r"(^(noncreature|creature|red|white|blue|black|green) spells|^spells your opponents cast) cost \{\d\} more to cast",
     r"|each player sacrifices [A-Za-z0-9_]* (lands|land for each)",
     r"|destroy all (lands|islands|mountains|forests|swamps|plains)",
@@ -38,8 +37,12 @@ static DENIAL_RE: LazyLock<Regex> = LazyLock::new(|| {
     r"|untap (only|more than) [A-Za-z0-9_]* (land|permanent|nonbasic)",
     r"|(islands|mountains|forests|swamps|plains|[A-Za-z0-9_]* lands) don't untap",
     r"|nonbasic lands are (mountains|islands)",
-    ))
-    .unwrap()
+);
+static DENIAL_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(DENIAL).unwrap());
+/// [`DENIAL_RE`] without its first alternative, the taxes ("… spells cost {1} more to cast").
+static DENIAL_NO_TAXES_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(DENIAL.split_once("|each player").map(|(_, rest)| format!("each player{rest}")).unwrap().as_str())
+        .unwrap()
 });
 static TUTOR_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(concat!(
@@ -215,6 +218,8 @@ const RECURRING_EXTRA_TURNS: &[&str] = &["Time Warp", "Temporal Manipulation", "
 const PRODUCER_FEATURES_2025: &[u32] = &[7, 4, 3, 6, 17, 77, 60, 79, 325, 110, 505, 1111, 227, 87, 547, 2742, 2617];
 const PRODUCER_FEATURES_DEC_2026: &[u32] =
     &[7, 4, 3, 6, 17, 77, 60, 79, 325, 110, 505, 1111, 227, 87, 547, 2742, 2617, 249];
+/// The site's `requirements`: templates that keep a combo from counting, it seems (see
+/// [`Quirks::template_combos`]). 28 is "Instant or Sorcery that untaps a Creature".
 const EXCUSED_TEMPLATES: &[u32] = &[28];
 /// Notable prerequisites: `Some(mana)` adds to the combo's mana; `None` disqualifies it.
 type Prereqs = LazyLock<Vec<(Regex, Option<f64>)>>;
@@ -431,6 +436,10 @@ fn listed(list: &[&str], name: &str) -> bool {
 /// The Commander Spellbook combos (Spellbook's "included") the site counts as 2-card combos under
 /// `system`, with the mana each needs.
 pub fn two_card_combos(cards: &[DeckCard], included: &[Combo], system: System) -> Vec<ComboHit> {
+    two_card_combos_with(cards, included, system, Quirks::SITE)
+}
+
+fn two_card_combos_with(cards: &[DeckCard], included: &[Combo], system: System, quirks: Quirks) -> Vec<ComboHit> {
     let (producers, prereqs) = match system {
         System::Feb2026 => (PRODUCER_FEATURES_2025, &PREREQS_2025),
         System::Dec2026 => (PRODUCER_FEATURES_DEC_2026, &PREREQS_DEC_2026),
@@ -449,6 +458,12 @@ pub fn two_card_combos(cards: &[DeckCard], included: &[Combo], system: System) -
             if w < 3 {
                 ba = false;
             }
+        }
+        if !quirks.template_combos {
+            // Read like `producers`: a template on the list (`requirements`) keeps a combo out, any
+            // other is a piece like a card.
+            w = combo.cards.len() as u32 + combo.requires.iter().map(|r| r.quantity).sum::<u32>();
+            ba = !combo.requires.iter().any(|r| EXCUSED_TEMPLATES.contains(&r.template.id));
         }
         let mut da = true;
         let mut ka = 0.0;
@@ -485,26 +500,42 @@ pub fn two_card_combos(cards: &[DeckCard], included: &[Combo], system: System) -
 /// Sort Spellbook's "included" combos into early and late 2-card combos, as the site did under
 /// [`System::Feb2026`].
 pub fn classify_combos(cards: &[DeckCard], included: &[Combo]) -> (Vec<ComboHit>, Vec<ComboHit>) {
-    two_card_combos(cards, included, System::Feb2026).into_iter().partition(|h| h.mana <= 7.0)
+    classify_combos_with(cards, included, Quirks::SITE)
+}
+
+fn classify_combos_with(cards: &[DeckCard], included: &[Combo], quirks: Quirks) -> (Vec<ComboHit>, Vec<ComboHit>) {
+    two_card_combos_with(cards, included, System::Feb2026, quirks).into_iter().partition(|h| h.mana <= 7.0)
 }
 
 /// The bracket the site would show for this deck under `system`. `included` are the Commander
 /// Spellbook combos whose cards are all in the deck (what Spellbook's find-my-combos calls
 /// "included"); `level` is the deck's power level.
 pub fn bracket(cards: &[DeckCard], included: &[Combo], level: f64, system: System) -> BracketReport {
+    bracket_with(cards, included, level, system, Quirks::SITE)
+}
+
+/// [`bracket`], repeating the site's mistakes or not.
+pub fn bracket_with(
+    cards: &[DeckCard],
+    included: &[Combo],
+    level: f64,
+    system: System,
+    quirks: Quirks,
+) -> BracketReport {
     let mut r = match system {
-        System::Feb2026 => rules_2025(cards, included),
-        System::Dec2026 => rules_dec_2026(cards, included),
+        System::Feb2026 => rules_2025(cards, included, quirks),
+        System::Dec2026 => rules_dec_2026(cards, included, quirks),
     };
     r.system = system;
-    r.from_level = bracket_from_level(level);
+    r.from_level = bracket_from_level_with(level, quirks);
     r.bracket = r.from_level.max(r.floor);
     r
 }
 
 /// The site from February 2025 (as ported from `main-C1lbqCDd.js`).
-fn rules_2025(cards: &[DeckCard], included: &[Combo]) -> BracketReport {
+fn rules_2025(cards: &[DeckCard], included: &[Combo], quirks: Quirks) -> BracketReport {
     const S: System = System::Feb2026;
+    let denial: &Regex = if quirks.denial_taxes { &DENIAL_RE } else { &DENIAL_NO_TAXES_RE };
     let mut r = BracketReport::default();
     let mut seen = HashSet::new();
     for card in cards {
@@ -516,7 +547,7 @@ fn rules_2025(cards: &[DeckCard], included: &[Combo]) -> BracketReport {
             if TURNS_RE.is_match(&w) {
                 push_unique(&mut r.extra_turns, &card.name);
             }
-            if DENIAL_RE.is_match(&w) && !listed(MLD_WHITELIST, &card.name) {
+            if denial.is_match(&w) && !listed(MLD_WHITELIST, &card.name) {
                 push_unique(&mut r.land_denial, &card.name);
             }
             if card.game_changer.is_game_changer() {
@@ -533,7 +564,7 @@ fn rules_2025(cards: &[DeckCard], included: &[Combo]) -> BracketReport {
             }
         }
     }
-    let (early, late) = classify_combos(cards, included);
+    let (early, late) = classify_combos_with(cards, included, quirks);
     r.early_combos = early;
     r.late_combos = late;
     let na = [
@@ -551,8 +582,9 @@ fn rules_2025(cards: &[DeckCard], included: &[Combo]) -> BracketReport {
 }
 
 /// The site since its December 17/18, 2026 update (`main-CpuLeVuN.js`).
-fn rules_dec_2026(cards: &[DeckCard], included: &[Combo]) -> BracketReport {
+fn rules_dec_2026(cards: &[DeckCard], included: &[Combo], quirks: Quirks) -> BracketReport {
     const S: System = System::Dec2026;
+    let denial: &Regex = if quirks.denial_taxes { &DENIAL_RE } else { &DENIAL_NO_TAXES_RE };
     let mut r = BracketReport::default();
     let (mut copies, mut recursion) = (Vec::new(), Vec::new());
     let mut seen = HashSet::new();
@@ -566,7 +598,7 @@ fn rules_dec_2026(cards: &[DeckCard], included: &[Combo]) -> BracketReport {
             if RECUR_RE.is_match(&w) {
                 push_unique(&mut recursion, &card.name);
             }
-            if copies_spells(&w) {
+            if copies_spells(&if quirks.copy_triggers { w.clone() } else { w.replace("cast or copy", "cast") }) {
                 push_unique(&mut copies, &card.name);
             }
             if TURNS_RE.is_match(&w) && !r.extra_turns.contains(&card.name) {
@@ -575,7 +607,7 @@ fn rules_dec_2026(cards: &[DeckCard], included: &[Combo]) -> BracketReport {
                     r.extra_turns_recurring.push(card.name.clone());
                 }
             }
-            if DENIAL_RE.is_match(&w) && !listed(MLD_WHITELIST, &card.name) {
+            if denial.is_match(&w) && !listed(MLD_WHITELIST, &card.name) {
                 push_unique(&mut r.land_denial, &card.name);
             }
             if card.game_changer.is_game_changer() {
@@ -584,7 +616,9 @@ fn rules_dec_2026(cards: &[DeckCard], included: &[Combo]) -> BracketReport {
             if card.game_changer.is_fast_mana() {
                 push_unique(&mut r.fast_mana, &card.name);
             }
-            if listed(CHAINABLE_EXTRA_TURNS_DEC_2026, &card.name) {
+            if listed(CHAINABLE_EXTRA_TURNS_DEC_2026, &card.name)
+                || (!quirks.scepter && card.name == "Magistrate's Scepter")
+            {
                 push_unique(&mut r.extra_turns_chainable, &card.name);
             }
             if listed(MASS_LAND_DENIAL_DEC_2026, &card.name) {
@@ -597,13 +631,13 @@ fn rules_dec_2026(cards: &[DeckCard], included: &[Combo]) -> BracketReport {
     }
     // quirk: recursion counts only with an extra-turn card on the recurring list, but copies count
     // with any extra-turn card (any card the turns regex matched, restricted or not)
-    if !r.extra_turns_recurring.is_empty() {
+    if !r.extra_turns_recurring.is_empty() || (!quirks.recursion_list && !r.extra_turns.is_empty()) {
         r.extra_turn_recursion = recursion;
     }
     if !r.extra_turns.is_empty() {
         r.extra_turn_copies = copies;
     }
-    r.combos = two_card_combos(cards, included, System::Dec2026);
+    r.combos = two_card_combos_with(cards, included, System::Dec2026, quirks);
     let na = [
         rule_level(r.combos.len(), &combo_maxes(S, false), 0, 0),
         rule_level(r.effective_extra_turns(), &turn_maxes(S), r.extra_turns_chainable.len(), turns_restricted_under(S)),
@@ -634,6 +668,41 @@ mod tests {
             "as long as winter orb is untapped, players can't untap more than one land during their untap steps."
         ));
         assert!(TURNS_RE.is_match("take an extra turn after this one."));
+    }
+
+    #[test]
+    fn taxes_are_not_land_denial_once_put_right() {
+        let thorn = vec![spell("Thorn of Amethyst", "Noncreature spells cost {1} more to cast.")];
+        let armageddon = vec![spell("Armageddon", "Destroy all lands.")];
+        let site = |d: &[DeckCard]| bracket_with(d, &[], 1.0, System::Dec2026, Quirks::SITE).floor;
+        let ours = |d: &[DeckCard]| bracket_with(d, &[], 1.0, System::Dec2026, Quirks::EDH_SCOUT).floor;
+        assert_eq!(site(&thorn), 5, "the site takes a tax for mass land denial");
+        assert_eq!(ours(&thorn), 1);
+        assert_eq!(ours(&armageddon), 5, "destroying all lands still is");
+    }
+
+    #[test]
+    fn magecraft_does_not_copy_spells_once_put_right() {
+        const EMERITUS: &str = "Magecraft — Whenever you cast or copy an instant or sorcery spell, draw a card.";
+        let deck = vec![
+            spell("Time Warp", TIME_WARP),
+            spell("Archmage Emeritus", EMERITUS),
+            spell("Archmage of Echoes", EMERITUS),
+        ];
+        let site = bracket_with(&deck, &[], 1.0, System::Dec2026, Quirks::SITE);
+        assert_eq!(site.extra_turn_copies.len(), 2, "the site takes magecraft for copying");
+        let ours = bracket_with(&deck, &[], 1.0, System::Dec2026, Quirks::EDH_SCOUT);
+        assert!(ours.extra_turn_copies.is_empty(), "{:?}", ours.extra_turn_copies);
+        assert_eq!(ours.floor, 1);
+        let twincast = vec![spell("Time Warp", TIME_WARP), spell("Twincast", TWINCAST), spell("Reverberate", TWINCAST)];
+        assert_eq!(bracket_with(&twincast, &[], 1.0, System::Dec2026, Quirks::EDH_SCOUT).floor, 4, "real copies count");
+    }
+
+    #[test]
+    fn magistrates_scepter_is_restricted_once_put_right() {
+        let deck = vec![spell("Magistrate's Scepter", "{4}, {T}: Put a charge counter on this artifact.")];
+        assert_eq!(bracket_with(&deck, &[], 1.0, System::Dec2026, Quirks::SITE).floor, 1);
+        assert_eq!(bracket_with(&deck, &[], 1.0, System::Dec2026, Quirks::EDH_SCOUT).floor, 4);
     }
 
     #[test]
@@ -709,6 +778,27 @@ mod tests {
     const REGROWTH: &str = "Return target card from your graveyard to your hand.";
     const ARCHAEOMANCER: &str =
         "When this creature enters, return target instant or sorcery card from your graveyard to your hand.";
+
+    #[test]
+    fn a_card_and_a_generic_piece_count_as_a_2_card_combo_once_put_right() {
+        let needing = |id: &str, card: &str, template: u32| Combo {
+            requires: vec![crate::Requirement { template: crate::Template { id: template }, quantity: 1 }],
+            cards: vec![crate::ComboCard { name: card.into(), zone: vec!["B".into()] }],
+            ..two_card(id, "", "", 999)
+        };
+        let deck = vec![creature("A", 3.0), creature("B", 3.0)];
+        let generic = [needing("1", "A", 1)];
+        let untapper = [needing("2", "B", 28)];
+        let fixed = Quirks::EDH_SCOUT;
+        assert!(two_card_combos_with(&deck, &generic, System::Dec2026, Quirks::SITE).is_empty(), "the site's quirk");
+        assert_eq!(two_card_combos_with(&deck, &generic, System::Dec2026, fixed).len(), 1, "a piece like a card");
+        assert!(
+            two_card_combos_with(&deck, &untapper, System::Dec2026, fixed).is_empty(),
+            "the site's `requirements` (template 28) keep a combo out"
+        );
+        let two_cards_and_a_template = [Combo { cards: two_card("3", "A", "B", 999).cards, ..needing("3", "A", 1) }];
+        assert!(two_card_combos_with(&deck, &two_cards_and_a_template, System::Dec2026, fixed).is_empty(), "3 pieces");
+    }
 
     #[test]
     fn early_late_and_mana_only_combos() {

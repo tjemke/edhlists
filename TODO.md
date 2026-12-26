@@ -104,6 +104,36 @@ The mana goldfish keeps its own list: `crates/edh-goldfish/TODO.md`.
   before 0.4.0 (declared, most decks without one) and what system they're in (declared before or
   after December 14); if the combo votes moved to the new brackets, bump `COMBO_VOTE_BRACKETS`.
   Then re-measure as below. *Small–medium.*
+- [ ] **Report EDHPowerLevel's misreads upstream.** Measured on 24.7k stored decks (December 2026
+  brackets): power 10 in no bracket (15 decks), taxes as mass land denial (14), magecraft as spell
+  copies (11), "Magistrates Scepter" (1), $100 exactly on the last price stop (0), template combos
+  never counting (23), and the curve step scaling only the stop index (246). edh-scout puts all of
+  them right (`Quirks::EDH_SCOUT` in `edhpl`); once the site fixes one, its golden data
+  (`tests/data/golden.json`) follows. Needs the human: it's a message to the site's author. *Small.*
+- [ ] **Recursion with more extra turns, conditional ones included.** EDHPowerLevel counts recursion
+  only with Time Warp, Temporal Manipulation, Walk the Aeons or Capture of Jingzhou: exactly the
+  unconditional extra-turn spells that neither exile themselves (Temporal Mastery, Part the
+  Waterveil and Karn's Temporal Sundering do) nor lose you the game (Final Fortune, Last Chance),
+  restricted ones aside. Wizards' December 2026 test is intent ("a single Time Warp in your deck
+  that contains a lot of ways to recur instants and sorceries … is not fine"), which a conditional
+  extra turn recurred on purpose meets too. Add to `RECURRING_EXTRA_TURNS` in
+  `edhpl/src/bracket.rs`: Savor the Moment (159 stored decks; you skip that turn's untap step) and
+  the conditional ones that stay in the graveyard: Stitch in Time (coin flip), Plea for Power (a
+  vote), Temporal Extortion (any player may pay half their life), Seedtime (an opponent cast a
+  blue spell), Notorious Throng (prowl). A new `Quirks` field, put right in `EDH_SCOUT`; measure
+  first (counting recursion with every extra-turn card moved 11 decks, but that also counts the
+  self-exiling ones). Ral Zarek needs nothing: Wizards and EDHREC both say he's fine on his own
+  ("you're probably not pulling off that ultimate anyway"), and the turns regex counts him as an
+  extra-turn card, so with a Time Warp he makes two. *Small.*
+- [ ] **Mass land denial from Scryfall Tagger.** Wizards define mass land denial (destroy, exile
+  or bounce lands, keep them tapped, or change what four or more lands per player make) and name
+  five examples (Armageddon, Ruination, Sunder, Winter Orb, Blood Moon), but keep no list; the
+  December 2026 update doesn't define it at all. EDHPowerLevel uses a regex plus its own list;
+  Tagger's `otag:mass-land-denial` (111 cards, checked 2026-12-26) follows Wizards' definition: it
+  has Worldslayer, Stasis, Static Orb and Ajani Vengeant, and leaves out the taxes (Thorn of
+  Amethyst, Thalia) and three of the site's list (Tangle Wire, Trinisphere, Urza's Sylex). The
+  tags are in the Tagger file `sync` already downloads (`tags.rs` keeps only roles today). Using it
+  instead of the site's rule would be a bigger departure from the site; measure first. *Medium.*
 - [ ] **Measure how EDHREC's deck-table brackets track ours.** On 2026-12-26 (24.4k stored decks:
   Captain America, Cloud, Vivi) EDHREC's estimate matched our Dec 2026 rules floor ~95% of the
   time once our floor B1 is read as its B2 (it never says B1), and only 0.8–2.8% of decks we put in

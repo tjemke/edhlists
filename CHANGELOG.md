@@ -35,6 +35,14 @@ scored as EDHPowerLevel has since its update of December 17–18, 2026.
   earlier brackets: `voted B4-5 (Feb 2026)`.
 - Commander Spellbook's planned per-combo `bracket` (instead of its tags) is read when it comes:
   `[B4+]`.
+- Seven of EDHPowerLevel's mistakes are put right (311 of 24.7k stored decks move): its price and
+  popularity curves run smoothly between their stops instead of jumping at each (power 0.02 lower on
+  average, at most 0.42), a 2-card combo needing a generic piece counts, as the site's code means it
+  to, power 10 is B5 instead of no bracket, taxes such as Thorn of Amethyst aren't mass land denial,
+  magecraft doesn't copy spells, Magistrate's Scepter is on the restricted list, and a card at
+  exactly $100 keeps its price impact. Where the site's page shows another bracket the details and
+  `report.md` say why, unless only a power level less than 0.1 away puts it there:
+  `EDHPowerLevel shows B5 Unlimited: it takes Thorn of Amethyst for mass land denial`.
 - edh-scout says once a run when EDHREC's deck table looks like owners' declarations again (decks
   without a bracket or at B1) or its combo votes change buckets or drop the early/late question.
 - Stored scores are worked out again, and again whenever the bracket system changes.

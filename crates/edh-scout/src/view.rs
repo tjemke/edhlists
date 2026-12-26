@@ -220,6 +220,9 @@ pub fn detail_lines(
     if let Some(line) = saved_under_line(a, deck) {
         out.push(Line::from(vec![label(""), Span::styled(line, Style::new().fg(ACCENT))]));
     }
+    if let Some(line) = a.site_note() {
+        out.push(Line::from(vec![label(""), Span::styled(line, Style::new().fg(DIM))]));
+    }
     out.push(Line::from(vec![
         label(""),
         Span::styled(
