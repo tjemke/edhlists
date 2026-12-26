@@ -90,16 +90,10 @@ const LABEL_WIDTH: usize = 11;
 /// Marks the start of each entry in a multi-entry field, so wrapped entries stay apart.
 const BULLET: &str = "• ";
 
-/// What a deck's bracket was under the brackets it was saved under, when it moved since.
-fn saved_under_line(a: &Analysis, deck: &Deck) -> Option<String> {
-    a.saved_under_note(deck.meta.savedate.as_deref())
-}
-
 /// EDHREC's bracket for a deck, saying which brackets it's in when that isn't `system`:
 /// "EDHREC says B4", "EDHREC says B4 (Dec 2026)".
 pub fn edhrec_says(b: Bracket, system: System) -> String {
-    let table = edh_data::edhrec::TABLE_BRACKETS;
-    if table == system { format!("EDHREC says {b}") } else { format!("EDHREC says {b} ({})", table.short()) }
+    format!("EDHREC says {b}{}", edh_data::edhrec::TABLE_BRACKETS.qualifier(system))
 }
 
 fn label(s: &str) -> Span<'static> {
@@ -199,13 +193,14 @@ pub fn detail_lines(
         ),
     ];
     // The default brackets go without saying; any other are named.
-    if system != System::LATEST {
-        b.push(Span::styled(format!(" ({})", system.short()), Style::new().fg(DIM)));
+    let qualifier = system.qualifier(System::LATEST);
+    if !qualifier.is_empty() {
+        b.push(Span::styled(qualifier, Style::new().fg(DIM)));
     }
-    b.extend([Span::styled(
+    b.push(Span::styled(
         format!("   power alone {} · rules floor {}", a.bracket.from_level, a.bracket.floor),
         Style::new().fg(DIM),
-    )]);
+    ));
     if let Some(edhrec) = deck.meta.edhrec_bracket {
         b.push(Span::styled(format!(" · {}", edhrec_says(edhrec, system)), Style::new().fg(DIM)));
     }
@@ -217,7 +212,7 @@ pub fn detail_lines(
             Span::styled(format!("floor from {}", reasons.join(", ")), Style::new().fg(OK)),
         ]));
     }
-    if let Some(line) = saved_under_line(a, deck) {
+    if let Some(line) = a.saved_under_note(deck.meta.savedate.as_deref()) {
         out.push(Line::from(vec![label(""), Span::styled(line, Style::new().fg(ACCENT))]));
     }
     if let Some(line) = a.site_note() {

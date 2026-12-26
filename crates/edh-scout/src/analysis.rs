@@ -145,8 +145,7 @@ impl ComboInfo {
     /// `system`: "voted B4-5", "voted B4-5 (Feb 2026)".
     pub fn vote_label(&self, system: System) -> Option<String> {
         let v = self.vote.as_ref()?;
-        let votes = edh_data::edhrec::COMBO_VOTE_BRACKETS;
-        Some(if votes == system { format!("voted B{v}") } else { format!("voted B{v} ({})", votes.short()) })
+        Some(format!("voted B{v}{}", edh_data::edhrec::COMBO_VOTE_BRACKETS.qualifier(system)))
     }
 }
 

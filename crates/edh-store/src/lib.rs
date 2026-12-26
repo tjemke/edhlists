@@ -366,8 +366,17 @@ impl DeckDb {
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
             )?;
             for (id, s) in scores {
-                let row = (s.epoch, s.synergy_src, s.power, s.bracket, s.floor, s.structure, s.synergy, s.saved_under);
-                ins.execute(params![id, row.0, row.1, row.2, row.3, row.4, row.5, row.6, row.7])?;
+                ins.execute(params![
+                    id,
+                    s.epoch,
+                    s.synergy_src,
+                    s.power,
+                    s.bracket,
+                    s.floor,
+                    s.structure,
+                    s.synergy,
+                    s.saved_under
+                ])?;
             }
         }
         tx.commit()?;

@@ -145,8 +145,7 @@ impl Target {
     pub fn describe(&self) -> String {
         let b = self.brackets;
         let hi = if self.band.1.is_finite() { format!("{:.1}", self.band.1) } else { "10".into() };
-        let system = if self.system == System::LATEST { String::new() } else { format!(" ({})", self.system.short()) };
-        format!("{b}{system} · power {:.1}–{hi}", self.band.0)
+        format!("{b}{} · power {:.1}–{hi}", self.system.qualifier(System::LATEST), self.band.0)
     }
 
     /// The deck fits if EDHPowerLevel's bracket is in range (or, with a custom band, if the power

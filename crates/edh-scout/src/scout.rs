@@ -67,6 +67,15 @@ fn watch_note(http: &Http, note: String) {
     }
 }
 
+/// A commander's deck table, with a note if its brackets no longer look like EDHREC's estimates.
+fn watched_deck_table(http: &Http, slug: &str) -> Result<edhrec::DeckTable> {
+    let table = edhrec::deck_table(http, slug)?;
+    if let Some(note) = edhrec::table_brackets_changed(&table.table) {
+        watch_note(http, note);
+    }
+    Ok(table)
+}
+
 /// Synergy and combo votes for one commander (2 requests, cached for a week), and EDHREC's average
 /// deck when `lands` needs it (1 more; see [`LandChoice::wants_average_deck`]).
 pub fn load_commander_sources(
@@ -217,10 +226,7 @@ fn stored_decks(store: &DeckStore, rows: &[&TableRow], commanders: &[String]) ->
 /// Deck table, candidate selection, side pages and stored decks: a handful of (cached) requests.
 pub fn prepare(http: &Http, store: &DeckStore, opts: &ScoutOptions, progress: &dyn Progress) -> Result<Prepared> {
     progress.step(&format!("loading EDHREC's deck table for {}", opts.slug));
-    let table = edhrec::deck_table(http, &opts.slug)?;
-    if let Some(note) = edhrec::table_brackets_changed(&table.table) {
-        watch_note(http, note);
-    }
+    let table = watched_deck_table(http, &opts.slug)?;
     let sel = select(&table.table, &opts.select, |h| store.contains(h));
     let mut stats = PoolStats { listed: sel.total, eligible: sel.eligible, ceiling: sel.ceiling, ..Default::default() };
     progress.step("loading EDHREC's synergy and combo votes");
@@ -441,13 +447,8 @@ fn search(
             if w.stop.load(Ordering::Relaxed) {
                 return false;
             }
-            let table = match edhrec::deck_table(http, &c.slug) {
-                Ok(t) => {
-                    if let Some(note) = edhrec::table_brackets_changed(&t.table) {
-                        watch_note(http, note);
-                    }
-                    t
-                }
+            let table = match watched_deck_table(http, &c.slug) {
+                Ok(t) => t,
                 Err(e) if e.downcast_ref::<HostBlocked>().is_some() => {
                     w.send(FetchEvent::Stopped(e.to_string()));
                     return false;

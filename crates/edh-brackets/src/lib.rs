@@ -188,6 +188,12 @@ impl System {
         format!("Commander Brackets as of {} (beta{introduced})", us_date(self.id()))
     }
 
+    /// What to put after something given in this system for a reader who assumes `assumed`:
+    /// " (Feb 2026)", or nothing when they are the same.
+    pub fn qualifier(self, assumed: System) -> String {
+        if self == assumed { String::new() } else { format!(" ({})", self.short()) }
+    }
+
     /// WotC's articles that made the system what it is, oldest first. The first introduced it.
     pub fn revisions(self) -> &'static [Revision] {
         let first = REVISIONS.iter().position(|r| r.system == self).unwrap_or(0);
@@ -421,6 +427,8 @@ mod tests {
         assert_eq!(System::Feb2026.introduced(), "2025-02-11", "its names and rules date from the first article");
         assert_eq!(System::Dec2026.title(), "Commander Brackets as of Dec 14, 2026 (beta)");
         assert_eq!(System::Feb2026.title(), "Commander Brackets as of Feb 9, 2026 (beta, introduced Feb 11, 2025)");
+        assert_eq!(System::Feb2026.qualifier(System::Dec2026), " (Feb 2026)", "named where it isn't assumed");
+        assert_eq!(System::Dec2026.qualifier(System::Dec2026), "", "and not where it is");
         for s in System::ALL {
             assert_eq!(System::parse(&s.to_string()), Ok(s), "{s} reads back");
             assert_eq!(System::parse(s.short()), Ok(s), "its short name '{}' reads back", s.short());
