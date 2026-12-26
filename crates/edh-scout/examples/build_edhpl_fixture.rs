@@ -11,6 +11,7 @@ use std::fs;
 use std::path::PathBuf;
 
 use anyhow::{Context, Result};
+use edh_brackets::System;
 use edh_data::config::Paths;
 use edh_data::deck::parse_decklist;
 use edh_data::http::Http;
@@ -38,7 +39,7 @@ fn main() -> Result<()> {
         eprintln!("{name}: {} cards, {} combos, unknown: {unknown:?}", entries.len(), included.len());
         out.push(json!({
             "file": name,
-            "cards": entries.iter().map(|e| edhpl_card(e.card, e.qty, e.commander)).collect::<Vec<_>>(),
+            "cards": entries.iter().map(|e| edhpl_card(e.card, e.qty, e.commander, System::LATEST)).collect::<Vec<_>>(),
             "combos": included.iter().map(|c| edhpl_combo(c)).collect::<Vec<_>>(),
         }));
     }

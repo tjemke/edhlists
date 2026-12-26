@@ -104,7 +104,7 @@ pub fn average_land<'a>(
         for (name, qty) in deck {
             let per = *impact.entry(name).or_insert_with(|| {
                 let card = cards.get(name).filter(|c| c.is_land() && !c.is_mdfc())?;
-                Some(edhpl::power_level(&[edhpl_card(card, 1, false)], QUIRKS).land_impact)
+                Some(edhpl::power_level(&[edhpl_card(card, 1, false, System::LATEST)], QUIRKS).land_impact)
             });
             if let Some(per) = per {
                 total += per * f64::from(qty);
@@ -379,12 +379,15 @@ pub fn level_label(level: f64) -> String {
 /// of a full analysis, without the combos.
 pub fn power_level(deck: &Deck, cards: &CardDb) -> PowerLevel {
     let (entries, _) = resolve(deck, cards);
-    let pl_cards: Vec<edhpl::DeckCard> = entries.iter().map(|e| edhpl_card(e.card, e.qty, e.commander)).collect();
+    // The power level doesn't look at Game Changers, so any system will do.
+    let pl_cards: Vec<edhpl::DeckCard> =
+        entries.iter().map(|e| edhpl_card(e.card, e.qty, e.commander, System::LATEST)).collect();
     edhpl::power_level(&pl_cards, QUIRKS)
 }
 
-/// A card record in the shape EDHPowerLevel's scorer takes.
-pub fn edhpl_card(card: &Card, quantity: u32, is_commander: bool) -> edhpl::DeckCard {
+/// A card record in the shape EDHPowerLevel's scorer takes, a Game Changer or not as `system` has
+/// it.
+pub fn edhpl_card(card: &Card, quantity: u32, is_commander: bool, system: System) -> edhpl::DeckCard {
     edhpl::DeckCard {
         name: card.name.clone(),
         quantity,
@@ -398,27 +401,18 @@ pub fn edhpl_card(card: &Card, quantity: u32, is_commander: bool) -> edhpl::Deck
         layout: card.layout.code().to_string(),
         type_line: card.type_line.clone(),
         oracle_text: card.oracle.clone(),
-        game_changer: live_game_changer(card),
+        game_changer: game_changer_under(card, system),
     }
 }
 
-/// A Game Changer as current card data has it, as EDHPowerLevel reads it: with its category
-/// where Scryfall gives one.
-fn live_game_changer(card: &Card) -> edhpl::GameChanger {
-    match (card.game_changer, card.game_changer_category) {
-        (false, _) => edhpl::GameChanger::No,
-        (true, Some(c)) => edhpl::GameChanger::Category(c),
-        (true, None) => edhpl::GameChanger::Yes,
-    }
-}
-
-/// Whether `card` is a Game Changer under `system`: a system no longer kept up to date has its
-/// own list ([`System::frozen_game_changers`]); the current one goes by card data.
-pub fn game_changer_under(card: &Card, system: System) -> edhpl::GameChanger {
-    match system.frozen_game_changers() {
-        Some(list) if list.contains(&front_face(&card.name)) => edhpl::GameChanger::Yes,
-        Some(_) => edhpl::GameChanger::No,
-        None => live_game_changer(card),
+/// Whether `card` is a Game Changer under `system`, as EDHPowerLevel reads it: a system no longer
+/// kept up to date has its own list ([`System::frozen_game_changers`]); the current one goes by
+/// card data, with the category where Scryfall gives one.
+fn game_changer_under(card: &Card, system: System) -> edhpl::GameChanger {
+    match (system.frozen_game_changers(), card.game_changer_category) {
+        (Some(list), _) => list.contains(&front_face(&card.name)).into(),
+        (None, Some(c)) if card.game_changer => c.into(),
+        (None, _) => card.game_changer.into(),
     }
 }
 
@@ -482,27 +476,18 @@ pub fn analyze(deck: &Deck, ctx: &Context) -> Analysis {
     let (entries, unknown) = resolve(deck, ctx.cards);
     let included = included_combos(&entries, ctx.combos);
 
-    let pl_cards: Vec<edhpl::DeckCard> = entries
-        .iter()
-        .map(|e| edhpl::DeckCard {
-            game_changer: game_changer_under(e.card, ctx.system),
-            ..edhpl_card(e.card, e.qty, e.commander)
-        })
-        .collect();
+    let pl_cards_under = |system| -> Vec<edhpl::DeckCard> {
+        entries.iter().map(|e| edhpl_card(e.card, e.qty, e.commander, system)).collect()
+    };
+    let pl_cards = pl_cards_under(ctx.system);
     let pl_combos: Vec<edhpl::Combo> = included.iter().map(|c| edhpl_combo(c)).collect();
     let power = edhpl::power_level(&pl_cards, QUIRKS);
     let bracket = edhpl::bracket(&pl_cards, &pl_combos, power.level, ctx.system, QUIRKS);
     let site_power = edhpl::power_level(&pl_cards, Quirks::SITE).level;
     let site = Some(edhpl::bracket(&pl_cards, &pl_combos, site_power, ctx.system, Quirks::SITE))
         .filter(|s| s.bracket != bracket.bracket);
-    let saved_under = saved_under(deck, ctx.system).map(|then| {
-        let cards: Vec<edhpl::DeckCard> = entries
-            .iter()
-            .zip(&pl_cards)
-            .map(|(e, c)| edhpl::DeckCard { game_changer: game_changer_under(e.card, then), ..c.clone() })
-            .collect();
-        edhpl::bracket(&cards, &pl_combos, power.level, then, QUIRKS)
-    });
+    let saved_under = saved_under(deck, ctx.system)
+        .map(|then| edhpl::bracket(&pl_cards_under(then), &pl_combos, power.level, then, QUIRKS));
     let structure = roles::structure(&entries);
 
     let synergy = ctx.commander.map(|page| {
