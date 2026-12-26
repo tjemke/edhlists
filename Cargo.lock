@@ -609,6 +609,7 @@ dependencies = [
  "clap",
  "comfy-table",
  "directories",
+ "edh-brackets",
  "edh-data",
  "edh-goldfish",
  "edh-query",

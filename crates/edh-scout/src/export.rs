@@ -98,6 +98,8 @@ pub fn write_report(dir: &Path, input: &ReportInput) -> Result<PathBuf> {
          friendlier). Structure compares the deck to a ~36 land / 10 ramp / 10 draw / 8 removal / 2 wipe template. \
          Synergy is the average EDHREC synergy of the deck's cards with this commander.\n"
     )?;
+    let system = input.target.system;
+    writeln!(md, "Bracket names and rules: [{}]({}).\n", system.title(), system.source())?;
     let commanders_of = |d: &Deck| d.commanders.iter().map(|c| front_face(c)).collect::<Vec<_>>().join(" + ");
     let shown: Vec<&Ranked> = input.ranking.iter().take(input.limit).collect();
     let analyses: Vec<Analysis> = shown.iter().map(|r| (input.analyze)(r.index)).collect();
@@ -156,11 +158,11 @@ pub fn write_report(dir: &Path, input: &ReportInput) -> Result<PathBuf> {
         writeln!(md, "{}\n", links.join(" · "))?;
         writeln!(
             md,
-            "- **Power {}** (impact {:.0} × efficiency {:.2}) → **bracket {}** (rules floor {}, power alone {})",
+            "- **Power {}** (impact {:.0} × efficiency {:.2}) → **{}** (rules floor {}, power alone {})",
             a.power.label(),
             a.power.impact,
             a.power.efficiency,
-            a.bracket.bracket,
+            a.bracket.system.label(Bracket(a.bracket.bracket)),
             Bracket(a.bracket.floor),
             Bracket(a.bracket.from_level)
         )?;

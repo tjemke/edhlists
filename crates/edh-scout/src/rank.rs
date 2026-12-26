@@ -7,6 +7,7 @@ use anyhow::{Result, bail};
 
 use crate::analysis::Score;
 use crate::select::weighted_order;
+use edh_brackets::System;
 use edh_data::deck::BracketRange;
 use edhpl::level_band;
 
@@ -125,18 +126,27 @@ pub struct Target {
     pub band: (f64, f64),
     /// Was the band given explicitly (instead of derived from the brackets)?
     pub custom_band: bool,
+    /// The Commander Brackets the brackets mean.
+    pub system: System,
 }
 
 impl Target {
     pub fn new(brackets: BracketRange, band: Option<(f64, f64)>) -> Self {
         let derived = level_band(brackets.lo.0, brackets.hi.0);
-        Self { brackets, band: band.unwrap_or(derived), custom_band: band.is_some() }
+        Self { brackets, band: band.unwrap_or(derived), custom_band: band.is_some(), system: System::LATEST }
     }
 
+    /// The same target, with brackets as `system` defines them.
+    pub fn with_system(self, system: System) -> Self {
+        Self { system, ..self }
+    }
+
+    /// "B2–3 · power 4.7–7.7"; brackets other than the latest say which: "B2–3 (Feb 2026) · …".
     pub fn describe(&self) -> String {
         let b = self.brackets;
         let hi = if self.band.1.is_finite() { format!("{:.1}", self.band.1) } else { "10".into() };
-        format!("{b} · power {:.1}–{hi}", self.band.0)
+        let system = if self.system == System::LATEST { String::new() } else { format!(" ({})", self.system.short()) };
+        format!("{b}{system} · power {:.1}–{hi}", self.band.0)
     }
 
     /// The deck fits if EDHPowerLevel's bracket is in range (or, with a custom band, if the power

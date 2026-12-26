@@ -2,6 +2,7 @@
 
 use std::collections::{HashMap, HashSet};
 
+use edh_brackets::System;
 use edh_data::cards::{Card, CardDb};
 use edh_data::combos::{self as spellbook, ComboDb, bracket_tag_name};
 use edh_data::deck::{Bracket, Deck};
@@ -24,6 +25,8 @@ pub struct Context<'a> {
     pub edhrec_combos: &'a [EdhrecCombo],
     /// What a land in this commander's decks is worth on average, if that's known.
     pub lands: Option<LandBase>,
+    /// The Commander Brackets the bracket is worked out under.
+    pub system: System,
 }
 
 /// What a land is worth on average in a commander's decks (EDHPowerLevel's impact), and where
@@ -173,10 +176,12 @@ impl Analysis {
 /// `scores_are_pinned_to_the_scorer_version` test fails when a change goes unnoticed.
 pub const SCORER_VERSION: u32 = 2;
 
-/// What a [`Score`] depends on besides the deck itself: the scorer and the card and combo
-/// databases (prices, Game Changers, Tagger roles and combos all move with `sync`).
-pub fn score_epoch(cards: &CardDb, combos: &ComboDb) -> i64 {
-    fingerprint([u64::from(SCORER_VERSION), cards.built, combos.built].iter().flat_map(|n| n.to_le_bytes()))
+/// What a [`Score`] depends on besides the deck itself: the scorer, the card and combo databases
+/// (prices, Game Changers, Tagger roles and combos all move with `sync`) and the bracket system,
+/// so scores kept under one system are worked out again under another.
+pub fn score_epoch(cards: &CardDb, combos: &ComboDb, system: System) -> i64 {
+    let numbers = [u64::from(SCORER_VERSION), cards.built, combos.built];
+    fingerprint(numbers.iter().flat_map(|n| n.to_le_bytes()).chain(system.id().bytes()))
 }
 
 /// What synergy depends on besides the deck: the commander's EDHREC page, refreshed weekly
@@ -293,6 +298,16 @@ fn live_game_changer(card: &Card) -> edhpl::GameChanger {
     }
 }
 
+/// Whether `card` is a Game Changer under `system`: a system no longer kept up to date has its
+/// own list ([`System::frozen_game_changers`]); the current one goes by card data.
+pub fn game_changer_under(card: &Card, system: System) -> edhpl::GameChanger {
+    match system.frozen_game_changers() {
+        Some(list) if list.contains(&front_face(&card.name)) => edhpl::GameChanger::Yes,
+        Some(_) => edhpl::GameChanger::No,
+        None => live_game_changer(card),
+    }
+}
+
 /// A Spellbook combo in the shape EDHPowerLevel's bracket rules take.
 pub fn edhpl_combo(c: &spellbook::Combo) -> edhpl::Combo {
     edhpl::Combo {
@@ -353,11 +368,16 @@ pub fn analyze(deck: &Deck, ctx: &Context) -> Analysis {
     let (entries, unknown) = resolve(deck, ctx.cards);
     let included = included_combos(&entries, ctx.combos);
 
-    let pl_cards: Vec<edhpl::DeckCard> = entries.iter().map(|e| edhpl_card(e.card, e.qty, e.commander)).collect();
+    let pl_cards: Vec<edhpl::DeckCard> = entries
+        .iter()
+        .map(|e| edhpl::DeckCard {
+            game_changer: game_changer_under(e.card, ctx.system),
+            ..edhpl_card(e.card, e.qty, e.commander)
+        })
+        .collect();
     let pl_combos: Vec<edhpl::Combo> = included.iter().map(|c| edhpl_combo(c)).collect();
     let power = edhpl::power_level(&pl_cards);
-    // As the site scored brackets before its December 2026 update, as edh-scout always has.
-    let bracket = edhpl::bracket(&pl_cards, &pl_combos, power.level, edhpl::System::Feb2026);
+    let bracket = edhpl::bracket(&pl_cards, &pl_combos, power.level, ctx.system);
     let structure = roles::structure(&entries);
 
     let synergy = ctx.commander.map(|page| {
@@ -460,6 +480,7 @@ mod tests {
             salt: &salt,
             edhrec_combos: &[],
             lands: None,
+            system: System::LATEST,
         };
         let deck = Deck {
             commanders: vec!["Omnath, Locus of Mana".into()],
@@ -499,7 +520,7 @@ mod tests {
         ramp.tagged = true;
         let mut gc = card("Mana Vault", 1.0, 55.0, 900, "Artifact", "{T}: Add {C}{C}{C}.");
         gc.game_changer = true;
-        gc.game_changer_category = Some(edhpl::GameChangerCategory::FastMana);
+        gc.game_changer_category = Some(edh_brackets::GameChangerCategory::FastMana);
         let cards = CardDb::new(vec![
             card("Omnath, Locus of Mana", 3.0, 1.5, 2000, "Legendary Creature — Elemental", "Green mana doesn't empty"),
             ramp,
@@ -510,8 +531,15 @@ mod tests {
         ]);
         let combos = ComboDb::empty();
         let salt = HashMap::new();
-        let ctx =
-            Context { cards: &cards, combos: &combos, commander: None, salt: &salt, edhrec_combos: &[], lands: None };
+        let ctx = Context {
+            cards: &cards,
+            combos: &combos,
+            commander: None,
+            salt: &salt,
+            edhrec_combos: &[],
+            lands: None,
+            system: System::LATEST,
+        };
         let deck = Deck {
             commanders: vec!["Omnath, Locus of Mana".into()],
             cards: [
@@ -523,16 +551,23 @@ mod tests {
             .into(),
             ..Default::default()
         };
-        let s = Score::of(&analyze(&deck, &ctx));
-        assert_eq!(SCORER_VERSION, 2, "update the pinned score below along with the version");
-        let pinned = (0.411_438_807_189_542_5, Bracket(3), Bracket(3), 0.066_666_666_666_666_65);
-        assert!(
-            (s.power - pinned.0).abs() < 1e-9
-                && s.bracket == pinned.1
-                && s.floor == pinned.2
-                && (s.structure - pinned.3).abs() < 1e-9,
-            "scores changed: bump SCORER_VERSION and pin the new score: {s:?}"
-        );
+        let score = |system| Score::of(&analyze(&deck, &Context { system, ..ctx }));
+        let (new, old) = (score(System::Dec2026), score(System::Feb2026));
+        assert_eq!(SCORER_VERSION, 2, "update the pinned scores below along with the version");
+        // Under the Feb 2026 brackets one Game Changer is fine in B3; under Dec 2026 a fast-mana one isn't.
+        let pinned = [
+            (new, (0.411_438_807_189_542_5, Bracket(4), Bracket(4), 0.066_666_666_666_666_65)),
+            (old, (0.411_438_807_189_542_5, Bracket(3), Bracket(3), 0.066_666_666_666_666_65)),
+        ];
+        for (s, pinned) in pinned {
+            assert!(
+                (s.power - pinned.0).abs() < 1e-9
+                    && s.bracket == pinned.1
+                    && s.floor == pinned.2
+                    && (s.structure - pinned.3).abs() < 1e-9,
+                "scores changed: bump SCORER_VERSION and pin the new score: {s:?}"
+            );
+        }
     }
 
     #[test]
@@ -548,6 +583,11 @@ mod tests {
         assert_ne!(synergy_source(Some(&page(0.1))), synergy_source(Some(&page(0.2))));
         assert_ne!(synergy_source(Some(&page(0.1))), 0);
         let (cards, combos) = (CardDb::new(vec![]), ComboDb::empty());
-        assert_eq!(score_epoch(&cards, &combos), score_epoch(&cards, &combos));
+        assert_eq!(score_epoch(&cards, &combos, System::LATEST), score_epoch(&cards, &combos, System::LATEST));
+        assert_ne!(
+            score_epoch(&cards, &combos, System::Dec2026),
+            score_epoch(&cards, &combos, System::Feb2026),
+            "a score kept under one bracket system isn't reused under another"
+        );
     }
 }

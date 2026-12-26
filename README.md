@@ -237,6 +237,7 @@ layout = "auto"
 brackets = "2-3"   # -b; scout, favorites and check
 # power = "5.5-7"  # -p; default: derived from the brackets. Only used while -b isn't given, since
                    # it goes with these brackets.
+bracket_system = "latest"  # --bracket-system: "latest" (2026-12-14) or "2026-02-09"; see *Brackets*
 rank = "fit"       # -r; scout and favorites
 weights = "fit=0.5,salt=0.2,structure=0.15,synergy=0.15"
 fetch = 60         # -n
@@ -287,7 +288,7 @@ its source page and a prefilled EDHPowerLevel check.
 |---|---|
 | **Power** | EDHPowerLevel's 0–10 score (card prices & popularity, scaled by curve efficiency). |
 | **Power\*** | The same score with each land worth an average land, so an expensive mana base doesn't count: duals, fetches and shocks score up to 6× a basic, though what they buy is colour. `--lands` (`lands` in the config) picks the average: by default the newest 1,000 of the commander's stored decks once 100 are stored, before that EDHREC's average deck; or always the stored decks, always EDHREC's average deck, or Wizards' precons of the commander's colours, which run more basics (about 0.3–1 power lower). Without one it shows "–". Not EDHPowerLevel's. |
-| **Bracket** | EDHPowerLevel's bracket: the higher of its rules floor (extra turns, land denial, Game Changers, early/late 2-card combos) and the bracket the power level implies. |
+| **Bracket** | EDHPowerLevel's bracket: the higher of its rules floor (Game Changers and fast-mana Game Changers, 2-card combos, extra turns, land denial) and the bracket the power level implies. Under Wizards' brackets of December 14, 2026 unless asked otherwise: see *Brackets*. |
 | **Salt** | EDHREC's deck salt (sum of its cards' salt). The detail view lists the saltiest cards. |
 | **Structure** | Closeness to a ~36 land / 10 ramp / 10 draw / 8 removal / 2 wipe template, using Scryfall Tagger's community card tags. |
 | **Synergy** | Average EDHREC synergy of the deck's cards with this commander: how on-plan it is. |
@@ -321,6 +322,21 @@ line lists the ramp and draw it doesn't count.
 **Target.** `-b 2-3` (default) means "EDHPowerLevel would call it bracket 2 or 3", i.e. power
 4.7–7.7 using the site's own power→bracket curve, with no rule pushing it higher. `-p` sets an
 explicit power band instead.
+
+**Brackets.** Wizards of the Coast's Commander Brackets have no version number: each change is a
+dated "Beta Update", and they were still called beta at the last one. edh-scout names a set of
+bracket definitions by the date it took effect, scores under the latest unless told otherwise,
+and names any other wherever a bracket is shown (`B3 Upgraded (Feb 2026)`):
+
+| `--bracket-system` | Brackets | Rules, in short |
+|---|---|---|
+| `latest`, `2026-12-14` (default) | 1 Exhibition, 2 Battlecruiser, 3 Clash, 4 High-Power, 5 Unlimited | B1–3: no 2-card combos, at most one extra-turn card; B3: up to 3 Game Changers, none of them fast mana; B4: up to 6, at most 3 fast mana; mass land denial only in B5 |
+| `2026-02-09`, `previous`, `2025` | 1 Exhibition, 2 Core, 3 Upgraded, 4 Optimized, 5 cEDH | The brackets of February 11, 2025 as last revised on February 9, 2026 (rules as of October 21, 2025; 53 Game Changers). B1–2: no Game Changers or 2-card combos; B3: up to 3 Game Changers, no early 2-card combos; B4–5: no restrictions. Everything edh-scout scored before 0.4.0 was scored under these |
+
+Both are scored the way EDHPowerLevel does: `2026-02-09` as the site did before its update of
+December 17, 2026, the latest as it does now. Its power→bracket curve didn't change, so `-b 2-3` is
+the same power band under either. Scores kept in the deck database are worked out again when the
+system changes.
 
 **Ranking.** Every ranking puts decks in the target first, then the rest. `--rank fit` (default)
 sorts by how close the power level is to the middle of the band: 100% at the middle, 50% at the

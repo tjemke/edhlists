@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use anyhow::{Context, Result, bail};
 use clap::{Args, Parser, Subcommand};
+use edh_brackets::System;
 use edh_data::cards::CardDb;
 use edh_data::combos::ComboDb;
 use edh_data::config::Paths;
@@ -77,6 +78,12 @@ struct TargetArgs {
     /// --brackets is given, else derived from the brackets].
     #[arg(short, long, value_name = "RANGE")]
     power: Option<String>,
+    /// Which Commander Brackets the brackets mean: latest (Wizards' update of 2026-12-14:
+    /// Exhibition, Battlecruiser, Clash, High-Power, Unlimited) or 2026-02-09 (as they stood before
+    /// it: Exhibition, Core, Upgraded, Optimized, cEDH) [default: latest, or the config's
+    /// search.bracket_system].
+    #[arg(long, value_name = "SYSTEM")]
+    bracket_system: Option<String>,
 }
 
 #[derive(Args)]
@@ -294,7 +301,11 @@ fn target_from(args: &TargetArgs, search: &SearchConfig) -> Result<Target> {
     let brackets = BracketRange::parse(args.brackets.as_deref().unwrap_or(&search.brackets)).context("--brackets")?;
     let power = args.power.as_deref().or(search.power.as_deref().filter(|_| args.brackets.is_none()));
     let band = power.map(parse_range::<f64>).transpose().context("--power")?;
-    Ok(Target::new(brackets, band))
+    let system = match &args.bracket_system {
+        Some(s) => System::parse(s).context("--bracket-system")?,
+        None => search.bracket_system,
+    };
+    Ok(Target::new(brackets, band).with_system(system))
 }
 
 /// `--weights`, else the config's, else the defaults.
@@ -642,8 +653,9 @@ fn start_single<'a>(
         stats.queued = to_fetch.len() + more.len();
     }
     let mut pool = Pool::new(cards, combos, salt, stats)
+        .with_system(target.system)
         .with_filters(card_filters)
-        .with_store(store.clone(), score_epoch(cards, combos))
+        .with_store(store.clone(), score_epoch(cards, combos, target.system))
         .with_lands(lands.choice, lands.precons.as_ref())
         .with_favorites(store.db().favorites().context("reading the favorites")?);
     pool.add_commander(&slug, sources);
@@ -824,8 +836,9 @@ fn start_search<'a>(
     ));
     let stats = PoolStats { commanders_total: scan, ..Default::default() };
     let pool = Pool::new(cards, combos, salt, stats)
+        .with_system(target.system)
         .with_filters(card_filters)
-        .with_store(store.clone(), score_epoch(cards, combos))
+        .with_store(store.clone(), score_epoch(cards, combos, target.system))
         .with_lands(lands.choice, lands.precons.as_ref())
         .with_favorites(store.db().favorites().context("reading the favorites")?);
     let fetcher =
@@ -877,7 +890,8 @@ fn run_favorites(http: &Arc<Http>, paths: &Paths, config: &Config, args: Favorit
     let salt = load_salt(http);
     let stats = PoolStats { commanders_total: groups.len(), ..Default::default() };
     let pool = Pool::new(&cards, &combos, salt, stats)
-        .with_store(store.clone(), score_epoch(&cards, &combos))
+        .with_system(target.system)
+        .with_store(store.clone(), score_epoch(&cards, &combos, target.system))
         .with_lands(lands.choice, lands.precons.as_ref())
         .with_favorites(ids);
     let commanders = groups.len();
@@ -1090,11 +1104,12 @@ fn run_check(http: &Http, paths: &Paths, config: &Config, args: CheckArgs) -> Re
     status.step("loading EDHREC's salt scores");
     let lands = lands_from(&args.lands, &config.search, paths, &status);
     let mut pool = Pool::new(&cards, &combos, load_salt(http), PoolStats::default())
+        .with_system(target.system)
         .with_lands(lands.choice, lands.precons.as_ref());
     if let Some(store) = &store {
         // Its score is kept with it, and `*` can mark it as a favorite.
         pool = pool
-            .with_store(store.clone(), score_epoch(&cards, &combos))
+            .with_store(store.clone(), score_epoch(&cards, &combos, target.system))
             .with_favorites(store.db().favorites().context("reading the favorites")?);
     }
     if let Some(slug) = &slug {

@@ -14,6 +14,7 @@ use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant};
 
 use anyhow::{Result, bail};
+use edh_brackets::System;
 use edh_data::cards::CardDb;
 use edh_data::combos::ComboDb;
 use edh_data::deck::{Bracket, Deck};
@@ -567,6 +568,8 @@ pub struct Scorer<'a> {
     lands: LandChoice,
     /// With [`LandChoice::Precon`]: the precons' average land, per colour identity (WUBRG order).
     precon_lands: HashMap<String, LandBase>,
+    /// The Commander Brackets decks are scored under.
+    system: System,
 }
 
 impl Scorer<'_> {
@@ -713,6 +716,7 @@ impl Scorer<'_> {
             salt: &self.salt,
             edhrec_combos: sources.map(|s| s.combos.as_slice()).unwrap_or(&[]),
             lands,
+            system: self.system,
         })
     }
 }
@@ -755,6 +759,7 @@ impl<'a> Pool<'a> {
             store: None,
             lands: LandChoice::default(),
             precon_lands: HashMap::new(),
+            system: System::LATEST,
         };
         Self { scorer: Arc::new(scorer), decks: Vec::new(), eligible: HashMap::new(), favorites: HashSet::new(), stats }
     }
@@ -767,6 +772,18 @@ impl<'a> Pool<'a> {
     pub fn with_filters(mut self, filters: Vec<CompiledFilter>) -> Self {
         self.scorer_mut().filters = filters;
         self
+    }
+
+    /// Score brackets under `system` (set before scoring; [`System::LATEST`] otherwise). The
+    /// epoch given to [`Pool::with_store`] must be for the same system.
+    pub fn with_system(mut self, system: System) -> Self {
+        self.scorer_mut().system = system;
+        self
+    }
+
+    /// The Commander Brackets decks are scored under.
+    pub fn system(&self) -> System {
+        self.scorer.system
     }
 
     /// Remember scores in the deck database, and reuse those still valid for `epoch`.

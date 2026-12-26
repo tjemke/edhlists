@@ -106,14 +106,25 @@ pub fn ranked_table(
 
 pub fn legend(target: &Target, mode: RankMode) -> String {
     format!(
-        "Ranked by {} · target {}, favorites (★) first. Power and bracket follow EDHPowerLevel; grey rows are \
-         outside the target. Power*: the power level with each land worth the commander's average land (over \
+        "Ranked by {} · target {}, favorites (★) first. Power and bracket follow EDHPowerLevel; {} Grey \
+         rows are outside the target. Power*: the power level with each land worth the commander's average land (over \
          its stored decks, or EDHREC's average deck), so what the mana base cost doesn't count. \
          Salt: EDHREC deck salt (lower is friendlier). Structure: closeness to a 36 land / 10 ramp / 10 draw / \
          8 removal / 2 wipe template. Synergy: average EDHREC synergy with the commander.",
         mode.describe(),
-        target.describe()
+        target.describe(),
+        brackets_sentence(target.system),
     )
+}
+
+/// Which brackets a bracket means: a few words for the latest, all the names for any other.
+pub fn brackets_sentence(system: edh_brackets::System) -> String {
+    if system == edh_brackets::System::LATEST {
+        format!("brackets as in Wizards' update of {}.", system.id())
+    } else {
+        let names = edh_brackets::Bracket::ALL.map(|b| system.label(b)).join(", ");
+        format!("brackets as in the {}, not the latest: {names}.", system.title())
+    }
 }
 
 #[cfg(test)]

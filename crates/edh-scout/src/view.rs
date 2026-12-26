@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use edh_brackets::System;
 use edh_data::cards::CardDb;
 use edh_data::deck::{Bracket, Deck};
 use edh_data::flags::Flag;
@@ -177,17 +178,22 @@ pub fn detail_lines(
         l.push(Span::styled(pct(r.scores.fit), Style::new().fg(score_color(r.scores.fit))));
     }
     out.push(Line::from(l));
+    let system = a.bracket.system;
     let mut b = vec![
         label("Bracket"),
         Span::styled(
-            Bracket(a.bracket.bracket).to_string(),
+            system.label(Bracket(a.bracket.bracket)),
             Style::new().bold().fg(if ranked.is_none_or(|r| r.fits) { GOOD } else { BAD }),
         ),
-        Span::styled(
-            format!("   power alone {} · rules floor {}", Bracket(a.bracket.from_level), Bracket(a.bracket.floor)),
-            Style::new().fg(DIM),
-        ),
     ];
+    // The default brackets go without saying; any other are named.
+    if system != System::LATEST {
+        b.push(Span::styled(format!(" ({})", system.short()), Style::new().fg(DIM)));
+    }
+    b.extend([Span::styled(
+        format!("   power alone {} · rules floor {}", Bracket(a.bracket.from_level), Bracket(a.bracket.floor)),
+        Style::new().fg(DIM),
+    )]);
     if let Some(declared) = deck.meta.declared_bracket {
         b.push(Span::styled(format!(" · owner says {declared}"), Style::new().fg(DIM)));
     }

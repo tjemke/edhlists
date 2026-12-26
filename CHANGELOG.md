@@ -5,13 +5,34 @@ What changed in each version, newest first. How versions are numbered: see *Vers
 
 ## 0.4.0
 
+Brackets now follow Wizards of the Coast's Commander Brackets Beta Update of December 14, 2026,
+scored as EDHPowerLevel has since its update of December 17–18, 2026.
+
+- Brackets are the new ones unless asked otherwise: 1 Exhibition, 2 Battlecruiser, 3 Clash,
+  4 High-Power, 5 Unlimited. A rules floor of B4 now comes from any 2-card combo, a fast-mana Game
+  Changer, 4–6 Game Changers or a second extra-turn card (or one copied or recurred); B5 from mass
+  land denial, a 7th Game Changer or a 4th fast-mana one. The early/late split of 2-card combos is
+  gone. Extra turns count copies and recursion as the site now does; Mana Breach is mass land
+  denial. The power→bracket curve is unchanged.
 - Animar, Soul of Elements, Kenessos, Priest of Thassa and Kaalia of the Vast score as commanders
-  the way EDHPowerLevel's new override table has them.
+  the way EDHPowerLevel's new override table has them, under either bracket system.
+- `--bracket-system` (`[search] bracket_system` in the config) picks the brackets: `latest`
+  (`2026-12-14`, the default) or `2026-02-09` (also `previous` or `2025`: the brackets as they
+  stood before, which everything up to 0.3.15 was scored under). The details name the bracket
+  (`B3 Clash`); the earlier brackets are named wherever they are used (`B3 Upgraded (Feb 2026)`).
 - Game Changers carry Wizards' categories (Scryfall's `game_changer_category`); the card database
   is rebuilt once from the kept download, and a kept download from before December 14 (old Game
   Changers, no categories) is fetched again first.
 - Commander Spellbook's planned per-combo `bracket` (instead of its tags) is read when it comes:
   `[B4+]`.
+- Stored scores are worked out again, and again whenever the bracket system changes.
+
+**What breaks:** `-b 4` and `-b 5`, `brackets = "…"` in the config and stored target brackets
+mean the new brackets: High-Power is a new bracket between Clash and the merged Unlimited, and
+B3 no longer allows late 2-card combos or fast-mana Game Changers. **Going back:**
+`--bracket-system 2026-02-09`, or `bracket_system = "2026-02-09"` under `[search]`, scores as
+before. Downgrading to 0.3.15 needs nothing either: it opens the deck database as it is
+and works its scores out again.
 
 ## 0.3.15
 

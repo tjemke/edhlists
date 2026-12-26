@@ -12,6 +12,7 @@ path = "src/main.rs"
 
 [dependencies]
 edhpl.workspace = true
+edh-brackets.workspace = true
 edh-data.workspace = true
 edh-goldfish.workspace = true
 edh-query.workspace = true

@@ -12,6 +12,9 @@
 //! # Defaults for the command-line options of the same names; the options override them.
 //! brackets = "2-3"          # scout, favorites, check
 //! power = "5.5-7"           # default: derived from the brackets; ignored with -b
+//! # Which Commander Brackets to score under: "latest" (WotC's update of 2026-12-14) or
+//! # "2026-02-09" (the brackets as they stood before it). scout, favorites, check.
+//! bracket_system = "latest"
 //! rank = "fit"              # scout, favorites
 //! weights = "fit=0.5,salt=0.2,structure=0.15,synergy=0.15"
 //! fetch = 60
@@ -46,6 +49,7 @@
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
+use edh_brackets::System;
 use edh_data::deck::BracketRange;
 use edh_data::text::since_date;
 use serde::Deserialize;
@@ -90,6 +94,8 @@ pub struct SearchConfig {
     /// Target EDHPowerLevel band (`--power`), e.g. "5.5-7". `None`: derived from the brackets.
     /// Kept only while `--brackets` isn't given, since it goes with these brackets.
     pub power: Option<String>,
+    /// The Commander Brackets to score under (`--bracket-system`).
+    pub bracket_system: System,
     /// How to rank decks (`--rank`).
     pub rank: RankMode,
     /// Weights for the combined ranking (`--weights`). `None`: [`Weights::default`].
@@ -126,6 +132,7 @@ impl Default for SearchConfig {
         Self {
             brackets: BRACKETS.into(),
             power: None,
+            bracket_system: System::LATEST,
             rank: RankMode::default(),
             weights: None,
             fetch: FETCH,
@@ -349,6 +356,18 @@ mod tests {
         assert_eq!((search.fetch, search.commanders), (FETCH, COMMANDERS));
         assert_eq!((search.max_price, search.max_salt, search.declared_only), (None, None, false));
         assert_eq!(search.since, None);
+        assert_eq!(search.bracket_system, System::LATEST, "the latest brackets unless asked otherwise");
+    }
+
+    #[test]
+    fn the_bracket_system_can_be_set_by_date_or_name() {
+        let system =
+            |v: &str| Config::parse(&format!("[search]\nbracket_system = \"{v}\"\n")).map(|c| c.search.bracket_system);
+        assert_eq!(system("2025").unwrap(), System::Feb2026);
+        assert_eq!(system("2026-12-14").unwrap(), System::Dec2026);
+        assert_eq!(system("latest").unwrap(), System::LATEST);
+        let err = format!("{:#}", system("2019").unwrap_err());
+        assert!(err.contains("2026-02-09"), "a bad one says which exist: {err}");
     }
 
     #[test]
