@@ -90,6 +90,13 @@ const LABEL_WIDTH: usize = 11;
 /// Marks the start of each entry in a multi-entry field, so wrapped entries stay apart.
 const BULLET: &str = "• ";
 
+/// EDHREC's bracket for a deck, saying which brackets it's in when that isn't `system`:
+/// "EDHREC says B4", "EDHREC says B4 (Dec 2026)".
+pub fn edhrec_says(b: Bracket, system: System) -> String {
+    let table = edh_data::edhrec::TABLE_BRACKETS;
+    if table == system { format!("EDHREC says {b}") } else { format!("EDHREC says {b} ({})", table.short()) }
+}
+
 fn label(s: &str) -> Span<'static> {
     Span::styled(format!("{s:<LABEL_WIDTH$}"), Style::new().fg(DIM))
 }
@@ -194,8 +201,8 @@ pub fn detail_lines(
         format!("   power alone {} · rules floor {}", Bracket(a.bracket.from_level), Bracket(a.bracket.floor)),
         Style::new().fg(DIM),
     )]);
-    if let Some(declared) = deck.meta.declared_bracket {
-        b.push(Span::styled(format!(" · owner says {declared}"), Style::new().fg(DIM)));
+    if let Some(edhrec) = deck.meta.edhrec_bracket {
+        b.push(Span::styled(format!(" · {}", edhrec_says(edhrec, system)), Style::new().fg(DIM)));
     }
     out.push(Line::from(b));
     let reasons = a.bracket.reasons();
@@ -306,8 +313,8 @@ pub fn detail_lines(
         for c in a.combos.iter().take(6) {
             let mut l = vec![label(""), Span::styled(BULLET, Style::new().fg(DIM)), Span::raw(c.cards.join(" + "))];
             l.push(Span::styled(format!(" → {}", c.results.join("; ")), Style::new().fg(DIM)));
-            let tag = match &c.vote {
-                Some(v) => format!(" [{} · voted B{v}]", c.tag),
+            let tag = match c.vote_label(a.bracket.system) {
+                Some(v) => format!(" [{} · {v}]", c.tag),
                 None => format!(" [{}]", c.tag),
             };
             l.push(Span::styled(tag, Style::new().fg(OK)));

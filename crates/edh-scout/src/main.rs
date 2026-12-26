@@ -159,22 +159,23 @@ struct ScoutArgs {
     deck_delay: f64,
     /// Skip decks priced above this (USD, EDHREC's estimate), or `any` for no cap at all [default:
     /// the config's search.max_price, else no cap; with --price, the 90th percentile of the decks
-    /// declared in the target brackets].
+    /// EDHREC places in the target brackets].
     #[arg(long, value_name = "USD", value_parser = cap)]
     max_price: Option<f64>,
     /// Skip decks with an EDHREC salt score above this, or `any` for no cap at all [default: the
-    /// config's search.max_salt, else the 90th percentile of the decks declared in the target
-    /// brackets, once there are 20 of them].
+    /// config's search.max_salt, else the 90th percentile of the decks EDHREC places in the target
+    /// brackets, once there are 20 of them; none under --bracket-system 2026-02-09].
     #[arg(long, value_name = "SALT", value_parser = cap)]
     max_salt: Option<f64>,
     /// Only decks tagged with this EDHREC theme (repeatable).
     #[arg(short, long = "tag", value_name = "THEME")]
     tags: Vec<String>,
-    /// Only decks whose owner declared a bracket in the target range [default: off, or the config's
+    /// Only decks EDHREC places in the target brackets (since Wizards' update of 2026-12-14, its
+    /// own estimate for every deck, no longer what owners declared) [default: off, or the config's
     /// search.declared_only].
     #[arg(long, overrides_with = "no_declared_only")]
     declared_only: bool,
-    /// Also decks with no bracket declared in the target range, despite the config's
+    /// Also decks EDHREC doesn't place in the target brackets, despite the config's
     /// search.declared_only.
     #[arg(long, overrides_with = "declared_only")]
     no_declared_only: bool,
@@ -452,6 +453,7 @@ fn run_scout(http: &Arc<Http>, paths: &Paths, config: &Config, args: ScoutArgs) 
     http.set_min_gap("edhrec.com", std::time::Duration::from_secs_f64(args.deck_delay.max(2.0)));
     let select = SelectOptions {
         brackets: target.brackets,
+        system: target.system,
         declared_only: args.declared_only || (search.declared_only && !args.no_declared_only),
         max_price: args.max_price.or(search.max_price),
         price_ceiling: args.output.price,
@@ -641,7 +643,7 @@ fn start_single<'a>(
         let caps: Vec<String> = salt.into_iter().chain(price).collect();
         if !caps.is_empty() {
             status.note(&format!(
-                "  decks capped at {} (90th percentile of {} decks declared {})",
+                "  decks capped at {} (90th percentile of {} decks EDHREC places in {})",
                 caps.join(" / "),
                 c.from_decks,
                 target.describe().split(" · ").next().unwrap_or("")

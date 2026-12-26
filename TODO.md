@@ -6,6 +6,13 @@ The mana goldfish keeps its own list: `crates/edh-goldfish/TODO.md`.
 
 ## Worth doing
 
+- [ ] **Follow the next Commander Brackets check-ins** (Wizards named 2027-03-08, 06-21, 10-04 and
+  12-13). A change to the rules is a new `System` in `crates/edh-brackets` (names, `Rules`,
+  revisions; freeze the outgoing Game Changers list as `GAME_CHANGERS_FEB_2026` is) plus
+  EDHPowerLevel's port of it in `edhpl`; a Game Changers-only change is a new `Revision` and nothing
+  else, since the list comes from Scryfall. Bump `TABLE_BRACKETS`/`COMBO_VOTE_BRACKETS` in
+  `edhrec.rs` when EDHREC moves its table or its combo votes (the votes were still cast under the
+  2025 brackets on 2026-12-26). *Small each time, plus the port.*
 - [ ] **Re-check Commander Spellbook once its bracket verdicts ship** (backend PR #1341, open on
   2026-12-26): the dump is expected to drop `bracketTag` for `bracket` (read already, shown as
   `[B4+]`), and per-bracket `bracketVerdicts`/`bracketReasons` would only come from
@@ -44,7 +51,9 @@ The mana goldfish keeps its own list: `crates/edh-goldfish/TODO.md`.
   sources): matching cards that separate high- from low-fit commanders (Game Changers and >30%
   staples left out) → their EDHREC card pages (`cards/<slug>.json`: top 24 + 5 new commanders
   with inclusion) → those commanders' pages → keep the good ones. Use the target brackets' pages
-  (`commanders/<slug>/core.json` = B2, `upgraded.json` = B3) where possible.
+  (`commanders/<slug>/bracket-2.json`, `bracket-3.json`: since 2026-12-14 by EDHREC's own
+  estimate under the new brackets; the old `core.json`/`upgraded.json` still answer but are frozen
+  at 2026-12-14 and count declared decks only) where possible.
   Measured for `otag:ramp=25+`: the estimate is within ±1.3 of the real mean on 24.4k stored
   decks (Captain America, Cloud, Vivi); the 29 Ramp-theme commanders range from 10.8 to 29.4
   expected, but √eligible gave the most fetches to The Ur-Dragon, Teval, Pantlaza (~15); 8 seed
@@ -85,6 +94,13 @@ The mana goldfish keeps its own list: `crates/edh-goldfish/TODO.md`.
 
 - [ ] **`gc:`/`gamechanger:` category searches** in `edh-query`, as Scryfall has them
   (`-T gc:fastmana`); `Card::game_changer_category` already carries them. *Small.*
+- [ ] **Measure how EDHREC's deck-table brackets track ours.** On 2026-12-26 (24.4k stored decks:
+  Captain America, Cloud, Vivi) EDHREC's estimate matched our Dec 2026 rules floor ~95% of the
+  time once our floor B1 is read as its B2 (it never says B1), and only 0.8–2.8% of decks we put in
+  B2–3 were placed outside by EDHREC, so `select` dropping them costs little. Worth re-measuring
+  if EDHREC changes its detection or brings back owners' declarations; the throwaway program was
+  an example joining `edhrec::deck_table` with stored decks scored under both systems. *Small.*
+
 - [ ] **Rank by Power\*.** The `Power*` column (power with each land worth the commander's average
   land) shows how much a deck's mana base lifts its power, but the target band and fit still go by
   EDHPowerLevel's power, so a deck of cheap spells and premium lands still counts as B3. A

@@ -162,7 +162,7 @@ pub struct Prepared {
 
 /// Attach what the deck table knows to a fetched deck.
 fn finish_deck(mut deck: Deck, row: &TableRow, commanders: &[String]) -> Deck {
-    deck.meta.declared_bracket = row.bracket;
+    deck.meta.edhrec_bracket = row.bracket;
     deck.meta.price = deck.meta.price.or(Some(row.price));
     deck.meta.salt = deck.meta.salt.or(Some(row.salt));
     if deck.commanders.is_empty() {

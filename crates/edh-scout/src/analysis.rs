@@ -140,6 +140,16 @@ pub struct ComboInfo {
     pub vote: Option<String>,
 }
 
+impl ComboInfo {
+    /// EDHREC's community vote, saying which brackets it was cast under when that isn't
+    /// `system`: "voted B4-5", "voted B4-5 (Feb 2026)".
+    pub fn vote_label(&self, system: System) -> Option<String> {
+        let v = self.vote.as_ref()?;
+        let votes = edh_data::edhrec::COMBO_VOTE_BRACKETS;
+        Some(if votes == system { format!("voted B{v}") } else { format!("voted B{v} ({})", votes.short()) })
+    }
+}
+
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Analysis {
     pub power: PowerLevel,

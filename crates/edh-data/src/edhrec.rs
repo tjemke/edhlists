@@ -11,6 +11,7 @@ use std::collections::HashMap;
 use std::sync::LazyLock;
 
 use anyhow::{Context, Result, anyhow, bail};
+use edh_brackets::System;
 use regex::Regex;
 use serde::Deserialize;
 use serde_json::Value;
@@ -37,9 +38,21 @@ pub struct TableRow {
     pub battle: u32,
     pub planeswalker: u32,
     pub land: u32,
+    /// The deck's bracket under [`TABLE_BRACKETS`]. Since WotC's December 14, 2026 update this is
+    /// EDHREC's own estimate, given to every deck and never bracket 1 ("results are currently
+    /// calculated using auto-detected brackets"); before, it was what the owner declared, and
+    /// most decks had none. Checked 2026-12-26: of 400 Jodah decks, 290 declared nothing before
+    /// and all have one now; decks declared B3 now show B2 to B5.
     pub bracket: Option<Bracket>,
     pub tags: Vec<String>,
 }
+
+/// The Commander Brackets the deck table's [`TableRow::bracket`] is in.
+pub const TABLE_BRACKETS: System = System::Dec2026;
+
+/// The Commander Brackets the combo page's community votes ([`EdhrecCombo::vote_bracket`]) were
+/// cast under: still the original ones as of 2026-12-26 ("4-5", with an `earlyScore`).
+pub const COMBO_VOTE_BRACKETS: System = System::Feb2026;
 
 impl TableRow {
     pub fn card_count(&self) -> u32 {
@@ -214,7 +227,7 @@ fn deck_from_object(data: &Value, urlhash: &str) -> Result<Deck> {
             price: data["price"].as_f64(),
             salt: data["salt"].as_f64(),
             tags,
-            declared_bracket: None,
+            edhrec_bracket: None,
         },
     })
 }

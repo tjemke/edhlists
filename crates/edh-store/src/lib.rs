@@ -155,7 +155,7 @@ fn deck_at(r: &rusqlite::Row, at: usize) -> rusqlite::Result<Result<Deck>> {
         salt: r.get(at + 5)?,
         source_url: r.get(at + 6)?,
         tags: Vec::new(),
-        declared_bracket: None,
+        edhrec_bracket: None,
     };
     let tags: String = r.get(at + 7)?;
     Ok(decode(id, &commanders, &cards, &tags, meta))
@@ -446,7 +446,7 @@ mod tests {
                 price: Some(123.5),
                 salt: Some(30.25),
                 tags: vec!["Legends".into()],
-                declared_bracket: None,
+                edhrec_bracket: None,
             },
         }
     }

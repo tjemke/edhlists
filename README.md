@@ -242,8 +242,9 @@ rank = "fit"       # -r; scout and favorites
 weights = "fit=0.5,salt=0.2,structure=0.15,synergy=0.15"
 fetch = 60         # -n
 commanders = 30    # deck tables to scan first when searching across commanders
-# max_price = 300  # default: no cap (with --price, the 90th percentile of the declared decks)
-# max_salt = 40    # default: the 90th percentile of the declared decks
+# max_price = 300  # default: no cap (with --price, the 90th percentile of the decks EDHREC
+                   # places in the target brackets)
+# max_salt = 40    # default: the 90th percentile of the decks EDHREC places in the target
                    # `--max-price any` and `--max-salt any` lift either for one run, ceiling too
 declared_only = false   # `--no-declared-only` undoes it for one run
 # since = 365      # days, or "YYYY-MM-DD"; default: any. `--since any` lifts it for one run
@@ -338,6 +339,11 @@ December 17, 2026, the latest as it does now. Its power→bracket curve didn't c
 the same power band under either. Scores kept in the deck database are worked out again when the
 system changes.
 
+EDHREC's deck table gives every deck a bracket since the update: its own estimate under the
+latest brackets, no longer what the owner declared. edh-scout uses it to pick decks to fetch and
+shows it as `EDHREC says B4`; scoring under `2026-02-09`, it leaves it out of the picking.
+EDHREC's combo votes were cast under the earlier brackets and say so (`voted B4-5 (Feb 2026)`).
+
 **Ranking.** Every ranking puts decks in the target first, then the rest. `--rank fit` (default)
 sorts by how close the power level is to the middle of the band: 100% at the middle, 50% at the
 edges, 0% one point outside (shown as "fit" next to the power bar). `power` sorts by power level,
@@ -348,8 +354,8 @@ Press `r` in the browser to cycle.
 
 **Which decks get fetched.** EDHREC lists tens of thousands of decks for popular commanders with
 no quality signal, so the deck table is filtered first: incomplete lists, decks
-declared outside the target, and duplicates are dropped; a salt ceiling is calibrated
-from the decks whose owners declared a target bracket (their 90th percentile; with `--price` a
+EDHREC places outside the target, and duplicates are dropped; a salt ceiling is calibrated
+from the decks EDHREC places in a target bracket (their 90th percentile; with `--price` a
 price ceiling too; `--max-salt` and `--max-price` replace them); the fetch budget
 (`-n`, default 60) is then spread across themes and salt/price tiers. Decks fetched earlier are
 reused for free, so repeated runs grow the pool.

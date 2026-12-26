@@ -23,13 +23,20 @@ scored as EDHPowerLevel has since its update of December 17–18, 2026.
 - Game Changers carry Wizards' categories (Scryfall's `game_changer_category`); the card database
   is rebuilt once from the kept download, and a kept download from before December 14 (old Game
   Changers, no categories) is fetched again first.
+- EDHREC's deck table now gives every deck its own bracket estimate under the new brackets
+  instead of what the owner declared. The details say `EDHREC says B4` instead of `owner says`,
+  `--declared-only` keeps decks EDHREC places in the target, and the salt ceiling is the 90th
+  percentile of those decks. Under `--bracket-system 2026-02-09` EDHREC's brackets are left out
+  of picking decks (so there is no ceiling). EDHREC's combo votes say they were cast under the
+  earlier brackets: `voted B4-5 (Feb 2026)`.
 - Commander Spellbook's planned per-combo `bracket` (instead of its tags) is read when it comes:
   `[B4+]`.
 - Stored scores are worked out again, and again whenever the bracket system changes.
 
 **What breaks:** `-b 4` and `-b 5`, `brackets = "…"` in the config and stored target brackets
 mean the new brackets: High-Power is a new bracket between Clash and the merged Unlimited, and
-B3 no longer allows late 2-card combos or fast-mana Game Changers. **Going back:**
+B3 no longer allows late 2-card combos or fast-mana Game Changers. `--declared-only` and the
+`owner says` label no longer reflect owners' declarations (EDHREC's doing). **Going back:**
 `--bracket-system 2026-02-09`, or `bracket_system = "2026-02-09"` under `[search]`, scores as
 before. Downgrading to 0.3.15 needs nothing either: it opens the deck database as it is
 and works its scores out again.

@@ -19,8 +19,10 @@ pub struct DeckMeta {
     pub salt: Option<f64>,
     #[serde(default)]
     pub tags: Vec<String>,
-    /// The bracket the deck's owner declared on EDHREC, if any.
-    pub declared_bracket: Option<Bracket>,
+    /// The bracket EDHREC's deck table gives the deck, under [`crate::edhrec::TABLE_BRACKETS`]:
+    /// since WotC's December 14, 2026 update EDHREC's own estimate, for every deck (before, the
+    /// bracket the owner declared, if any).
+    pub edhrec_bracket: Option<Bracket>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]

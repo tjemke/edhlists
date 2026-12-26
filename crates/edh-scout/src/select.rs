@@ -2,10 +2,10 @@
 //!
 //! EDHREC lists tens of thousands of decks per popular commander and gives no quality signal, so
 //! we spend the fetch budget carefully:
-//! 1. drop incomplete lists and anything the owner declared outside the target brackets;
-//! 2. calibrate a salt ceiling (and, with `--price`, a price ceiling) from the decks whose owners
-//!    *did* declare a target bracket (their 90th percentile), and drop decks above it — they are
-//!    very likely stronger or meaner than wanted, whatever their label says. An explicit
+//! 1. drop incomplete lists and anything EDHREC's table puts outside the target brackets;
+//! 2. calibrate a salt ceiling (and, with `--price`, a price ceiling) from the decks the table
+//!    puts in a target bracket (their 90th percentile), and drop decks above it — they are very
+//!    likely stronger or meaner than wanted, whatever their label says. An explicit
 //!    `--max-salt` or `--max-price` replaces its ceiling;
 //! 3. drop exact duplicates (re-uploads of the same list);
 //! 4. include every already-cached deck for free, then spread the remaining budget across themes
@@ -14,14 +14,20 @@
 //! `-T` card filters can't be checked before a deck is fetched, but their [`Prior`]s drop decks
 //! that can't reach the minimum and, within each theme and tier, fetch the likeliest decks first.
 //!
+//! The table's brackets are EDHREC's own estimates under the brackets of December 14, 2026 (see
+//! [`TABLE_BRACKETS`]; before that update, what owners declared). Scoring under another
+//! [`System`], they mean something else and are left out: no deck is dropped for its bracket and
+//! there is no ceiling.
+//!
 //! The decks past the budget come out in the same order (any prefix of `to_fetch` + `more` is
 //! spread the same way), so a browser left open can keep fetching where the budget stopped.
 
 use std::collections::{BTreeMap, HashSet};
 
 use anyhow::{Result, bail};
+use edh_brackets::System;
 use edh_data::deck::{Bracket, BracketRange};
-use edh_data::edhrec::{TableRow, Theme};
+use edh_data::edhrec::{TABLE_BRACKETS, TableRow, Theme};
 use edh_data::text::slugify;
 
 use crate::filters::{Prior, TypeFilter};
@@ -29,6 +35,9 @@ use crate::filters::{Prior, TypeFilter};
 #[derive(Clone, Debug)]
 pub struct SelectOptions {
     pub brackets: BracketRange,
+    /// The Commander Brackets `brackets` are in.
+    pub system: System,
+    /// Only decks the table puts in the target brackets (`--declared-only`).
     pub declared_only: bool,
     /// Skip decks priced above this, instead of the calibrated price ceiling.
     pub max_price: Option<f64>,
@@ -109,9 +118,15 @@ fn quantile(sorted: &[f64], q: f64) -> f64 {
     if i + 1 < sorted.len() { sorted[i] + frac * (sorted[i + 1] - sorted[i]) } else { sorted[i] }
 }
 
-/// The 90th percentile of salt and price among decks declared within the target brackets.
-pub fn calibrate(rows: &[TableRow], brackets: BracketRange) -> Option<Ceiling> {
-    let declared: Vec<&TableRow> = rows.iter().filter(|r| r.bracket.is_some_and(|b| brackets.contains(b))).collect();
+/// A row's bracket, if the table's brackets are in `system`.
+fn table_bracket(r: &TableRow, system: System) -> Option<Bracket> {
+    r.bracket.filter(|_| system == TABLE_BRACKETS)
+}
+
+/// The 90th percentile of salt and price among decks the table puts in the target brackets.
+pub fn calibrate(rows: &[TableRow], brackets: BracketRange, system: System) -> Option<Ceiling> {
+    let declared: Vec<&TableRow> =
+        rows.iter().filter(|r| table_bracket(r, system).is_some_and(|b| brackets.contains(b))).collect();
     if declared.len() < 20 {
         return None;
     }
@@ -134,14 +149,14 @@ fn tercile(sorted: &[f64], x: f64) -> u8 {
 
 pub fn select<'a>(rows: &'a [TableRow], opts: &SelectOptions, is_cached: impl Fn(&str) -> bool) -> Selection<'a> {
     let in_target = |b: Bracket| opts.brackets.contains(b);
-    let ceiling = calibrate(rows, opts.brackets);
+    let ceiling = calibrate(rows, opts.brackets, opts.system);
     let tags: Vec<String> = opts.tags.iter().map(|t| t.to_lowercase()).collect();
     let mut seen_signatures = HashSet::new();
     let eligible: Vec<&TableRow> = rows
         .iter()
         .filter(|r| !r.urlhash.is_empty())
         .filter(|r| (98..=101).contains(&r.card_count()) && (28..=44).contains(&r.land))
-        .filter(|r| match r.bracket {
+        .filter(|r| match table_bracket(r, opts.system) {
             Some(b) => in_target(b),
             None => !opts.declared_only,
         })
@@ -151,8 +166,8 @@ pub fn select<'a>(rows: &'a [TableRow], opts: &SelectOptions, is_cached: impl Fn
         .filter(|r| tags.is_empty() || r.tags.iter().any(|t| tags.contains(&t.to_lowercase())))
         .filter(|r| opts.types.iter().all(|f| f.matches(r)))
         .filter(|r| opts.priors.iter().all(|p| p.possible(r)))
-        // Owners' labels are a weak signal (a $11k, salt-93 list declared "B3" exists), so the
-        // ceiling applies to declared decks too.
+        // Labels are a weak signal (a $11k, salt-93 list declared "B3" existed), so the ceiling
+        // applies to decks in the target too.
         .filter(|r| {
             ceiling.is_none_or(|c| {
                 (opts.max_salt.is_some() || r.salt <= c.salt)
@@ -209,7 +224,7 @@ pub fn select<'a>(rows: &'a [TableRow], opts: &SelectOptions, is_cached: impl Fn
                     v.sort_by(|a, b| {
                         likelihood(a)
                             .cmp(&likelihood(b))
-                            .then(a.bracket.is_some().cmp(&b.bracket.is_some()))
+                            .then(table_bracket(a, opts.system).is_some().cmp(&table_bracket(b, opts.system).is_some()))
                             .then(a.savedate.cmp(&b.savedate))
                     });
                     v
@@ -323,6 +338,7 @@ mod tests {
     fn opts(budget: usize) -> SelectOptions {
         SelectOptions {
             brackets: BracketRange::new(2, 3),
+            system: TABLE_BRACKETS,
             declared_only: false,
             max_price: None,
             price_ceiling: false,
@@ -346,6 +362,23 @@ mod tests {
         ];
         let s = select(&rows, &opts(10), |_| false);
         assert_eq!(s.to_fetch.iter().map(|r| r.urlhash.as_str()).collect::<Vec<_>>(), vec!["ok"]);
+    }
+
+    #[test]
+    fn table_brackets_from_another_system_drop_nothing_and_set_no_ceiling() {
+        let mut rows: Vec<TableRow> =
+            (0..30).map(|i| row(&format!("d{i}"), Some(3), 50.0, 300.0, &[], "2026-01-01")).collect();
+        rows.push(row("b4", Some(4), 50.0, 100.0, &[], "2026-01-01"));
+        rows.push(row("salty", Some(3), 95.0, 400.0, &[], "2026-01-01"));
+        let old = SelectOptions { system: System::Feb2026, ..opts(100) };
+        let s = select(&rows, &old, |_| false);
+        let ids: Vec<&str> = s.to_fetch.iter().map(|r| r.urlhash.as_str()).collect();
+        assert!(ids.contains(&"b4"), "EDHREC's Dec 2026 B4 says nothing about the 2025 brackets: {ids:?}");
+        assert!(ids.contains(&"salty") && s.ceiling.is_none(), "no ceiling from brackets of another system");
+        assert!(
+            select(&rows, &opts(100), |_| false).to_fetch.iter().all(|r| r.urlhash != "b4"),
+            "same system: dropped"
+        );
     }
 
     #[test]
