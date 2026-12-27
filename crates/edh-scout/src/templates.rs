@@ -8,6 +8,7 @@ use std::sync::OnceLock;
 use edh_data::cards::CardDb;
 use edh_data::combos::ComboDb;
 use edh_data::tags::Tags;
+use edh_data::types::{CardType, Types, subtypes};
 use edh_query::Query;
 
 /// The cards that fit each of the combo database's templates, as far as they can be checked.
@@ -62,11 +63,13 @@ impl<'a> Templates<'a> {
         self.subtypes.get_or_init(|| {
             let faces = self.cards.cards.iter().flat_map(|c| c.type_line.split("//"));
             // Not a planeswalker's or a battle's: "Planeswalker — You", "Battle — Control Point".
-            let subtypes = faces
-                .filter_map(|face| face.split_once('—'))
-                .filter(|(types, _)| !types.contains("Planeswalker") && !types.contains("Battle"))
-                .flat_map(|(_, s)| s.split_whitespace());
-            subtypes.map(str::to_lowercase).collect()
+            let words = faces
+                .filter(|face| {
+                    let t = Types::parse(face);
+                    !t.is(CardType::Planeswalker) && !t.is(CardType::Battle)
+                })
+                .flat_map(subtypes);
+            words.map(str::to_lowercase).collect()
         })
     }
 }

@@ -149,9 +149,21 @@ impl Types {
     }
 }
 
+/// One face's subtypes, the words after its dash: Human and Rogue in "Legendary Creature — Human
+/// Rogue".
+pub fn subtypes(face: &str) -> impl Iterator<Item = &str> + Clone {
+    face.split_once('—').map_or("", |(_, s)| s).split_whitespace()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn subtypes_are_the_words_after_the_dash() {
+        assert_eq!(subtypes("Legendary Creature — Human Rogue").collect::<Vec<_>>(), ["Human", "Rogue"]);
+        assert_eq!(subtypes("Instant").count(), 0, "no dash, no subtypes");
+    }
 
     #[test]
     fn a_type_line_splits_into_supertypes_types_and_basic_land_types() {

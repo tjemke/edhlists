@@ -62,7 +62,7 @@ use edh_data::mana::{ColorSet, ManaCost, ManaSet, Pip};
 use edh_data::printed::{Game, Printed, Rarity, SetInfo, Sets, parse_date, today};
 use edh_data::tags::{TagIndex, Tags, tag_slug};
 use edh_data::text::{fold, front_face, strip_reminder};
-use edh_data::types::{CardType, Layout, Supertype, Types};
+use edh_data::types::{CardType, Layout, Supertype, Types, subtypes};
 
 const SUPPORTED: &str = "t: o: fo: name: kw: mv m: devotion: produces: pow tou pt loy def c id has: f: banned: restricted: usd eur tix edhrec is: not: otag: s: st: b: g: in: r: year date";
 
@@ -909,10 +909,6 @@ fn faces(card: &Card) -> impl Iterator<Item = (Types, String)> + '_ {
         }
         (Types::parse(t), text)
     })
-}
-
-fn subtypes(type_line: &str) -> impl Iterator<Item = &str> {
-    type_line.split_once('—').map_or("", |(_, s)| s).split_whitespace()
 }
 
 impl Is {

@@ -15,7 +15,7 @@ use crate::printed::{Game, Printed, Rarity, SetInfo, parse_date};
 use crate::storage::{open_maybe_gz, read_json_gz, write_json_gz};
 use crate::tags::{RoleTags, Roles};
 use crate::text::{fold, front_face};
-use crate::types::{CardType, Layout, Supertype, Types};
+use crate::types::{CardType, Layout, Supertype, Types, subtypes};
 
 /// Bump when [`Card`] changes shape; `sync` rebuilds from the kept raw bulk file without downloading.
 pub const CARDS_SCHEMA: u32 = 8;
@@ -236,7 +236,7 @@ impl Card {
     /// Golden Argosy), or a card that says it can be your commander.
     pub fn can_be_commander(&self) -> bool {
         let t = self.types();
-        let mut subtypes = self.front_type_line().split_once('—').map_or("", |(_, sub)| sub).split_whitespace();
+        let mut subtypes = subtypes(self.front_type_line());
         let legendary = t.supertypes.contains(Supertype::Legendary);
         let background = subtypes.clone().any(|s| s == "Background");
         let vehicle = subtypes.any(|s| s == "Vehicle" || s == "Spacecraft")
