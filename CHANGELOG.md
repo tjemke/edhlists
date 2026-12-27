@@ -5,6 +5,10 @@ What changed in each version, newest first. How versions are numbered: see *Vers
 
 ## 0.4.2
 
+- `check` reads a link to an EDHREC precon (`https://edhrec.com/precons/food-and-fellowship`, the
+  older `/precon/…`, or one of its pages for another commander): it fetches the precon's list once
+  and checks it like any other. Before, the link was read as a file name and failed with "No such
+  file or directory"; another link it can't read now says which ones it can.
 - Searching across commanders for decks with several of a handful of cards (a `-T` that matches at
   most 20 cards, like `'!"Bribery" or !"Acquire" or !"Hostage Taker"=2+'`) now loads EDHREC's page
   for every one of them, not only when the filter names a single card. Each commander those pages

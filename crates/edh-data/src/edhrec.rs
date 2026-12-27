@@ -169,6 +169,51 @@ pub fn deck_id_from_link(link: &str) -> Option<&str> {
     is_deck_id(id).then_some(id)
 }
 
+/// The slug in a link to an EDHREC precon (`https://edhrec.com/precons/<slug>`, or the older
+/// `/precon/<slug>` that redirects there, with or without the scheme or `www.`). A page for
+/// another commander in it (`/precons/<slug>/<commander>`) shows the same list, so that link gives
+/// the precon's slug too.
+pub fn precon_slug_from_link(link: &str) -> Option<&str> {
+    let path = link_path(link, "edhrec.com")?;
+    let path = path.strip_prefix("precons/").or_else(|| path.strip_prefix("precon/"))?;
+    let slug = path.split('/').next().unwrap_or_default();
+    is_deck_id(slug).then_some(slug)
+}
+
+pub fn precon_url(slug: &str) -> String {
+    format!("{EDHREC_SITE}/precons/{slug}")
+}
+
+/// A precon's list, from its EDHREC page (one request; precons don't change, so it's kept).
+pub fn precon(http: &Http, slug: &str) -> Result<Deck> {
+    let v: Value = http.cached_json(&format!("{EDHREC_JSON}/precon/{slug}.json"), None, Ttl::Forever)?;
+    parse_precon(&v, slug)
+}
+
+pub fn parse_precon(v: &Value, slug: &str) -> Result<Deck> {
+    deck_from_listing(v, slug, precon_url(slug))
+}
+
+/// Read the list of a precon page: `deck.commander`, and `deck.cards` by card
+/// type, each card as `[name, quantity, …]`.
+fn deck_from_listing(v: &Value, id: &str, url: String) -> Result<Deck> {
+    let deck = &v["deck"];
+    let commanders: Vec<String> =
+        deck["commander"].as_array().into_iter().flatten().filter_map(|c| c.as_str().map(String::from)).collect();
+    let mut cards = std::collections::BTreeMap::new();
+    let by_type = deck["cards"].as_object().into_iter().flat_map(|types| types.values());
+    for card in by_type.filter_map(Value::as_array).flatten() {
+        let Some(name) = card[0].as_str() else { continue };
+        if !commanders.iter().any(|c| c == name) {
+            *cards.entry(name.to_string()).or_insert(0) += card[1].as_u64().unwrap_or(1) as u32;
+        }
+    }
+    if cards.is_empty() {
+        bail!("{url} came back without a list — EDHREC's page format may have changed");
+    }
+    Ok(Deck { id: id.to_string(), commanders, cards, meta: DeckMeta { edhrec_url: Some(url), ..Default::default() } })
+}
+
 /// A deck's page (one request).
 pub fn fetch_deck_page(http: &Http, urlhash: &str) -> Result<String> {
     let bytes = http.get_bytes(&deck_url(urlhash))?;
@@ -605,6 +650,59 @@ mod tests {
         ] {
             assert_eq!(deck_id_from_link(not), None, "{not:?} isn't a link to an EDHREC deck");
         }
+    }
+
+    #[test]
+    fn a_precon_link_gives_its_slug() {
+        for link in [
+            "https://edhrec.com/precons/klingon-fury",
+            "https://edhrec.com/precon/klingon-fury",
+            "https://www.edhrec.com/precons/klingon-fury/",
+            "http://EDHREC.com/precons/klingon-fury?ref=x#cards",
+            "edhrec.com/precons/klingon-fury/kor-cause-of-vengeance",
+            " https://edhrec.com/precons/klingon-fury\n",
+        ] {
+            assert_eq!(
+                precon_slug_from_link(link),
+                Some("klingon-fury"),
+                "{link:?} should read as the precon klingon-fury"
+            );
+        }
+        for not in [
+            "klingon-fury",
+            "https://edhrec.com/precons",
+            "https://edhrec.com/precons/",
+            "https://edhrec.com/precon/",
+            "https://edhrec.com/precons/../etc/passwd",
+            "https://edhrec.com/preconstructed/klingon-fury",
+            "https://edhrec.com/deckpreview/8K2SZWMbz80NrhCJmt9DsA",
+            "https://moxfield.com/precon/klingon-fury",
+        ] {
+            assert_eq!(precon_slug_from_link(not), None, "{not:?} isn't a link to an EDHREC precon");
+        }
+    }
+
+    #[test]
+    fn a_precon_lists_its_commander_apart_from_its_cards() {
+        let v: Value = serde_json::from_str(
+            r#"{"deck": {"commander": ["Worf, Defiant Commander"], "cards": {
+                "Land": [["Command Tower", 1, "trc", "521"], ["Mountain", 7, "trc", "530"]],
+                "Creature": [["Worf, Defiant Commander", 1, "trc", "4"], ["Blood-Sport Champion", 1, "trc", "58"]]}}}"#,
+        )
+        .unwrap();
+        let deck = parse_precon(&v, "klingon-fury").unwrap();
+        assert_eq!(deck.commanders, ["Worf, Defiant Commander"]);
+        let cards: Vec<(&str, u32)> = deck.cards.iter().map(|(n, q)| (n.as_str(), *q)).collect();
+        assert_eq!(
+            cards,
+            [("Blood-Sport Champion", 1), ("Command Tower", 1), ("Mountain", 7)],
+            "the 99 should have every card at its count, the commander left out"
+        );
+        assert_eq!(deck.meta.edhrec_url.as_deref(), Some("https://edhrec.com/precons/klingon-fury"));
+        assert!(
+            parse_precon(&serde_json::json!({"deck": {}}), "x").is_err(),
+            "a page without a list should be an error"
+        );
     }
 
     #[test]

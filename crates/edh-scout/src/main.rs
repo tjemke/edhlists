@@ -1,5 +1,5 @@
 use std::io::IsTerminal;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Arc;
 
@@ -232,9 +232,10 @@ struct FavoritesArgs {
 
 #[derive(Args)]
 struct CheckArgs {
-    /// Decklist file (plain, MTGA, Moxfield or Archidekt text export), or a link to an EDHREC deck
-    /// (https://edhrec.com/deckpreview/<hash>, or the hash alone). An EDHREC deck is fetched (1
-    /// request, none if it was fetched before) and kept in the deck database, like scout's.
+    /// Decklist file (plain, MTGA, Moxfield or Archidekt text export), a link to an EDHREC deck
+    /// (https://edhrec.com/deckpreview/<hash>, or the hash alone), or a link to an EDHREC precon
+    /// (https://edhrec.com/precons/<name>). An EDHREC deck is fetched (1 request, none if it was
+    /// fetched before) and kept in the deck database, like scout's; a precon is fetched once.
     #[arg(value_name = "FILE|LINK")]
     file: PathBuf,
     /// Commander, if the list doesn't mark one (repeat for partners).
@@ -1011,10 +1012,35 @@ fn print_plain(
     Ok(())
 }
 
-/// What `check` was given: an EDHREC deck's urlhash, or a decklist file's text.
+/// What `check` was given: an EDHREC deck's urlhash, an EDHREC precon's slug, or a decklist
+/// file's text.
 enum Listed<'a> {
     Edhrec(&'a str),
+    Precon(&'a str),
     Text(String),
+}
+
+/// Read what `check` was given. A file of that name wins over a link, so a list saved as a bare
+/// urlhash still reads.
+fn listed(file: &Path) -> Result<Listed<'_>> {
+    if !file.exists()
+        && let Some(link) = file.to_str()
+    {
+        if let Some(id) = edhrec::deck_id_from_link(link) {
+            return Ok(Listed::Edhrec(id));
+        }
+        if let Some(slug) = edhrec::precon_slug_from_link(link) {
+            return Ok(Listed::Precon(slug));
+        }
+        if link.contains("://") {
+            bail!(
+                "{link}: check reads links to EDHREC decks (edhrec.com/deckpreview/…) and precons \
+                 (edhrec.com/precons/…); for a list elsewhere, export it as text and pass the file"
+            );
+        }
+    }
+    let text = std::fs::read_to_string(file).with_context(|| format!("reading {}", file.display()))?;
+    Ok(Listed::Text(text))
 }
 
 fn run_check(http: &Http, paths: &Paths, config: &Config, args: CheckArgs) -> Result<()> {
@@ -1025,14 +1051,7 @@ fn run_check(http: &Http, paths: &Paths, config: &Config, args: CheckArgs) -> Re
     {
         eprintln!("note: {why}; the mana goldfish reads cards from their oracle text");
     }
-    // A file of that name wins over a link, so a list saved as a bare urlhash still reads.
-    let link = if args.file.exists() { None } else { args.file.to_str().and_then(edhrec::deck_id_from_link) };
-    let list = match link {
-        Some(id) => Listed::Edhrec(id),
-        None => Listed::Text(
-            std::fs::read_to_string(&args.file).with_context(|| format!("reading {}", args.file.display()))?,
-        ),
-    };
+    let list = listed(&args.file)?;
     let parsed: Vec<Filter> = args.types.iter().map(|t| t.parse()).collect::<Result<_>>().context("-T")?;
     let (table, card_filters) = filters::split(parsed);
     if let Some(t) = table.first() {
@@ -1067,6 +1086,10 @@ fn run_check(http: &Http, paths: &Paths, config: &Config, args: CheckArgs) -> Re
                 deck.commanders = args.commanders.clone();
             }
             (deck, Some(store))
+        }
+        Listed::Precon(slug) => {
+            status.step(&format!("loading the precon from {}", edhrec::precon_url(slug)));
+            (edhrec::precon(http, slug).with_context(|| format!("EDHREC precon {slug}"))?, None)
         }
         Listed::Text(text) => {
             let mut deck = parse_decklist(&text, &args.commanders);
