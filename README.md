@@ -153,7 +153,10 @@ filing each card under its main type the way EDHREC does; they still filter on E
 `-T` that lets a single count through (`sagas=2`, `lands=36`) gets no column, since every deck shown
 has that count, and the header names it only when there's room. If its line would say nothing either
 (none: `sagas=0`; or only the one card the search can match: `name:"urza's saga"=1`), it's quiet on
-its own: no line in the details (the decklist still marks the card).
+its own: no line in the details (the decklist still marks the card). The header keeps what's going
+on and the deck count against its right edge; short of room, it cuts a long `-T` short (`…`) to fill
+what's left, or names it by its column's header (`6+ Q2`, in the column's colour) when a cut would
+show little more.
 
 The deck table still helps pick which decks to fetch for a minimum. Matching cards only sit in some
 of its type columns (equipment are counted as artifacts, or creatures for the few that are both),

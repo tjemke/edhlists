@@ -19,7 +19,7 @@ use ratatui::{DefaultTerminal, Frame};
 use crate::analysis::Analysis;
 use crate::config::PaneLayout;
 use crate::export::{self, ExportFormat, ReportInput};
-use crate::filters::{CountColumn, short_label};
+use crate::filters::{CountColumn, Heading, short_label};
 use crate::mana;
 use crate::rank::{RankMode, Ranked, Target, Weights, hoist, mix, rank};
 use crate::scout::{Entry, Feed, FeedEvent, FetchEvent, Pool};
@@ -38,10 +38,20 @@ enum HeaderDrop {
     Target,
 }
 
-impl HeaderDrop {
-    const ALL: [HeaderDrop; 5] =
-        [HeaderDrop::Source, HeaderDrop::ExactFilters, HeaderDrop::Name, HeaderDrop::Rank, HeaderDrop::Target];
+/// How the header's title says one filter: in full, cut short to this many characters (`…`
+/// included), or by its count column (`6+ Q1`).
+#[derive(Clone, Copy, PartialEq)]
+enum Said {
+    Full,
+    Cut(usize),
+    Short,
 }
+
+/// A filter cut short shows at least this many characters more than its column's name, which would
+/// otherwise say as much in less room.
+const CUT_MORE: usize = 8;
+/// A filter without a column's name to fall back on is cut to no fewer characters than this.
+const CUT_LEAST: usize = 12;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Pane {
@@ -51,10 +61,10 @@ enum Pane {
 
 /// Everything the browser shows that isn't the decks themselves.
 pub struct Settings {
+    /// The title, as reports have it.
     pub title: String,
-    /// The title without the filters every deck shown passes the same way (`1 name:"urza's
-    /// saga"`), for a header short of room.
-    pub short_title: Option<String>,
+    /// The title as the header says it, in pieces it shortens when short of room.
+    pub heading: Heading,
     pub target: Target,
     pub mode: RankMode,
     pub weights: Weights,
@@ -433,38 +443,57 @@ impl<'a> App<'a> {
     }
 
     fn draw_header(&self, frame: &mut Frame, area: Rect) {
-        // Short of room, the header gives up what says least first, one piece at a time: where
-        // the decks came from (a long tally), the filters every deck shown passes the same way, its
-        // own name, how they're ranked, the target. What's going on and how many decks there are stay.
-        let line = (0..=HeaderDrop::ALL.len())
-            .map(|n| self.header_line(&HeaderDrop::ALL[..n]))
-            .find(|l| l.width() <= usize::from(area.width))
-            .unwrap_or_else(|| self.header_line(&HeaderDrop::ALL));
+        let width = usize::from(area.width);
+        let cuts = self.header_cuts();
+        let line = cuts.iter().find_map(|dropped| self.header_line(dropped, width, false)).unwrap_or_else(|| {
+            let least = cuts.last().expect("at least the header in full");
+            self.header_line(least, width, true).expect("a forced header always comes out")
+        });
         frame.render_widget(Paragraph::new(line), area);
     }
 
-    fn header_line(&self, dropped: &[HeaderDrop]) -> Line<'static> {
+    /// What the header may leave out, from nothing to all of it. Short of room, it gives up what
+    /// says least first: where the decks came from (a long tally), the filters every deck shown
+    /// passes the same way; then its title shortens to the room left (see [`App::fit_title`]); then
+    /// it gives up its own name, how they're ranked, and the target. The name goes only once the
+    /// title is down to its columns' names, so a wide terminal keeps it. What's going on and how
+    /// many decks there are always stay.
+    fn header_cuts(&self) -> Vec<Vec<HeaderDrop>> {
+        let order =
+            [HeaderDrop::Source, HeaderDrop::ExactFilters, HeaderDrop::Name, HeaderDrop::Rank, HeaderDrop::Target];
+        (0..=order.len()).map(|n| order[..n].to_vec()).collect()
+    }
+
+    /// The filters the title names: all of them, or without those every deck shown passes the same
+    /// way, unless that would leave none ("decks with" alone would say nothing).
+    fn shown_parts(&self, dropped: &[HeaderDrop]) -> Vec<usize> {
+        let parts = &self.settings.heading.parts;
+        let main: Vec<usize> = (0..parts.len()).filter(|&i| !parts[i].exact).collect();
+        if dropped.contains(&HeaderDrop::ExactFilters) && !main.is_empty() { main } else { (0..parts.len()).collect() }
+    }
+
+    /// The header without `dropped`, `width` wide: the title and what it is after on the left, what's
+    /// going on and the counts against the right edge. `None` if it doesn't fit, unless `force`d:
+    /// then the title is cut as short as it takes.
+    fn header_line(&self, dropped: &[HeaderDrop], width: usize, force: bool) -> Option<Line<'static>> {
         let keeps = |piece| !dropped.contains(&piece);
         let fits = self.ranking.iter().filter(|r| r.fits).count();
         let st = &self.pool.stats;
-        let mut spans = Vec::new();
+        let mut lead = Vec::new();
         if keeps(HeaderDrop::Name) {
-            spans.push(Span::styled(" edh-scout ", Style::new().reversed().bold().fg(ACCENT)));
+            lead.push(Span::styled(" edh-scout ", Style::new().reversed().bold().fg(ACCENT)));
         }
-        let title = match &self.settings.short_title {
-            Some(short) if !keeps(HeaderDrop::ExactFilters) => short,
-            _ => &self.settings.title,
-        };
-        spans.push(Span::styled(format!(" {title} "), Style::new().bold()));
+        let mut after = Vec::new();
         if keeps(HeaderDrop::Target) {
-            spans.push(Span::styled(format!(" target {} ", self.settings.target.describe()), Style::new().fg(GOOD)));
+            after.push(Span::styled(format!(" target {} ", self.settings.target.describe()), Style::new().fg(GOOD)));
         }
         if keeps(HeaderDrop::Rank) {
-            spans.push(Span::styled(
+            after.push(Span::styled(
                 format!(" rank: {}{} ", self.settings.mode.label(), if self.mixing() { ", mixed" } else { "" }),
                 Style::new().fg(ACCENT),
             ));
         }
+        let mut right = Vec::new();
         if self.feed.is_some() {
             let spin = SPINNER[self.spinner_frame() % SPINNER.len()];
             let progress = if st.scoring > 0 {
@@ -476,15 +505,131 @@ impl<'a> App<'a> {
             } else {
                 format!(" {spin} fetching {}/{} ", st.fetched + st.failed, st.queued)
             };
-            spans.push(Span::styled(progress, Style::new().bold().fg(OK)));
+            right.push(Span::styled(progress, Style::new().bold().fg(OK)));
         }
         let favorites = if self.favorite_count > 0 { format!(", {} ★", self.favorite_count) } else { String::new() };
         let mut counts = format!(" {} decks, {fits} fit{favorites}", self.pool.decks.len());
         if keeps(HeaderDrop::Source) {
             counts += &format!(" · {}", self.settings.source.clone().unwrap_or_else(|| st.summary()));
         }
-        spans.push(Span::styled(counts, Style::new().fg(DIM)));
-        Line::from(spans)
+        right.push(Span::styled(counts, Style::new().fg(DIM)));
+        let taken: usize = lead.iter().chain(&after).chain(&right).map(Span::width).sum();
+        let room = width.saturating_sub(taken);
+        let title = match self.fit_title(dropped, room) {
+            Some(title) => title,
+            None if force => self.squeezed_title(dropped, room),
+            None => return None,
+        };
+        let mut spans = lead;
+        spans.extend(title);
+        spans.extend(after);
+        let used: usize = spans.iter().chain(&right).map(Span::width).sum();
+        if used > width && !force {
+            return None;
+        }
+        spans.push(Span::raw(" ".repeat(width.saturating_sub(used))));
+        spans.extend(right);
+        Some(Line::from(spans))
+    }
+
+    /// The title in at most `room` columns, every filter named at least by its count column; `None`
+    /// if it can't be. Once the header has given up the filters every deck passes the same way, a
+    /// filter too long for the room is cut short (`…`) to fill it, the longest first, or named by its
+    /// column (`6+ Q1`) when a cut would show little more; before that, only the title in full will
+    /// do.
+    fn fit_title(&self, dropped: &[HeaderDrop], room: usize) -> Option<Vec<Span<'static>>> {
+        let parts = &self.settings.heading.parts;
+        let shown = self.shown_parts(dropped);
+        let shrink = dropped.contains(&HeaderDrop::ExactFilters);
+        let mut said = vec![Said::Full; shown.len()];
+        // A part without a column's name can be cut only once, as far as it goes.
+        let mut stuck = vec![false; shown.len()];
+        loop {
+            let spans = self.title_spans(&shown, &said);
+            let over = spans.iter().map(Span::width).sum::<usize>().saturating_sub(room);
+            if over == 0 {
+                return Some(spans);
+            }
+            if !shrink {
+                return None;
+            }
+            let len = |k: usize| self.said_text(shown[k], said[k]).chars().count();
+            let k = (0..shown.len())
+                .filter(|&k| said[k] != Said::Short && !stuck[k])
+                .max_by_key(|&k| (len(k), std::cmp::Reverse(k)))?;
+            let want = len(k).saturating_sub(over);
+            said[k] = match &parts[shown[k]].short {
+                Some(short) if want >= short.chars().count() + CUT_MORE => Said::Cut(want),
+                Some(_) => Said::Short,
+                None => {
+                    stuck[k] = true;
+                    if len(k) > CUT_LEAST { Said::Cut(want.max(CUT_LEAST)) } else { said[k] }
+                }
+            };
+        }
+    }
+
+    /// The title in `room` columns whatever it takes: every filter by its column, then cut off.
+    fn squeezed_title(&self, dropped: &[HeaderDrop], room: usize) -> Vec<Span<'static>> {
+        let shown = self.shown_parts(dropped);
+        let said: Vec<Said> = shown
+            .iter()
+            .map(|&i| if self.settings.heading.parts[i].short.is_some() { Said::Short } else { Said::Full })
+            .collect();
+        let mut spans = self.title_spans(&shown, &said);
+        let trailing = spans.pop().expect("the trailing space");
+        // Room for the ellipsis and the trailing space.
+        let mut over = spans.iter().map(Span::width).sum::<usize>() + 2;
+        over = over.saturating_sub(room);
+        while over > 0 && spans.len() > 1 {
+            let last = spans.last_mut().expect("more than one span");
+            let n = last.content.chars().count();
+            if n <= over {
+                over -= n;
+                spans.pop();
+            } else {
+                last.content = last.content.chars().take(n - over).collect::<String>().into();
+                over = 0;
+            }
+        }
+        if over > 0 {
+            let lead = &mut spans[0];
+            let n = lead.content.chars().count();
+            lead.content = lead.content.chars().take(n.saturating_sub(over).max(1)).collect::<String>().into();
+        }
+        spans.push(Span::styled("…", Style::new().bold()));
+        spans.push(trailing);
+        spans
+    }
+
+    /// Part `i` of the title as `said`.
+    fn said_text(&self, i: usize, said: Said) -> String {
+        let part = &self.settings.heading.parts[i];
+        match (said, &part.short) {
+            (Said::Short, Some(short)) => short.clone(),
+            (Said::Cut(n), _) if n < part.full.chars().count() => {
+                part.full.chars().take(n.saturating_sub(1)).chain(['…']).collect()
+            }
+            _ => part.full.clone(),
+        }
+    }
+
+    /// The title's spans: the lead, then the `shown` parts as `said`, those named by their column in
+    /// its colour.
+    fn title_spans(&self, shown: &[usize], said: &[Said]) -> Vec<Span<'static>> {
+        let heading = &self.settings.heading;
+        let bold = Style::new().bold();
+        let mut spans = vec![Span::styled(format!(" {}", heading.lead), bold)];
+        for (k, (&i, &how)) in shown.iter().zip(said).enumerate() {
+            spans.push(Span::styled(if k == 0 { heading.joiner.clone() } else { ", ".into() }, bold));
+            let style = match (how, heading.parts[i].column) {
+                (Said::Short, Some(column)) => bold.fg(counted_color(column)),
+                _ => bold,
+            };
+            spans.push(Span::styled(self.said_text(i, how), style));
+        }
+        spans.push(Span::styled(" ", bold));
+        spans
     }
 
     fn draw_table(&mut self, frame: &mut Frame, area: Rect) {

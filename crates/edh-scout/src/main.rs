@@ -21,7 +21,7 @@ use edh_data::text::{commander_slug, front_face, since_date, slugify};
 use edh_scout::analysis::LandChoice;
 use edh_scout::config::{Config, PaneLayout, SearchConfig, cap, no_limit};
 use edh_scout::export::{self, ExportFormat, ReportInput};
-use edh_scout::filters::{self, CardFilter, CompiledFilter, CountColumn, Filter};
+use edh_scout::filters::{self, CardFilter, CompiledFilter, CountColumn, Filter, Heading};
 use edh_scout::package::PackageSeed;
 use edh_scout::plan::FetchRule;
 use edh_scout::rank::{RankMode, Target, Weights, hoist, mix, parse_range, rank};
@@ -368,8 +368,8 @@ const START_BUDGET: std::time::Duration = std::time::Duration::from_secs(2);
 /// A scout in progress: decks so far, and the background work still filling them in.
 struct Session<'a> {
     title: String,
-    /// The title without the filters every deck shown passes the same way, if that's shorter.
-    short_title: Option<String>,
+    /// The title as the browser's header says it, in pieces it can shorten.
+    heading: Heading,
     /// Default export directory name (`edh-scout-<name>`).
     name: String,
     pool: Pool<'a>,
@@ -617,7 +617,8 @@ fn start_single<'a>(
     }
     let slug = args.slug.clone().unwrap_or_else(|| commander_slug(&commanders));
     let names = commanders.iter().map(|c| front_face(c)).collect::<Vec<_>>().join(" + ");
-    let (title, short_title) = filters::titles(&names, &select.types, &card_filters);
+    let heading = filters::heading(&names, " · ", &select.types, &card_filters);
+    let title = heading.full();
     status.note(&format!("scouting {title} (edhrec.com/commanders/{slug}) for {} ...", target.describe()));
     // Only the ceilings that apply: a set maximum (from the options or the config) replaces its own.
     let (salt_capped, price_capped) = (select.max_salt.is_none(), select.price_ceiling && select.max_price.is_none());
@@ -687,7 +688,7 @@ fn start_single<'a>(
         .then(|| Fetcher::spawn(Arc::clone(http), store.clone(), to_fetch, opts.commanders.clone()));
     Ok(Session {
         title,
-        short_title,
+        heading,
         name: slug,
         pool,
         fetcher,
@@ -811,10 +812,7 @@ fn start_search<'a>(
         }
     };
     let wanted = filters::describe(&select.types, &card_filters);
-    // With every filter left out, "decks with" alone would say nothing.
-    let short_title = Some(filters::describe_main(&select.types, &card_filters))
-        .filter(|ranges| !ranges.is_empty() && *ranges != wanted)
-        .map(|ranges| format!("decks with {ranges}"));
+    let heading = filters::heading("decks with", " ", &select.types, &card_filters);
     let count_columns = filters::count_columns(&card_filters);
     let scan = limit.min(candidates.len());
     let reserve = candidates.len() - scan;
@@ -843,7 +841,7 @@ fn start_search<'a>(
     );
     Ok(Session {
         title: format!("decks with {wanted}"),
-        short_title,
+        heading,
         name: format!("search-{}", slugify(&wanted)),
         pool,
         fetcher: Some(fetcher),
@@ -906,7 +904,7 @@ fn run_favorites(http: &Arc<Http>, paths: &Paths, config: &Config, args: Favorit
     let commanders = groups.len();
     let session = Session {
         title: "favorite decks".into(),
-        short_title: None,
+        heading: Heading::plain("favorite decks"),
         name: "favorites".into(),
         pool,
         fetcher: Some(Fetcher::spawn_stored(Arc::clone(http), store.clone(), lands.choice, groups)),
@@ -930,8 +928,7 @@ fn run_favorites(http: &Arc<Http>, paths: &Paths, config: &Config, args: Favorit
 
 /// Browse (or print) the session, then report what it cost.
 fn finish(http: &Arc<Http>, session: Session, show: &Show, target: Target) -> Result<()> {
-    let Session { title, short_title, name, mut pool, fetcher, backlog, show_commander, count_columns, source } =
-        session;
+    let Session { title, heading, name, mut pool, fetcher, backlog, show_commander, count_columns, source } = session;
     let output = show.output;
     let export_dir = output.export.clone().unwrap_or_else(|| PathBuf::from(format!("edh-scout-{name}")));
     let scorer = pool.scorer();
@@ -942,7 +939,7 @@ fn finish(http: &Arc<Http>, session: Session, show: &Show, target: Target) -> Re
         if interactive(output.plain) {
             let settings = tui::Settings {
                 title,
-                short_title,
+                heading,
                 target,
                 mode: show.rank,
                 weights: show.weights,
@@ -1131,8 +1128,8 @@ fn run_check(http: &Http, paths: &Paths, config: &Config, args: CheckArgs) -> Re
     drop(status);
     if interactive(args.plain) {
         let settings = tui::Settings {
+            heading: Heading::plain(title.clone()),
             title,
-            short_title: None,
             target,
             mode: RankMode::Fit,
             weights: Weights::default(),

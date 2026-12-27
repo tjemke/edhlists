@@ -203,7 +203,8 @@ impl<'a> Browser<'a> {
         let counts = counting(world, args);
         let count_columns = filters::count_columns(&counts);
         let (types, _) = filters::split(args.iter().map(|a| a.parse().unwrap()).collect());
-        let (title, short_title) = filters::titles("Alpha One", &types, &counts);
+        let heading = filters::heading("Alpha One", " · ", &types, &counts);
+        let title = heading.full();
         let mut pool =
             Pool::new(&world.cards, &world.combos, HashMap::new(), PoolStats::default()).with_filters(counts.clone());
         if stored {
@@ -228,7 +229,7 @@ impl<'a> Browser<'a> {
         }
         let settings = Settings {
             title,
-            short_title,
+            heading,
             target: Target::new(edh_data::deck::BracketRange::new(2, 3), None),
             mode: RankMode::Fit,
             weights: Weights::default(),
@@ -646,7 +647,8 @@ fn a_narrow_header_gives_up_what_says_least_first() {
             );
         }
         if width >= 60 {
-            assert!(header.contains("1+ equipment"), "at {width} columns the title should keep its ranges: {header:?}");
+            // In full, or by its column (`1+ equip`).
+            assert!(header.contains("1+ equip"), "at {width} columns the title should keep its ranges: {header:?}");
             assert!(
                 header.contains("1 decks, 1 fit"),
                 "at {width} columns the header should count the decks: {header:?}"
@@ -692,6 +694,73 @@ fn a_t_whose_line_would_tell_a_deck_nothing_is_left_out_of_the_details_unless_mi
         shows(&details, "wants 1  name:\"Sol Ring\""),
         "a deck that misses it (as `check` can show) should say so: {details:#?}"
     );
+}
+
+#[test]
+fn a_header_short_of_room_names_filters_by_their_columns_and_keeps_every_range() {
+    let w = World::new();
+    // Two cards a deck must have, and 2+ of four more: a package as two -T.
+    let required = r#"!"Sol Ring" or !"Mana Vault"=2"#;
+    let optional = r#"!"Bonesplitter" or !"Lizard Blades" or !"Grizzly Bears" or !"Jace Beleren"=2+"#;
+    let deck: &[&str] = &["Sol Ring", "Mana Vault", "Bonesplitter", "Lizard Blades"];
+    let mut b = Browser::open_counting(&w, &[required, optional], &[("a", deck)]);
+    let column = b.count_columns();
+    assert_eq!(column, ["Q2"], "the required pair lets a single count through, so only the package gets a column");
+    let wide = b.header(400);
+    assert!(
+        wide.contains(r#"2 !"Sol Ring""#) && wide.contains(&optional.replace("=2+", "")),
+        "with room, both filters in full: {wide:?}"
+    );
+    for width in 20..400 {
+        let line = b.text(width, 20).swap_remove(0);
+        let header = line.trim_end();
+        if width >= 40 {
+            assert!(
+                line.ends_with("1 decks, 1 fit") || line.contains("1 decks, 1 fit · "),
+                "at {width} columns the counts should sit against the right edge: {line:?}"
+            );
+            assert!(header.contains("fetching"), "at {width} columns a long title shouldn't push out the progress");
+        }
+        if width >= 60 {
+            assert!(
+                header.contains("2+ !") || header.contains("2+ Q2"),
+                "at {width} columns the package should keep its range, in full, cut short or by its column: {header:?}"
+            );
+        }
+        if width >= 120 {
+            assert!(
+                header.starts_with(" edh-scout "),
+                "a wide header keeps its name, however long the title: {header:?}"
+            );
+            assert!(
+                header.contains(r#"2+ !"Bones"#),
+                "at {width} columns there's room to start saying what the package is, not just Q2: {header:?}"
+            );
+        }
+        let shortened = header.contains("Q2") || header.contains('…');
+        let gap = header.split(|c| c != ' ').map(str::len).max().unwrap_or(0);
+        if shortened {
+            assert!(gap <= 16, "at {width} columns the title is shortened, yet {gap} columns go unused: {header:?}");
+        }
+        if header.contains("Q2")
+            || header.contains(r#"2+ !"Bonesplitter" or !"Lizard Blades" or !"Grizzly Bears" or !"J…"#)
+        {
+            assert!(
+                !header.contains("Sol Ring"),
+                "at {width} columns the filter every deck passes should go before the package is shortened: {header:?}"
+            );
+        }
+        if header.contains("Q2") {
+            // Named by its column, in the column's colour.
+            let buf = b.screen(width, 20);
+            let x = lines(&buf)[0].chars().collect::<Vec<_>>().windows(2).position(|c| c == ['Q', '2']).unwrap();
+            assert_eq!(
+                buf[(x as u16, 0)].fg,
+                crate::view::counted_color(1),
+                "at {width} columns Q2 in the header should be coloured like its column: {header:?}"
+            );
+        }
+    }
 }
 
 #[test]

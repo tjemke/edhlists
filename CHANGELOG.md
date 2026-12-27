@@ -15,6 +15,10 @@ What changed in each version, newest first. How versions are numbered: see *Vers
   without stored decks this found about 4× the matching decks and twice the commanders
   (`notes/package-search/README.md`). A single-card filter (`name:aetherspark=1`) is searched the
   same way.
+- The header's progress and deck count sit against its right edge and always show; before, a long
+  `-T` pushed them off the screen. Short of room, a long `-T` is cut short (`…`) to fill what's
+  left, or named by its count column (`6+ Q2`, in the column's colour) when a cut would show little
+  more.
 - A search term with no letters or digits to look for in card names (`…`, `name:...`) is an error;
   it used to match every card.
 

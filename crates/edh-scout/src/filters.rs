@@ -793,37 +793,88 @@ pub fn merge_candidates(playing: &[Candidate], suggested: &[ListedCommander], li
 
 /// The filters, as the title says them (EDHREC's counts once, with their range).
 pub fn describe(table: &[TypeFilter], cards: &[CompiledFilter]) -> String {
-    describe_where(table, cards, |_, _| true)
+    join_parts(title_parts(table, cards).iter().map(|p| p.full.as_str()))
 }
 
-/// [`describe`], leaving out the filters that let only one count through (`1 name:"urza's saga"`,
-/// `36 lands`), since every deck shown has that count, and the quiet ones (`=10+q`): what the
-/// header keeps of the title when it runs short of room.
-pub fn describe_main(table: &[TypeFilter], cards: &[CompiledFilter]) -> String {
-    describe_where(table, cards, |exact, quiet| exact.is_none() && !quiet)
+fn join_parts<'s>(parts: impl Iterator<Item = &'s str>) -> String {
+    parts.collect::<Vec<_>>().join(", ")
 }
 
-/// The title for `lead` (the commanders) narrowed by these filters, and a shorter one without the
-/// filters [`describe_main`] leaves out, if there are any.
-pub fn titles(lead: &str, table: &[TypeFilter], cards: &[CompiledFilter]) -> (String, Option<String>) {
-    let with = |filters: String| if filters.is_empty() { lead.to_string() } else { format!("{lead} · {filters}") };
-    let title = with(describe(table, cards));
-    let short = Some(with(describe_main(table, cards))).filter(|short| *short != title);
-    (title, short)
+/// The title for `lead` (the commanders) narrowed by these filters.
+pub fn title(lead: &str, table: &[TypeFilter], cards: &[CompiledFilter]) -> String {
+    heading(lead, " · ", table, cards).full()
 }
 
-/// The filters `keep(exact count, quiet)` keeps, as the title says them.
-fn describe_where(table: &[TypeFilter], cards: &[CompiledFilter], keep: impl Fn(Option<u32>, bool) -> bool) -> String {
-    // An EDHREC count's quietness is kept with its decklist count.
-    let quiet = |t: &TypeFilter| {
-        cards.iter().any(|c| c.filter.quiet && matches!(&c.filter.counted, Counted::Table(x) if x == t))
+/// What the browser's header says the decks are, in pieces it can shorten one at a time: `lead`
+/// (`Alpha One`, `decks with`), then after `joiner` each filter (see [`TitlePart`]).
+pub fn heading(lead: &str, joiner: &str, table: &[TypeFilter], cards: &[CompiledFilter]) -> Heading {
+    Heading { lead: lead.to_string(), joiner: joiner.to_string(), parts: title_parts(table, cards) }
+}
+
+/// The browser header's title: see [`heading`].
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Heading {
+    pub lead: String,
+    pub joiner: String,
+    pub parts: Vec<TitlePart>,
+}
+
+impl Heading {
+    /// Just this, without filters (a local list, the favorites).
+    pub fn plain(lead: impl Into<String>) -> Self {
+        Self { lead: lead.into(), ..Default::default() }
+    }
+
+    /// Every filter in full.
+    pub fn full(&self) -> String {
+        if self.parts.is_empty() {
+            return self.lead.clone();
+        }
+        format!("{}{}{}", self.lead, self.joiner, join_parts(self.parts.iter().map(|p| p.full.as_str())))
+    }
+}
+
+/// One filter as the header names it: in full (`6+ !"Bribery" or !"Acquire"`), or, short of room,
+/// by its count column's header (`6+ Q1`), in the column's colour.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TitlePart {
+    pub full: String,
+    /// The range and the count column's header, if it has a column and that's shorter.
+    pub short: Option<String>,
+    /// Its card filter's index, which picks the column's colour, if it has a column.
+    pub column: Option<usize>,
+    /// Lets only one count through, or asked to be quiet: every deck shown passes it the same
+    /// way, so the header can leave it out.
+    pub exact: bool,
+}
+
+/// `15+ name`, `≤2 name`, `3–5 name`, `36 name`, `any name`.
+fn ranged(min: Option<u32>, max: Option<u32>, name: &str) -> String {
+    range_text(min, max).map_or_else(|| format!("any {name}"), |r| format!("{r} {name}"))
+}
+
+/// The filters as the title says them, EDHREC's counts first. A filter has a column, and so a short
+/// form, unless it's exact or quiet (see [`count_columns`]).
+fn title_parts(table: &[TypeFilter], cards: &[CompiledFilter]) -> Vec<TitlePart> {
+    let part = |full: String, min, max, at: Option<usize>, exact: bool| {
+        let column = at.filter(|_| !exact);
+        let short = column
+            .map(|i| ranged(min, max, &short_label(&cards[i].filter.label, i)))
+            .filter(|short| short.chars().count() < full.chars().count());
+        TitlePart { full, short, column, exact }
     };
-    let table = table.iter().filter(|t| keep(t.exact(), quiet(t))).map(ToString::to_string);
-    let cards = cards
-        .iter()
-        .filter(|c| !matches!(c.filter.counted, Counted::Table(_)) && keep(c.filter.exact(), c.filter.quiet))
-        .map(|c| c.filter.to_string());
-    table.chain(cards).collect::<Vec<_>>().join(", ")
+    let tables = table.iter().map(|t| {
+        // Counted in the decklist too, where its quietness is kept.
+        let at = cards.iter().position(|c| matches!(&c.filter.counted, Counted::Table(x) if x == t));
+        let exact = t.exact().is_some() || at.is_some_and(|i| cards[i].filter.quiet);
+        part(t.to_string(), t.min, t.max, at, exact)
+    });
+    let decklist =
+        cards.iter().enumerate().filter(|(_, c)| !matches!(c.filter.counted, Counted::Table(_))).map(|(i, c)| {
+            let f = &c.filter;
+            part(f.to_string(), f.min, f.max, Some(i), f.exact().is_some() || f.quiet)
+        });
+    tables.chain(decklist).collect()
 }
 
 /// A count column in the deck tables: the card filter it shows (its index in
@@ -1264,7 +1315,8 @@ mod tests {
             vec![1],
             "a quiet filter gets no column"
         );
-        assert_eq!(titles("Alpha", &[], &compiled).1.as_deref(), Some(r#"Alpha · any o:"treasure""#));
+        let main = heading("Alpha", " · ", &[], &compiled).parts.into_iter().filter(|p| !p.exact).collect::<Vec<_>>();
+        assert_eq!(main.iter().map(|p| p.full.as_str()).collect::<Vec<_>>(), [r#"any o:"treasure""#]);
     }
 
     #[test]
@@ -1312,10 +1364,17 @@ mod tests {
         assert_eq!(count(3).count, 30);
         assert!(count(0).passes && count(2).passes, "EDHREC's count picked the deck; the decklist's doesn't filter");
         assert_eq!(describe(&table, &compiled), "10+ planeswalkers, ≤2 artifacts, 36 lands, 1+ equipment");
+        let parts = heading("Alpha", " · ", &table, &compiled).parts;
         assert_eq!(
-            describe_main(&table, &compiled),
-            "10+ planeswalkers, ≤2 artifacts, 1+ equipment",
-            "a short title leaves out the counts every deck shown has"
+            parts.iter().map(|p| (p.full.as_str(), p.short.as_deref(), p.column, p.exact)).collect::<Vec<_>>(),
+            [
+                ("10+ planeswalkers", Some("10+ walkers"), Some(0), false),
+                ("≤2 artifacts", None, Some(2), false),
+                ("36 lands", None, None, true),
+                ("1+ equipment", Some("1+ equip"), Some(1), false),
+            ],
+            "each by its column's header when that's shorter, in its colour; lands=36 has no column to name it by, \
+             and every deck shown has it, so the header can leave it out"
         );
         assert_eq!(
             count_columns(&compiled).iter().map(|c| (c.filter, c.label.as_str())).collect::<Vec<_>>(),

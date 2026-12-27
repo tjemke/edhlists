@@ -183,6 +183,13 @@ The mana goldfish keeps its own list: `crates/edh-goldfish/TODO.md`.
   names or a file, and/or marking cards in a deck's details, rather than a hand-typed `-T`.
   Touches `filters.rs`, `scout.rs` `search`, `main.rs`, the browser. *Medium*.
 
+- [ ] **Let a `-T` be named: `-T '[theft] !"Bribery" or …=5+'`.** A long filter's column is headed
+  `Q1`, `Q2`, …, and since 0.4.2 a header short of room names it that way too (`6+ Q2`), which says
+  nothing about what it is. A name given with the filter would head its column and stand in for it
+  in the header and the details; for a package, an option taking card names or a file (the package
+  item above) could name it after the file. Touches `filters.rs` (`Filter::from_str`, `short_label`;
+  check first that `[` means nothing to the search syntax), `main.rs` (`-T`'s help). *Small.*
+
 - [ ] **Check the per-match fetch rule and package priors on mixed searches.** Measured on
   package-only searches; with another filter too (`-T name:aetherspark=1 -T equipment=10+`) the
   prior covers only the package, so it reads high, and `FetchRule::PerMatch` was never compared
