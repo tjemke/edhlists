@@ -35,7 +35,7 @@ use crate::analysis::{
 use crate::filters::merge_candidates;
 use crate::filters::{CompiledFilter, Matched};
 use crate::package::{Candidate, PackageSeed};
-use crate::plan::{EXPAND_BY, FetchRule, SearchPlan};
+use crate::plan::{EXPAND_BY, FetchRule, Scanned, SearchPlan};
 use crate::rank::Ranked;
 use crate::select::{Ceiling, SelectOptions, select};
 use crate::templates::Templates;
@@ -504,7 +504,7 @@ fn search(
             } else {
                 sel.to_fetch.iter().chain(&sel.more).map(|r| (*r).clone()).collect()
             };
-            let i = plan.add(sel.eligible, sel.cached.len(), rows.len(), prior);
+            let i = plan.add(Scanned { eligible: sel.eligible, stored: sel.cached.len(), queued: rows.len(), prior });
             queues.push((c.slug.clone(), rows));
             if !sel.cached.is_empty() {
                 if !ensure_sources(&c.slug, with_sources) {

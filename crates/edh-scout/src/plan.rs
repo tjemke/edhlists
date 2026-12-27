@@ -40,6 +40,20 @@ pub enum FetchRule {
     PerMatch,
 }
 
+/// A commander's deck table, as the search scanned it.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Scanned {
+    /// Decks that pass the deck table's filters.
+    pub eligible: usize,
+    /// Of those, the ones already in the deck database.
+    pub stored: usize,
+    /// Of those, the ones queued to fetch.
+    pub queued: usize,
+    /// How likely one of its decks is to pass, if that's known before any is judged (see
+    /// [`crate::package`]).
+    pub prior: Option<f64>,
+}
+
 #[derive(Debug, Default)]
 struct Planned {
     eligible: usize,
@@ -85,10 +99,9 @@ impl SearchPlan {
         Self { rule, ..self }
     }
 
-    /// A commander whose table was scanned: `eligible` decks, `stored` of them already in the
-    /// deck database, `queued` to fetch, and how likely one of its decks is to pass, if that's
-    /// known. Returns its index.
-    pub fn add(&mut self, eligible: usize, stored: usize, queued: usize, prior: Option<f64>) -> usize {
+    /// A commander whose table was scanned. Returns its index.
+    pub fn add(&mut self, table: Scanned) -> usize {
+        let Scanned { eligible, stored, queued, prior } = table;
         self.commanders.push(Planned { eligible, prior, taken: stored, queued, ..Default::default() });
         self.commanders.len() - 1
     }
@@ -172,6 +185,11 @@ impl SearchPlan {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A table with no prior.
+    fn scanned(eligible: usize, stored: usize, queued: usize) -> Scanned {
+        Scanned { eligible, stored, queued, prior: None }
+    }
     use crate::select::weighted_order_from;
 
     /// Take `n` picks, judging each picked deck with `passes(commander)`.
@@ -191,7 +209,7 @@ mod tests {
         let tables = [(100, 3, 50), (25, 0, 50), (9, 1, 50)];
         let mut plan = SearchPlan::new(MISS_AFTER, WIDEN_EVERY);
         for (eligible, stored, queued) in tables {
-            plan.add(eligible, stored, queued, None);
+            plan.add(scanned(eligible, stored, queued));
         }
         let picks = run(&mut plan, 30, |_| true);
         let weights: Vec<f64> = tables.iter().map(|t| (t.0 as f64).sqrt()).collect();
@@ -202,7 +220,7 @@ mod tests {
     #[test]
     fn a_commander_whose_decks_fail_gets_fewer_fetches() {
         let mut plan = SearchPlan::new(MISS_AFTER, WIDEN_EVERY);
-        let (failing, passing) = (plan.add(100, 0, 100, None), plan.add(100, 0, 100, None));
+        let (failing, passing) = (plan.add(scanned(100, 0, 100)), plan.add(scanned(100, 0, 100)));
         let picks = run(&mut plan, 40, |i| i == passing);
         let share = |c| picks.iter().filter(|&&i| i == c).count();
         assert!(
@@ -218,10 +236,10 @@ mod tests {
     fn the_search_widens_slowly_while_few_commanders_are_live() {
         let mut plan = SearchPlan::new(MISS_AFTER, WIDEN_EVERY);
         for _ in 0..7 {
-            plan.add(0, 0, 0, None); // no eligible decks
+            plan.add(scanned(0, 0, 0)); // no eligible decks
         }
-        plan.add(50, 0, 50, None);
-        plan.add(50, 0, 50, None);
+        plan.add(scanned(50, 0, 50));
+        plan.add(scanned(50, 0, 50));
         assert!(plan.should_expand(10), "2 of 9 live, fewer than {MIN_LIVE}: scan more");
         assert!(!plan.should_expand(0), "nothing left in reserve");
         plan.expanded();
@@ -230,8 +248,8 @@ mod tests {
         assert!(!plan.should_expand(10));
         run(&mut plan, 1, |_| true);
         assert!(plan.should_expand(10), "{WIDEN_EVERY} decks later, still only 2 live");
-        plan.add(50, 0, 50, None);
-        plan.add(50, 0, 50, None);
+        plan.add(scanned(50, 0, 50));
+        plan.add(scanned(50, 0, 50));
         plan.expanded();
         run(&mut plan, WIDEN_EVERY, |_| true);
         assert!(!plan.should_expand(10), "4 of 11 live is a third: enough");
@@ -240,10 +258,10 @@ mod tests {
     #[test]
     fn a_commander_with_few_eligible_decks_is_a_miss_once_they_all_fail() {
         let mut plan = SearchPlan::new(MISS_AFTER, WIDEN_EVERY);
-        plan.add(2, 0, 2, None);
+        plan.add(scanned(2, 0, 2));
         run(&mut plan, 2, |_| false);
         assert_eq!(plan.live(), 0, "both its decks failed; waiting for a third would keep it live forever");
-        let one = plan.add(1, 1, 0, None);
+        let one = plan.add(scanned(1, 1, 0));
         plan.judge(one, true);
         assert_eq!(plan.live(), 1, "its one deck passed");
     }
@@ -253,7 +271,7 @@ mod tests {
         let fails = |miss_after: usize| {
             let mut plan = SearchPlan::new(miss_after, WIDEN_EVERY);
             for _ in 0..3 {
-                plan.add(50, 0, 50, None);
+                plan.add(scanned(50, 0, 50));
             }
             plan.expanded();
             // Fetch until the search wants to widen; nothing passes.
@@ -274,9 +292,9 @@ mod tests {
         let plan = |widen_every: usize| {
             let mut plan = SearchPlan::new(MISS_AFTER, widen_every);
             for _ in 0..9 {
-                plan.add(0, 0, 0, None); // no eligible decks: every one a miss
+                plan.add(scanned(0, 0, 0)); // no eligible decks: every one a miss
             }
-            plan.add(50, 0, 50, None);
+            plan.add(scanned(50, 0, 50));
             plan
         };
         let mut slow = plan(20);
@@ -295,8 +313,11 @@ mod tests {
     #[test]
     fn a_commanders_prior_stands_in_for_the_overall_rate() {
         let mut plan = SearchPlan::new(MISS_AFTER, WIDEN_EVERY);
-        let (unlikely, likely, unknown) =
-            (plan.add(100, 0, 100, Some(0.02)), plan.add(100, 0, 100, Some(0.6)), plan.add(100, 0, 100, None));
+        let (unlikely, likely, unknown) = (
+            plan.add(Scanned { prior: Some(0.02), ..scanned(100, 0, 100) }),
+            plan.add(Scanned { prior: Some(0.6), ..scanned(100, 0, 100) }),
+            plan.add(scanned(100, 0, 100)),
+        );
         assert!((plan.pass_rate(likely) - 0.6).abs() < 1e-9, "nothing judged yet: the prior alone");
         assert_eq!(plan.next(), Some(likely));
         for _ in 0..10 {
@@ -311,7 +332,10 @@ mod tests {
     fn fetching_per_match_spreads_across_commanders_whatever_their_size() {
         let shares = |rule: FetchRule| {
             let mut plan = SearchPlan::new(MISS_AFTER, WIDEN_EVERY).with_rule(rule);
-            let (big, small) = (plan.add(400, 0, 400, Some(0.5)), plan.add(25, 0, 25, Some(0.5)));
+            let (big, small) = (
+                plan.add(Scanned { prior: Some(0.5), ..scanned(400, 0, 400) }),
+                plan.add(Scanned { prior: Some(0.5), ..scanned(25, 0, 25) }),
+            );
             let picks = run(&mut plan, 20, |_| true);
             let share = |c| picks.iter().filter(|&&i| i == c).count();
             (share(big), share(small))
@@ -325,7 +349,10 @@ mod tests {
     #[test]
     fn fetching_per_match_digs_into_the_commander_whose_decks_pass() {
         let mut plan = SearchPlan::new(MISS_AFTER, WIDEN_EVERY).with_rule(FetchRule::PerMatch);
-        let (home, other) = (plan.add(100, 0, 100, Some(0.3)), plan.add(100, 0, 100, Some(0.05)));
+        let (home, other) = (
+            plan.add(Scanned { prior: Some(0.3), ..scanned(100, 0, 100) }),
+            plan.add(Scanned { prior: Some(0.05), ..scanned(100, 0, 100) }),
+        );
         let picks = run(&mut plan, 30, |i| i == home);
         let share = |c| picks.iter().filter(|&&i| i == c).count();
         assert!(share(home) >= 23, "only one has matching decks: {} vs {}", share(home), share(other));
@@ -336,7 +363,7 @@ mod tests {
     fn a_search_with_nothing_left_to_fetch_widens_at_once() {
         let mut plan = SearchPlan::new(MISS_AFTER, WIDEN_EVERY);
         for _ in 0..5 {
-            plan.add(20, 20, 0, None); // all stored already, and passing
+            plan.add(scanned(20, 20, 0)); // all stored already, and passing
         }
         for i in 0..5 {
             plan.judge(i, true);
