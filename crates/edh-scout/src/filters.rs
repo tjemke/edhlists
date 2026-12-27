@@ -393,9 +393,9 @@ impl CardFilter {
             }
         };
         let hits: Vec<usize> = matching.iter().enumerate().filter(|(_, m)| **m).map(|(i, _)| i).collect();
-        let named = matches!(&self.counted, Counted::Query(q) if q.names_only());
-        let package = (named && (2..=PACKAGE_MAX).contains(&hits.len())).then_some(hits);
-        Ok(CompiledFilter { filter: self, matching, package })
+        let names_only = matches!(&self.counted, Counted::Query(q) if q.names_only());
+        let name_list = (names_only && (2..=PACKAGE_MAX).contains(&hits.len())).then_some(hits);
+        Ok(CompiledFilter { filter: self, matching, name_list })
     }
 
     /// Words an EDHREC theme built around this might be named after.
@@ -596,8 +596,9 @@ pub struct CompiledFilter {
     /// Per [`CardDb`] position: does that card count?
     matching: Vec<bool>,
     /// The positions of the cards it names, if it's only a list of 2 to [`PACKAGE_MAX`] card names
-    /// (`!"Bribery" or !"Acquire"`): a deck's line then says which it has and which it lacks.
-    package: Option<Vec<usize>>,
+    /// (`!"Bribery" or !"Acquire"`): a deck's line then says which it has and which it lacks. Not
+    /// the same as [`CompiledFilter::package`], which any filter matching a few cards is.
+    name_list: Option<Vec<usize>>,
 }
 
 impl CompiledFilter {
@@ -618,9 +619,9 @@ impl CompiledFilter {
                 present.insert(i);
             }
         }
-        if let Some(package) = &self.package {
-            m.of = Some(package.len() as u32);
-            m.lacks = package.iter().filter(|i| !present.contains(*i)).map(|&i| cards.cards[i].name.clone()).collect();
+        if let Some(listed) = &self.name_list {
+            m.of = Some(listed.len() as u32);
+            m.lacks = listed.iter().filter(|i| !present.contains(*i)).map(|&i| cards.cards[i].name.clone()).collect();
         }
         m.passes = f.passes(m.count);
         m
