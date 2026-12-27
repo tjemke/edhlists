@@ -270,6 +270,9 @@ The mana goldfish keeps its own list: `crates/edh-goldfish/TODO.md`.
 
 ## Considered, probably not
 
+- Scryfall's `\smr` (a repeated mana symbol, `{G}{G}`) in `edh-query`'s `/regex/`: it needs a
+  backreference, which the `regex` crate doesn't have, so it's an error. No Spellbook template uses
+  it; `fancy-regex` could read it, at the cost of a second regex engine for one shorthand.
 - `check` on a Moxfield or Archidekt link. Both have JSON APIs, but the deck database is keyed by
   EDHREC's urlhash and its `source` column holds EDHREC's deck object, so those decks would need
   ids and a reader of their own (`edh-store`, `edh-data/src/edhrec.rs`), and two more hosts to pace

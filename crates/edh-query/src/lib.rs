@@ -38,9 +38,10 @@
 //! a printing outside Alpha", true of nearly everything; "never printed in Alpha" is `-in:lea`
 //! ([`Query::resolve_sets`]).
 //!
-//! Text values take `"quotes"` for phrases and `/slashes/` for (case-insensitive) regular
-//! expressions. Terms side by side must all match; `or` between them, `-` in front to negate,
-//! `( )` to group.
+//! Text values take `"quotes"` for phrases and `/slashes/` for regular expressions, read as
+//! Scryfall reads them: case-insensitive, `^` and `$` at each line, `{T}` the symbol, and its
+//! shorthands (`\sm` any mana symbol, `\sc` a coloured one, `\spt` X/X, …; not `\smr`). Terms side
+//! by side must all match; `or` between them, `-` in front to negate, `( )` to group.
 //!
 //! Anything else is an error, never silently ignored. The other keys about printings (`a:`, `ft:`,
 //! `frame:`, `cn:`, `is:foil`, `atag:`, ...) say so: a decklist names cards, not which printing of
@@ -1169,7 +1170,9 @@ impl Term {
             }
             Term::Type(text) => text.is_match(&card.type_line.to_lowercase()),
             Term::Oracle { text, full } => card.oracle.iter().enumerate().any(|(i, o)| {
-                let mut hay = if *full { o.to_lowercase() } else { strip_reminder(&o.to_lowercase()) };
+                // Without the reminder text, nor the space before it: Scryfall's `/^cycling {b}$/`
+                // is Barren Moor's "Cycling {B} ({B}, Discard this card: …)".
+                let mut hay = if *full { o.to_lowercase() } else { trim_line_ends(&strip_reminder(&o.to_lowercase())) };
                 if text.mentions_self() {
                     for n in self_names(card, i) {
                         hay = hay.replace(&n, "~");
@@ -1462,8 +1465,61 @@ impl Parser {
     }
 }
 
+/// `text` without spaces at the end of a line.
+fn trim_line_ends(text: &str) -> String {
+    text.split('\n').map(str::trim_end).collect::<Vec<_>>().join("\n")
+}
+
+/// A `/regex/` read as Scryfall reads one (<https://scryfall.com/docs/regular-expressions>):
+/// case-insensitive, `^` and `$` at each line of the text, `{T}` a symbol rather than a
+/// repetition, and its shorthands for symbols ([`scryfall_regex`]).
 fn regex(pattern: &str) -> Result<Regex> {
-    Regex::new(&format!("(?i){pattern}")).map_err(|e| anyhow!("bad /regex/: {e}"))
+    Regex::new(&format!("(?im){}", scryfall_regex(pattern)?)).map_err(|e| anyhow!("bad /regex/: {e}"))
+}
+
+/// Scryfall's regex dialect in the `regex` crate's: its shorthands written out (`\sm` any mana
+/// symbol, `\sc` a coloured one, `\ss` any symbol, `\smh` hybrid, `\smp` Phyrexian, `\spt` X/X,
+/// `\spp` +X/+X, `\smm` -X/-X), and a `{` that doesn't start a repetition (`{2}`, `{2,}`,
+/// `{2,3}`) taken as itself, so `o:/^{T}:/` finds tap abilities. The text it is matched against
+/// is lowercased.
+fn scryfall_regex(pattern: &str) -> Result<String> {
+    const SHORTHANDS: [(&str, &str); 8] = [
+        ("smh", r"\{(?:[wubrgc2]/[wubrg])(?:/p)?\}"),
+        ("smp", r"\{(?:p|[wubrgc]/p|[wubrg]/[wubrg]/p)\}"),
+        ("smm", r"-(?:\d+|x|\*)/-(?:\d+|x|\*)"),
+        ("spt", r"(?:\d+|x|\*)/(?:\d+|x|\*)"),
+        ("spp", r"\+(?:\d+|x|\*)/\+(?:\d+|x|\*)"),
+        ("sm", r"\{(?:\d+|[wubrgcsxyz]|[wubrgc2]/[wubrgp](?:/p)?|h[wubrg]|p|½|∞)\}"),
+        ("sc", r"\{(?:[wubrg]|[wubrgc2]/[wubrg](?:/p)?|[wubrg]/p|h[wubrg])\}"),
+        ("ss", r"\{[^}]+\}"),
+    ];
+    let repetition = cached_regex(r"^\{\d+(,\d*)?\}");
+    let mut out = String::with_capacity(pattern.len());
+    let mut rest = pattern;
+    while let Some(c) = rest.chars().next() {
+        if c == '\\' {
+            let after = &rest[1..];
+            if after.starts_with("smr") {
+                bail!("bad /regex/: \\smr (a repeated mana symbol) isn't supported");
+            }
+            if let Some((name, expansion)) = SHORTHANDS.iter().find(|(name, _)| after.starts_with(name)) {
+                out.push_str(&format!("(?:{expansion})"));
+                rest = &after[name.len()..];
+                continue;
+            }
+            // Any other escape is kept whole, so `\{` stays one.
+            let next = after.chars().next().map_or(0, char::len_utf8);
+            out.push_str(&rest[..1 + next]);
+            rest = &after[next..];
+        } else if c == '{' && !repetition.is_match(rest) {
+            out.push_str(r"\{");
+            rest = &rest[1..];
+        } else {
+            out.push(c);
+            rest = &rest[c.len_utf8()..];
+        }
+    }
+    Ok(out)
 }
 
 fn text(val: Val) -> Result<Text> {
@@ -1988,6 +2044,35 @@ mod tests {
         assert_eq!(hits(r"o:/create (a|x) .*goblin/"), vec!["Krenko, Mob Boss"]);
         assert_eq!(hits("t:/^artifact —/"), vec!["Bonesplitter"]);
         assert_eq!(hits(r"o:/equip \{1\}/"), vec!["Bonesplitter"]);
+    }
+
+    #[test]
+    fn regexes_read_lines_symbols_and_shorthands_as_scryfall_does() {
+        let matches = |q: &str, oracle: &str| Query::parse(q).unwrap().matches(&card("X", "Artifact", oracle));
+        let rock = "Flying\n{T}: Add {C}{C}.";
+        assert!(matches("o:/^{T}: add/", rock), "^ should match at the start of every line, and {{T}} be the symbol");
+        assert!(matches(r"o:/\{C\}\.$/", "{T}: Add {C}.\nFlying"), "$ should match at the end of every line");
+        assert!(!matches("o:/^add/", rock), "^ should still only match at a line's start");
+        assert!(matches("o:/a{2}h/", "Aaah!"), "a {{2}} after an atom is still a repetition");
+        assert!(matches(r"o:/^cycling \sc$/", "Flying\nCycling {B}"), r"\sc should be a coloured mana symbol");
+        assert!(
+            matches(r"o:/^cycling \{b\}$/", "Cycling {B} ({B}, Discard this card: Draw a card.)"),
+            "$ should match where the reminder text was cut, as it does on Scryfall"
+        );
+        assert!(!matches(r"o:/^cycling \sc$/", "Cycling {2}"), r"\sc should not match generic mana");
+        assert!(matches(r"o:/add \sm\sm/", rock), r"\sm should be any mana symbol");
+        assert!(matches(r"o:/\ss: add/", rock), r"\ss should be any symbol");
+        assert!(matches(r"o:/\smh/", "{W/U}: Scry 1."), r"\smh should be a hybrid symbol");
+        assert!(!matches(r"o:/\smh/", "{W/P}: Scry 1."), r"\smh should leave out monocoloured Phyrexian mana");
+        assert!(matches(r"o:/\smp/", "{W/P}: Scry 1."), r"\smp should be a Phyrexian symbol");
+        assert!(matches(r"o:/gets \spp/", "Target creature gets +2/+2."), r"\spp should be +X/+X");
+        assert!(matches(r"o:/gets \smm/", "Target creature gets -X/-X."), r"\smm should be -X/-X");
+        assert!(matches(r"o:/a \spt/", "Create a 1/1 Soldier."), r"\spt should be X/X");
+        assert!(
+            matches(r"o:/deal\s+combat/", "deal combat damage"),
+            r"\s not followed by a shorthand should be whitespace"
+        );
+        assert!(Query::parse(r"o:/\smr/").is_err(), r"\smr can't be read without backreferences, and should say so");
     }
 
     #[test]

@@ -24,6 +24,10 @@ What changed in each version, newest first. How versions are numbered: see *Vers
 - A `-T` that is only a list of card names (`!"Bribery" or !"Acquire"`) says in a deck's details and
   the report how many of them the deck has (`2 of 10`) and which it lacks, instead of the query,
   whose names it repeated.
+- A `/regex/` in a search (`-T`) is read as Scryfall reads it: `^` and `$` at each line of the rules
+  text (and where reminder text was cut), `{T}` the symbol, and its shorthands (`\sm` any mana
+  symbol, `\sc` a coloured one, `\ss`, `\smh`, `\smp`, `\spt`, `\spp`, `\smm`). `\sc` used to mean
+  a space and a `c`; `\smr` is an error.
 
 ## 0.4.1
 
