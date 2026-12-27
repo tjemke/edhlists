@@ -246,7 +246,8 @@ impl<'a> Browser<'a> {
         let heading = filters::heading("Alpha One", " · ", &types, &counts);
         let title = heading.full();
         let mut pool =
-            Pool::new(&world.cards, &world.combos, HashMap::new(), PoolStats::default()).with_filters(counts.clone());
+            Pool::new(&world.cards, &world.combos, &edh_data::tags::NO_TAGS, HashMap::new(), PoolStats::default())
+                .with_filters(counts.clone());
         if stored {
             let store = world.store();
             let favorites = store.db().favorites().unwrap();

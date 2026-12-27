@@ -22,7 +22,7 @@ use edh_data::deck::{Bracket, Deck};
 use edh_data::edhrec::{self, CommanderPage, EdhrecCombo, ListedCommander, TableRow};
 use edh_data::http::{HostBlocked, Http, OfflineMiss};
 use edh_data::progress::Progress;
-use edh_data::tags::{NO_TAGS, Tags};
+use edh_data::tags::Tags;
 use edh_data::text::commander_slug;
 use edh_store::{DeckStore, StoredScore};
 use indicatif::{ProgressBar, ProgressDrawTarget, ProgressStyle};
@@ -819,11 +819,20 @@ pub struct Pool<'a> {
 }
 
 impl<'a> Pool<'a> {
-    pub fn new(cards: &'a CardDb, combos: &'a ComboDb, salt: HashMap<String, f64>, stats: PoolStats) -> Self {
+    /// A pool scoring decks against these databases; Scryfall Tagger's `tags` serve the combos'
+    /// generic pieces that search by them (`otag:`), and [`NO_TAGS`](edh_data::tags::NO_TAGS) leaves
+    /// those pieces unchecked.
+    pub fn new(
+        cards: &'a CardDb,
+        combos: &'a ComboDb,
+        tags: &'a Tags,
+        salt: HashMap<String, f64>,
+        stats: PoolStats,
+    ) -> Self {
         let scorer = Scorer {
             cards,
             combos,
-            templates: Templates::new(cards, combos, &NO_TAGS),
+            templates: Templates::new(cards, combos, tags),
             salt,
             commanders: RwLock::default(),
             filters: Vec::new(),
@@ -842,14 +851,6 @@ impl<'a> Pool<'a> {
     /// Only keep decks that pass every one of these card filters (set before adding decks).
     pub fn with_filters(mut self, filters: Vec<CompiledFilter>) -> Self {
         self.scorer_mut().filters = filters;
-        self
-    }
-
-    /// Read Scryfall Tagger's `tags` when a combo's generic piece searches by them (`otag:`);
-    /// without them, such a piece isn't checked (set before scoring).
-    pub fn with_tags(mut self, tags: &'a Tags) -> Self {
-        let scorer = self.scorer_mut();
-        scorer.templates = Templates::new(scorer.cards, scorer.combos, tags);
         self
     }
 
@@ -1289,6 +1290,7 @@ mod tests {
     use super::*;
     use edh_data::cards::Card;
     use edh_data::edhrec::CardStat;
+    use edh_data::tags::NO_TAGS;
 
     fn creature(name: &str) -> Card {
         Card {
@@ -1303,7 +1305,7 @@ mod tests {
     fn decks_are_scored_against_their_own_commander() {
         let cards = CardDb::new(vec![creature("Alpha One"), creature("Beta Two"), creature("Signature Card")]);
         let combos = ComboDb::empty();
-        let mut pool = Pool::new(&cards, &combos, HashMap::new(), PoolStats::default());
+        let mut pool = Pool::new(&cards, &combos, &NO_TAGS, HashMap::new(), PoolStats::default());
         let page = |syn: f64| CommanderSources {
             page: Some(CommanderPage {
                 cards: HashMap::from([("Signature Card".to_string(), CardStat { synergy: syn, ..Default::default() })]),
@@ -1338,7 +1340,7 @@ mod tests {
             ..Default::default()
         };
         let pool = |system: System, synergy: Option<f64>| {
-            let mut p = Pool::new(&cards, &combos, HashMap::new(), PoolStats::default())
+            let mut p = Pool::new(&cards, &combos, &NO_TAGS, HashMap::new(), PoolStats::default())
                 .with_system(system)
                 .with_store(store.clone());
             if let Some(syn) = synergy {
@@ -1408,7 +1410,8 @@ mod tests {
         // EDHREC's average deck runs basics only.
         let sources = || CommanderSources { average_deck: Some(vec![("Forest".into(), 36)]), ..Default::default() };
         let score = || {
-            let mut p = Pool::new(&cards, &combos, HashMap::new(), PoolStats::default()).with_store(store.clone());
+            let mut p =
+                Pool::new(&cards, &combos, &NO_TAGS, HashMap::new(), PoolStats::default()).with_store(store.clone());
             p.add_commander("alpha-one", sources());
             p.add(duals.clone());
             (p.decks[0].score, p.lands_for(&duals))
@@ -1485,7 +1488,7 @@ mod tests {
             ..Default::default()
         };
         let lands_for = |lands: LandChoice, precons: Option<&PreconDb>| {
-            let mut p = Pool::new(&cards, &combos, HashMap::new(), PoolStats::default())
+            let mut p = Pool::new(&cards, &combos, &NO_TAGS, HashMap::new(), PoolStats::default())
                 .with_store(store.clone())
                 .with_lands(lands, precons);
             p.add_commander("alpha-one", sources(lands));
@@ -1497,7 +1500,7 @@ mod tests {
         assert_eq!(lands_for(LandChoice::Precon, Some(&precons)), Some(LandSource::Precons(1)));
         assert_eq!(lands_for(LandChoice::Precon, None), None, "precons without their database: no Power*");
         let per = |lands, precons| {
-            let mut p = Pool::new(&cards, &combos, HashMap::new(), PoolStats::default())
+            let mut p = Pool::new(&cards, &combos, &NO_TAGS, HashMap::new(), PoolStats::default())
                 .with_store(store.clone())
                 .with_lands(lands, precons);
             p.add_commander("alpha-one", sources(lands));
@@ -1521,7 +1524,7 @@ mod tests {
     fn power_star_is_unknown_without_an_average_to_go_by() {
         let cards = CardDb::new(vec![creature("Alpha One"), creature("Grizzly Bears")]);
         let combos = ComboDb::empty();
-        let mut p = Pool::new(&cards, &combos, HashMap::new(), PoolStats::default());
+        let mut p = Pool::new(&cards, &combos, &NO_TAGS, HashMap::new(), PoolStats::default());
         p.add_commander("alpha-one", CommanderSources::default());
         p.add(Deck {
             id: "abc".into(),
@@ -1564,7 +1567,8 @@ mod tests {
             saved_under: None,
         };
         store.db().put_scores(&[("d1", old(5.0)), ("d3", old(7.0))]).unwrap();
-        let pool = || Pool::new(&cards, &combos, HashMap::new(), PoolStats::default()).with_store(store.clone());
+        let pool =
+            || Pool::new(&cards, &combos, &NO_TAGS, HashMap::new(), PoolStats::default()).with_store(store.clone());
         let mut p = pool();
         let rest = p.add_stored(decks(4), Some(Duration::ZERO), &by_power);
         assert!(p.decks.is_empty());
@@ -1585,7 +1589,8 @@ mod tests {
     fn a_feed_scores_the_backlog_then_the_fetched_decks() {
         let cards = CardDb::new(vec![creature("Alpha One"), creature("Grizzly Bears")]);
         let combos = ComboDb::empty();
-        let mut pool = Pool::new(&cards, &combos, HashMap::new(), PoolStats { scoring: 3, ..Default::default() });
+        let mut pool =
+            Pool::new(&cards, &combos, &NO_TAGS, HashMap::new(), PoolStats { scoring: 3, ..Default::default() });
         let (tx, rx) = mpsc::channel();
         let fetcher = Fetcher { rx, cancel: Arc::new(AtomicBool::new(false)), outcomes: mpsc::channel().0 };
         let mut fetched = decks(5).split_off(3);
@@ -1615,7 +1620,8 @@ mod tests {
             crate::filters::Filter::Cards(c) => c.compile(&cards, None).unwrap(),
             _ => unreachable!(),
         };
-        let mut pool = Pool::new(&cards, &combos, HashMap::new(), PoolStats::default()).with_filters(vec![filter]);
+        let mut pool =
+            Pool::new(&cards, &combos, &NO_TAGS, HashMap::new(), PoolStats::default()).with_filters(vec![filter]);
         let deck = |card: &str| Deck {
             commanders: vec!["Alpha One".into()],
             cards: [(card.to_string(), 1)].into(),
@@ -1641,7 +1647,8 @@ mod tests {
             crate::filters::Filter::Cards(c) => c.compile(&cards, None).unwrap(),
             _ => unreachable!(),
         };
-        let mut pool = Pool::new(&cards, &combos, HashMap::new(), PoolStats::default()).with_filters(vec![filter]);
+        let mut pool =
+            Pool::new(&cards, &combos, &NO_TAGS, HashMap::new(), PoolStats::default()).with_filters(vec![filter]);
         let deck = |id: &str, card: &str| Deck {
             id: id.into(),
             commanders: vec!["Alpha One".into()],
@@ -1674,7 +1681,7 @@ mod tests {
         let cards = CardDb::new(vec![creature("Alpha One"), creature("Grizzly Bears")]);
         let combos = ComboDb::empty();
         let pool = |store: Option<&DeckStore>| {
-            let p = Pool::new(&cards, &combos, HashMap::new(), PoolStats::default());
+            let p = Pool::new(&cards, &combos, &NO_TAGS, HashMap::new(), PoolStats::default());
             let mut p = match store {
                 Some(s) => p.with_store(s.clone()).with_favorites(s.db().favorites().unwrap()),
                 None => p,
@@ -1722,8 +1729,13 @@ mod tests {
             seen,
             vec!["table alpha-one 2", "data alpha-one", "d0", "d1", "table beta-two 1", "data beta-two", "d2", "done"]
         );
-        let mut pool =
-            Pool::new(&cards, &combos, HashMap::new(), PoolStats { commanders_total: 2, ..Default::default() });
+        let mut pool = Pool::new(
+            &cards,
+            &combos,
+            &NO_TAGS,
+            HashMap::new(),
+            PoolStats { commanders_total: 2, ..Default::default() },
+        );
         let fetcher = Fetcher::spawn_stored(
             Arc::new(Http::new(dir.path().join("http"), true)),
             store,
@@ -1782,8 +1794,13 @@ mod tests {
     fn search_events_update_stats() {
         let cards = CardDb::new(vec![]);
         let combos = ComboDb::empty();
-        let mut pool =
-            Pool::new(&cards, &combos, HashMap::new(), PoolStats { commanders_total: 2, ..Default::default() });
+        let mut pool = Pool::new(
+            &cards,
+            &combos,
+            &NO_TAGS,
+            HashMap::new(),
+            PoolStats { commanders_total: 2, ..Default::default() },
+        );
         assert!(pool.stats.scanning());
         pool.apply(FeedEvent::Fetch(FetchEvent::Table { slug: "a".into(), listed: 100, eligible: 10 }));
         pool.apply(FeedEvent::Fetch(FetchEvent::Table { slug: "b".into(), listed: 50, eligible: 5 }));

@@ -641,8 +641,7 @@ fn start_single<'a>(
     if keep_fetching {
         stats.queued = to_fetch.len() + more.len();
     }
-    let mut pool = Pool::new(cards, combos, salt, stats)
-        .with_tags(tagger)
+    let mut pool = Pool::new(cards, combos, tagger, salt, stats)
         .with_system(target.system)
         .with_filters(card_filters)
         .with_store(store.clone())
@@ -828,8 +827,7 @@ fn start_search<'a>(
         target.describe()
     ));
     let stats = PoolStats { commanders_total: scan, ..Default::default() };
-    let pool = Pool::new(cards, combos, salt, stats)
-        .with_tags(tagger)
+    let pool = Pool::new(cards, combos, tagger, salt, stats)
         .with_system(target.system)
         .with_filters(card_filters)
         .with_store(store.clone())
@@ -900,8 +898,7 @@ fn run_favorites(http: &Arc<Http>, paths: &Paths, config: &Config, args: Favorit
     let salt = load_salt(http);
     let stats = PoolStats { commanders_total: groups.len(), ..Default::default() };
     let tagger = Tags::at(paths.scryfall_tags_raw());
-    let pool = Pool::new(&cards, &combos, salt, stats)
-        .with_tags(&tagger)
+    let pool = Pool::new(&cards, &combos, &tagger, salt, stats)
         .with_system(target.system)
         .with_store(store.clone())
         .with_lands(lands.choice, lands.precons.as_ref())
@@ -1115,8 +1112,7 @@ fn run_check(http: &Http, paths: &Paths, config: &Config, args: CheckArgs) -> Re
     let title = format!("{} ({})", deck.id, deck.commanders.join(" + "));
     status.step("loading EDHREC's salt scores");
     let lands = lands_from(&args.lands, &config.search, paths, &status);
-    let mut pool = Pool::new(&cards, &combos, load_salt(http), PoolStats::default())
-        .with_tags(&tagger)
+    let mut pool = Pool::new(&cards, &combos, &tagger, load_salt(http), PoolStats::default())
         .with_system(target.system)
         .with_lands(lands.choice, lands.precons.as_ref());
     if let Some(store) = &store {
