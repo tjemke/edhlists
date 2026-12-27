@@ -581,13 +581,11 @@ fn compile_filters(
     tagger: &Tags,
     progress: &dyn Progress,
 ) -> Result<Vec<CompiledFilter>> {
-    let tags = if filters.iter().any(CardFilter::needs_tags) {
+    if filters.iter().any(CardFilter::needs_tags) {
         progress.step("reading Scryfall Tagger's tags");
-        Some(tagger.index()?)
-    } else {
-        None
-    };
-    filters.into_iter().map(|f| f.compile(cards, tags)).collect::<Result<_>>().context("-T")
+        tagger.index()?;
+    }
+    filters.into_iter().map(|f| f.compile(cards, tagger)).collect::<Result<_>>().context("-T")
 }
 
 /// One commander (optionally narrowed by `-T` filters): its table and stored decks now, the

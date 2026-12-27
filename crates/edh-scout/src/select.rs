@@ -490,7 +490,7 @@ mod tests {
             card("Llanowar Elves", "Creature — Elf Druid", 2),
         ]);
         let prior = match "equipment=10+".parse::<crate::filters::Filter>().unwrap() {
-            crate::filters::Filter::Cards(c) => c.compile(&db, None).unwrap().prior(&db).unwrap(),
+            crate::filters::Filter::Cards(c) => c.compile(&db, &edh_data::tags::NO_TAGS).unwrap().prior(&db).unwrap(),
             _ => unreachable!(),
         };
         // 99 cards each: artifacts vs instants, creatures fixed.

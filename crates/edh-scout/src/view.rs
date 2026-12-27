@@ -932,7 +932,7 @@ mod tests {
         let cards = CardDb::new(names.iter().chain(&["Island"]).map(|n| card(n)).collect());
         let query = names.map(|n| format!("!\"{n}\"")).join(" or ");
         let filter = match format!("{query}=3+").parse::<crate::filters::Filter>().unwrap() {
-            crate::filters::Filter::Cards(c) => c.compile(&cards, None).unwrap(),
+            crate::filters::Filter::Cards(c) => c.compile(&cards, &edh_data::tags::NO_TAGS).unwrap(),
             _ => unreachable!(),
         };
         for has in [&names[..0], &names[..2], &names[..]] {

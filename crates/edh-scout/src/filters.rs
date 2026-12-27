@@ -28,7 +28,7 @@ use edh_data::cards::{Card, CardDb};
 use edh_data::deck::Deck;
 use edh_data::edhrec::{ListedCommander, TableRow, Theme};
 use edh_data::flags::EnumSet;
-use edh_data::tags::TagIndex;
+use edh_data::tags::Tags;
 use edh_data::text::{slugify, strip_reminder};
 use edh_data::types::CardType;
 use edh_query::Query;
@@ -345,21 +345,13 @@ impl CardFilter {
 
     /// Check every card in the database once. An `otag:` needs Scryfall Tagger's tag tree; a
     /// filter that matches no card at all is an error (usually a typo).
-    pub fn compile(mut self, cards: &CardDb, tags: Option<&TagIndex>) -> Result<CompiledFilter> {
+    pub fn compile(mut self, cards: &CardDb, tags: &Tags) -> Result<CompiledFilter> {
         let scan = |q: &Query| cards.cards.iter().map(|c| q.matches(c)).collect::<Vec<bool>>();
         let matching = match &mut self.counted {
             Counted::Role(role) => cards.cards.iter().map(|c| roles(c).contains(role)).collect(),
             Counted::Table(t) => cards.cards.iter().map(|c| t.field.holds(c)).collect(),
             Counted::Query(q) => {
-                if q.needs_tags() {
-                    let tags = tags.ok_or_else(|| {
-                        anyhow!("otag: needs Scryfall Tagger's tag file; run `edh-scout sync --cards` once")
-                    })?;
-                    q.resolve_tags(tags)?;
-                }
-                if q.needs_sets() {
-                    q.resolve_sets(&cards.sets)?;
-                }
+                q.resolve(cards, tags)?;
                 let mut matching = scan(q);
                 if !matching.contains(&true) {
                     for alt in std::mem::take(&mut self.alternatives) {
@@ -1015,6 +1007,7 @@ pub fn card_themes(filters: &[CompiledFilter], known: &[Theme]) -> Vec<String> {
 mod tests {
     use super::*;
     use edh_data::cards::Card;
+    use edh_data::tags::NO_TAGS;
 
     fn row(creature: u32, instant: u32, sorcery: u32, planeswalker: u32) -> TableRow {
         TableRow { creature, instant, sorcery, planeswalker, land: 36, ..Default::default() }
@@ -1139,7 +1132,7 @@ mod tests {
             ("Not A Card", 1),
             ("History of Benalia", 1),
         ]);
-        let count = |s: &str| cards_filter(s).compile(&db, None).unwrap().count(&d, &db);
+        let count = |s: &str| cards_filter(s).compile(&db, &NO_TAGS).unwrap().count(&d, &db);
         let eq = count("equipment=2+");
         assert_eq!(eq.count, 2);
         assert_eq!(eq.cards, vec![("Bonesplitter".to_string(), 1), ("Lizard Blades".to_string(), 1)]);
@@ -1155,7 +1148,7 @@ mod tests {
     #[test]
     fn filters_that_match_no_card_are_errors() {
         let db = db();
-        let err = |s: &str| cards_filter(s).compile(&db, None).unwrap_err().to_string();
+        let err = |s: &str| cards_filter(s).compile(&db, &NO_TAGS).unwrap_err().to_string();
         assert!(err("equipmnet=10+").contains("name:equipmnet"));
         assert!(err("mv=3").contains("matches no card"));
         assert!(err("o:dragon=2+").contains("after the last '='"));
@@ -1182,7 +1175,7 @@ mod tests {
             ranked(card("Counterspell", "Instant", ""), 3),
             ranked(card("Brainstorm", "Instant", ""), 4),
         ]);
-        let prior = |s: &str| cards_filter(s).compile(&db, None).unwrap().prior(&db);
+        let prior = |s: &str| cards_filter(s).compile(&db, &NO_TAGS).unwrap().prior(&db);
         let eq = prior("equipment=10+").unwrap();
         // Equipment can only be counted as artifacts or creatures.
         assert_eq!(eq.possible, [true, false, false, true, false, false, false, false]);
@@ -1212,7 +1205,7 @@ mod tests {
             card("Ethereal Armor", "Enchantment — Aura", ""),
         ]);
         let compile = |s: &[&str]| -> Vec<CompiledFilter> {
-            s.iter().map(|x| cards_filter(x).compile(&db, None).unwrap()).collect()
+            s.iter().map(|x| cards_filter(x).compile(&db, &NO_TAGS).unwrap()).collect()
         };
         let names = |f: &[CompiledFilter], limit| {
             mentioning_commanders(&mention_texts(f), &db, limit).into_iter().map(|c| c.slug).collect::<Vec<_>>()
@@ -1227,7 +1220,7 @@ mod tests {
     #[test]
     fn a_filter_for_a_few_cards_is_a_package() {
         let db = db();
-        let package = |s: &str| cards_filter(s).compile(&db, None).unwrap().package(&db);
+        let package = |s: &str| cards_filter(s).compile(&db, &NO_TAGS).unwrap().package(&db);
         let pkg =
             |cards: &[&str], min: u32| Some(Package { cards: cards.iter().map(|c| c.to_string()).collect(), min });
         assert_eq!(package("name:bonesplitter=1"), pkg(&["Bonesplitter"], 1));
@@ -1243,7 +1236,7 @@ mod tests {
         let many: Vec<Card> =
             (0..=PACKAGE_MAX).map(|i| card(&format!("Sword {i}"), "Artifact — Equipment", "")).collect();
         let db = CardDb::new(many);
-        let f = cards_filter("equipment=3+").compile(&db, None).unwrap();
+        let f = cards_filter("equipment=3+").compile(&db, &NO_TAGS).unwrap();
         assert_eq!(f.package(&db), None, "{} cards: too many pages to load", PACKAGE_MAX + 1);
     }
 
@@ -1327,8 +1320,10 @@ mod tests {
         assert!(err.contains("needs a range"), "a lone q should ask for a range: {err}");
 
         let db = db();
-        let compiled: Vec<CompiledFilter> =
-            ["equipment=1+q", "o:\"treasure\""].iter().map(|x| cards_filter(x).compile(&db, None).unwrap()).collect();
+        let compiled: Vec<CompiledFilter> = ["equipment=1+q", "o:\"treasure\""]
+            .iter()
+            .map(|x| cards_filter(x).compile(&db, &NO_TAGS).unwrap())
+            .collect();
         assert_eq!(
             count_columns(&compiled).iter().map(|c| c.filter).collect::<Vec<_>>(),
             vec![1],
@@ -1353,7 +1348,7 @@ mod tests {
         let db = db();
         let compiled: Vec<CompiledFilter> = ["sagas=0", "equipment=2+", "goblin=..0", "o:\"treasure\""]
             .iter()
-            .map(|x| cards_filter(x).compile(&db, None).unwrap())
+            .map(|x| cards_filter(x).compile(&db, &NO_TAGS).unwrap())
             .collect();
         let cols = count_columns(&compiled);
         assert_eq!(
@@ -1371,7 +1366,7 @@ mod tests {
             .collect();
         let (table, cards) = split(parsed);
         assert_eq!(table.len(), 3, "the deck table still filters on EDHREC's counts");
-        let compiled: Vec<CompiledFilter> = cards.into_iter().map(|f| f.compile(&db, None).unwrap()).collect();
+        let compiled: Vec<CompiledFilter> = cards.into_iter().map(|f| f.compile(&db, &NO_TAGS).unwrap()).collect();
         assert_eq!(
             compiled.iter().map(|c| c.filter.label.as_str()).collect::<Vec<_>>(),
             ["planeswalkers", "equipment", "artifacts", "lands"],
@@ -1425,7 +1420,8 @@ mod tests {
             .map(|s| Theme { name: s.to_string(), slug: s.to_string(), num_decks: 1 })
             .collect();
         let pick = |s: &[&str]| {
-            let compiled: Vec<CompiledFilter> = s.iter().map(|x| cards_filter(x).compile(&db, None).unwrap()).collect();
+            let compiled: Vec<CompiledFilter> =
+                s.iter().map(|x| cards_filter(x).compile(&db, &NO_TAGS).unwrap()).collect();
             card_themes(&compiled, &known)
         };
         assert_eq!(pick(&["equipment=10+"]), vec!["equipment"]);

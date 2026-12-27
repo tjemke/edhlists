@@ -193,7 +193,7 @@ struct Browser<'a> {
 fn counting(world: &World, args: &[&str]) -> Vec<CompiledFilter> {
     let parsed: Vec<Filter> = args.iter().map(|a| a.parse().unwrap()).collect();
     let (_, cards) = filters::split(parsed);
-    cards.into_iter().map(|f| f.compile(&world.cards, None).unwrap()).collect()
+    cards.into_iter().map(|f| f.compile(&world.cards, &edh_data::tags::NO_TAGS).unwrap()).collect()
 }
 
 impl<'a> Browser<'a> {

@@ -7,7 +7,7 @@ use std::sync::OnceLock;
 
 use edh_data::cards::CardDb;
 use edh_data::combos::ComboDb;
-use edh_data::tags::{TagIndex, Tags};
+use edh_data::tags::Tags;
 use edh_query::Query;
 
 /// The cards that fit each of the combo database's templates, as far as they can be checked.
@@ -45,19 +45,10 @@ impl<'a> Templates<'a> {
     fn find(&self, id: u32) -> Option<HashSet<String>> {
         let source = self.combos.template(id)?.query.as_deref()?;
         let mut query = Query::parse(source).ok()?;
-        if query.needs_tags() {
-            query.resolve_tags(self.tag_index()?).ok()?;
-        }
-        if query.needs_sets() {
-            query.resolve_sets(&self.cards.sets).ok()?;
-        }
+        query.resolve(self.cards, self.tags).ok()?;
         let fits: HashSet<String> =
             self.cards.cards.iter().filter(|c| query.matches(c)).map(|c| c.name.clone()).collect();
         (!fits.is_empty()).then_some(fits)
-    }
-
-    fn tag_index(&self) -> Option<&TagIndex> {
-        self.tags.index().ok()
     }
 
     /// Template `id` as a combo line names it, `quantity` of them: "an instant/sorcery that untaps

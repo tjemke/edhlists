@@ -56,11 +56,11 @@ use std::sync::{Arc, LazyLock, Mutex};
 use anyhow::{Result, anyhow, bail};
 use regex::Regex;
 
-use edh_data::cards::{Card, FORMATS, Legality, search_key};
+use edh_data::cards::{Card, CardDb, FORMATS, Legality, search_key};
 use edh_data::flags::{EnumSet, Flag};
 use edh_data::mana::{ColorSet, ManaCost, ManaSet, Pip};
 use edh_data::printed::{Game, Printed, Rarity, SetInfo, Sets, parse_date, today};
-use edh_data::tags::{TagIndex, tag_slug};
+use edh_data::tags::{TagIndex, Tags, tag_slug};
 use edh_data::text::{fold, front_face, strip_reminder};
 use edh_data::types::{CardType, Layout, Supertype, Types};
 
@@ -538,6 +538,18 @@ impl Query {
     /// Unknown sets are an error, with suggestions.
     pub fn resolve_sets(&mut self, sets: &[SetInfo]) -> Result<()> {
         self.expr.resolve_sets(&Sets(sets))
+    }
+
+    /// Ready it to match `cards`: [`Query::resolve_tags`] if it needs them (reading `tags` only
+    /// then) and [`Query::resolve_sets`] if it names sets.
+    pub fn resolve(&mut self, cards: &CardDb, tags: &Tags) -> Result<()> {
+        if self.needs_tags() {
+            self.resolve_tags(tags.index()?)?;
+        }
+        if self.needs_sets() {
+            self.resolve_sets(&cards.sets)?;
+        }
+        Ok(())
     }
 
     /// A card matches when the search matches it with one of its printings (or without any, when
@@ -2182,6 +2194,15 @@ mod tests {
         assert!(Query::parse(r#"o:"create a treasure""#).unwrap().words().is_empty());
         let q = Query::parse(r#"(t:equipment or o:"create a treasure") -t:creature o:/x/ o:"~ deals""#).unwrap();
         assert_eq!(q.texts(), vec!["equipment", "create a treasure"]);
+    }
+
+    #[test]
+    fn resolving_reads_the_tags_only_for_an_otag() {
+        let cards = CardDb::new(vec![]);
+        let resolve = |s: &str| Query::parse(s).unwrap().resolve(&cards, &edh_data::tags::NO_TAGS);
+        assert!(resolve("t:creature o:draw").is_ok(), "no otag:, so no tag file needed");
+        let e = resolve("otag:ramp").unwrap_err().to_string();
+        assert!(e.contains("sync --cards"), "an otag: without the tag file should say how to get it: {e}");
     }
 
     #[test]

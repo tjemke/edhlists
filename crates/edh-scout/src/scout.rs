@@ -1617,7 +1617,7 @@ mod tests {
         let cards = CardDb::new(vec![creature("Alpha One"), eq, creature("Grizzly Bears")]);
         let combos = ComboDb::empty();
         let filter = match "equipment=1+".parse::<crate::filters::Filter>().unwrap() {
-            crate::filters::Filter::Cards(c) => c.compile(&cards, None).unwrap(),
+            crate::filters::Filter::Cards(c) => c.compile(&cards, &NO_TAGS).unwrap(),
             _ => unreachable!(),
         };
         let mut pool =
@@ -1644,7 +1644,7 @@ mod tests {
         let cards = CardDb::new(vec![creature("Alpha One"), eq, creature("Grizzly Bears")]);
         let combos = ComboDb::empty();
         let filter = match "equipment=1+".parse::<crate::filters::Filter>().unwrap() {
-            crate::filters::Filter::Cards(c) => c.compile(&cards, None).unwrap(),
+            crate::filters::Filter::Cards(c) => c.compile(&cards, &NO_TAGS).unwrap(),
             _ => unreachable!(),
         };
         let mut pool =
