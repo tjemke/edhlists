@@ -6,10 +6,13 @@ use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
 
 use edh_data::cards::CardDb;
-use edh_data::combos::ComboDb;
+use edh_data::combos::{ComboDb, Template};
 use edh_data::tags::Tags;
 use edh_data::types::{CardType, Types, subtypes};
 use edh_query::Query;
+
+/// Why a template a combo requires is in the combo database.
+const KNOWN: &str = "ComboDb::new and ComboDb::load check that every template a combo requires is there";
 
 /// The cards that fit each of the combo database's templates, as far as they can be checked.
 pub struct Templates<'a> {
@@ -40,11 +43,11 @@ impl<'a> Templates<'a> {
     /// Spellbook gives no search for it, or one this crate can't read, or one that finds no card
     /// at all (which says more about the reading than about the cards).
     pub fn cards(&self, id: u32) -> Option<&HashSet<String>> {
-        self.fits.get(&id)?.get_or_init(|| self.find(id)).as_ref()
+        self.fits.get(&id).expect(KNOWN).get_or_init(|| self.find(id)).as_ref()
     }
 
     fn find(&self, id: u32) -> Option<HashSet<String>> {
-        let source = self.combos.template(id)?.query.as_deref()?;
+        let source = self.template(id).query.as_deref()?;
         let mut query = Query::parse(source).ok()?;
         query.resolve(self.cards, self.tags).ok()?;
         let fits: HashSet<String> =
@@ -55,8 +58,12 @@ impl<'a> Templates<'a> {
     /// Template `id` as a combo line names it, `quantity` of them: "an instant/sorcery that untaps
     /// a creature", "2× permanent with affinity and a generic mana cost".
     pub fn phrase(&self, id: u32, quantity: u32) -> String {
-        let name = self.combos.template(id).map_or("generic piece", |t| t.name.as_str());
-        phrase(name, quantity, self.subtypes())
+        phrase(&self.template(id).name, quantity, self.subtypes())
+    }
+
+    /// Template `id`, which a combo requires.
+    fn template(&self, id: u32) -> &Template {
+        self.combos.template(id).expect(KNOWN)
     }
 
     fn subtypes(&self) -> &HashSet<String> {
@@ -157,14 +164,13 @@ pub(crate) mod fixtures {
     /// templates.
     pub fn combo_db(combos: Vec<Combo>, other: impl IntoIterator<Item = (u32, Template)>) -> ComboDb {
         let features = BTreeMap::from([(1, "Infinite magecraft triggers".to_string())]);
-        let mut db = ComboDb::new(String::new(), features, combos);
         let untapper = Template {
             name: "Instant or Sorcery that untaps a Creature".into(),
             query: Some(r#"(t:instant or t:sorcery) o:"untap target creature""#.into()),
         };
-        db.templates = BTreeMap::from([(UNTAPPER, untapper)]);
-        db.templates.extend(other);
-        db
+        let mut templates = BTreeMap::from([(UNTAPPER, untapper)]);
+        templates.extend(other);
+        ComboDb::new(String::new(), features, templates, combos).unwrap()
     }
 }
 

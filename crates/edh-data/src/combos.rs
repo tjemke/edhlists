@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
 
 use crate::cards::CardDb;
@@ -74,7 +74,8 @@ pub struct ComboDb {
     pub built: u64,
     pub source_timestamp: String,
     pub features: BTreeMap<u32, String>,
-    /// The templates combos require ([`Combo::requires`]), by id.
+    /// The templates combos require ([`Combo::requires`]), by id: every one a combo requires is
+    /// here ([`ComboDb::new`] and [`ComboDb::load`] check).
     #[serde(default)]
     pub templates: BTreeMap<u32, Template>,
     pub combos: Vec<Combo>,
@@ -84,19 +85,37 @@ pub struct ComboDb {
 }
 
 impl ComboDb {
-    pub fn new(source_timestamp: String, features: BTreeMap<u32, String>, combos: Vec<Combo>) -> Self {
+    /// A database of `combos`, built now. An error if a combo requires a template `templates`
+    /// doesn't have.
+    pub fn new(
+        source_timestamp: String,
+        features: BTreeMap<u32, String>,
+        templates: BTreeMap<u32, Template>,
+        combos: Vec<Combo>,
+    ) -> Result<Self> {
         let built = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
-        let mut db = Self {
+        let db = Self {
             schema: COMBOS_SCHEMA,
             built,
             source_timestamp,
             features,
-            templates: BTreeMap::new(),
+            templates,
             combos,
             by_card: HashMap::new(),
         };
-        db.reindex();
-        db
+        db.finish()
+    }
+
+    /// What every database needs, built or read: each template a combo requires is there, and the
+    /// combos are indexed.
+    fn finish(mut self) -> Result<Self> {
+        for c in &self.combos {
+            if let Some(r) = c.requires.iter().find(|r| !self.templates.contains_key(&r.template)) {
+                bail!("combo {} requires template {}, which the combo database doesn't have", c.id, r.template);
+            }
+        }
+        self.reindex();
+        Ok(self)
     }
 
     fn reindex(&mut self) {
@@ -118,14 +137,16 @@ impl ComboDb {
         self.by_card = by_card;
     }
 
+    /// The database `save` wrote; an error if it's incomplete (see [`ComboDb::new`]), which
+    /// `sync` takes as missing and builds again.
     pub fn load(path: &Path) -> Result<Self> {
-        let mut db: ComboDb = read_json_gz(path)?;
-        db.reindex();
-        Ok(db)
+        let db: ComboDb = read_json_gz(path)?;
+        db.finish().with_context(|| format!("checking {}", path.display()))
     }
 
     pub fn empty() -> Self {
-        Self::new(String::new(), BTreeMap::new(), Vec::new())
+        Self::new(String::new(), BTreeMap::new(), BTreeMap::new(), Vec::new())
+            .expect("no combos, so none is incomplete")
     }
 
     pub fn save(&self, path: &Path) -> Result<()> {
@@ -316,9 +337,7 @@ pub fn build_from_dump(path: &Path, cards: Option<&CardDb>) -> Result<ComboDb> {
             popularity: v.popularity,
         });
     }
-    let mut db = ComboDb::new(dump.timestamp, features, combos);
-    db.templates = templates;
-    Ok(db)
+    ComboDb::new(dump.timestamp, features, templates, combos)
 }
 
 pub fn bracket_tag_name(tag: &str) -> &'static str {
@@ -356,12 +375,14 @@ mod tests {
         let db = ComboDb::new(
             String::new(),
             BTreeMap::from([(1, "Infinite mana".to_string())]),
+            BTreeMap::new(),
             vec![
                 combo("a", &[("A", false), ("B", false)]),
                 combo("b", &[("A", true), ("C", false)]),
                 combo("c", &[("A", false), ("D", false)]),
             ],
-        );
+        )
+        .unwrap();
         let deck: HashSet<String> = ["A", "B", "C"].iter().map(|s| s.to_string()).collect();
         let none = HashSet::new();
         let ids: Vec<_> = db.included(&deck, &none).iter().map(|c| c.id.clone()).collect();
@@ -383,7 +404,7 @@ mod tests {
             combos.push(combo(&format!("c{i}"), &[("Common", i % 13 == 0), (&a, false), (&b, false)]));
         }
         combos.push(combo("pair", &[("Common", false), ("Rare 3", false)]));
-        let db = ComboDb::new(String::new(), BTreeMap::new(), combos);
+        let db = ComboDb::new(String::new(), BTreeMap::new(), BTreeMap::new(), combos).unwrap();
         let names = |v: &[&str]| -> HashSet<String> { v.iter().map(|s| s.to_string()).collect() };
         let ids = |v: Vec<&Combo>| -> Vec<String> { v.into_iter().map(|c| c.id.clone()).collect() };
         let decks = [
@@ -416,6 +437,35 @@ mod tests {
         let got: Vec<(&str, &str, Option<u8>)> =
             db.combos.iter().map(|c| (c.id.as_str(), c.bracket_tag.as_str(), c.bracket)).collect();
         assert_eq!(got, [("old", "S", None), ("new", "", Some(4)), ("neither", "R", None)]);
+    }
+
+    #[test]
+    fn a_combo_requiring_a_template_the_database_lacks_is_an_error_built_or_loaded() {
+        let needing = |template: u32| Combo {
+            requires: vec![Requirement { template, quantity: 1 }],
+            ..combo("5534--28", &[("Stella Lee, Wild Card", false)])
+        };
+        let untapper =
+            BTreeMap::from([(28, Template { name: "Instant or Sorcery that untaps a Creature".into(), query: None })]);
+        let build = |templates: BTreeMap<u32, Template>| {
+            ComboDb::new(String::new(), BTreeMap::new(), templates, vec![needing(28)])
+        };
+        assert!(build(untapper.clone()).is_ok(), "every template the combo requires is there");
+        let e = build(BTreeMap::new()).err().expect("the combo's template is missing").to_string();
+        assert!(
+            e.contains("5534--28") && e.contains("template 28"),
+            "the error should name the combo and the template: {e}"
+        );
+
+        // A file without it (written by a build that lost it, or edited) doesn't load, so that sync
+        // takes it as missing and builds it again, rather than every combo naming "a generic piece".
+        let mut db = build(untapper).unwrap();
+        db.templates.clear();
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("combos.json.gz");
+        db.save(&path).unwrap();
+        let e = format!("{:#}", ComboDb::load(&path).err().expect("an incomplete file should not load"));
+        assert!(e.contains("template 28"), "loading should say what's missing: {e}");
     }
 
     #[test]
