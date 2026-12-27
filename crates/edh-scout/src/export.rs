@@ -213,12 +213,7 @@ pub fn write_report(dir: &Path, input: &ReportInput) -> Result<PathBuf> {
             match m.of {
                 // A package: its column's name rather than its card names a third time.
                 Some(of) => {
-                    let lacks: Vec<(String, u32)> = m.lacks.iter().map(|n| (n.clone(), 1)).collect();
-                    let lacks = if lacks.is_empty() {
-                        String::new()
-                    } else {
-                        format!("; lacks {}", crate::view::card_names(&lacks))
-                    };
+                    let lacks = crate::view::lacks_text(m).map(|l| format!("; {l}")).unwrap_or_default();
                     writeln!(md, "- `{}`: {} of {of}{list}{lacks}", short_label(&m.label, i), m.count)?
                 }
                 None => writeln!(md, "- `{}`: {}{list}", m.label, m.count)?,

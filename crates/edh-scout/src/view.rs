@@ -522,14 +522,20 @@ pub fn matched_lines(m: &Matched, i: usize) -> Vec<Line<'static>> {
     }
     l.push(Span::raw(card_names(&m.cards)));
     let mut lines = vec![Line::from(l)];
-    if m.of.is_some() && !m.lacks.is_empty() {
-        let lacks: Vec<(String, u32)> = m.lacks.iter().map(|n| (n.clone(), 1)).collect();
-        lines.push(Line::from(vec![
-            Span::raw(" ".repeat(LABEL_WIDTH)),
-            Span::styled(format!("lacks {}", card_names(&lacks)), Style::new().fg(DIM)),
-        ]));
+    if let Some(lacks) = lacks_text(m) {
+        lines.push(Line::from(vec![Span::raw(" ".repeat(LABEL_WIDTH)), Span::styled(lacks, Style::new().fg(DIM))]));
     }
     lines
+}
+
+/// For a filter that's only a list of card names, the ones the deck lacks (`lacks Bribery ·
+/// Acquire`), if it lacks any.
+pub fn lacks_text(m: &Matched) -> Option<String> {
+    if m.of.is_none() || m.lacks.is_empty() {
+        return None;
+    }
+    let lacks: Vec<(String, u32)> = m.lacks.iter().map(|n| (n.clone(), 1)).collect();
+    Some(format!("lacks {}", card_names(&lacks)))
 }
 
 /// Cards with their quantities (`2 Island`), front faces only. Legendary names have commas of their
