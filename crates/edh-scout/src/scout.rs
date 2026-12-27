@@ -279,8 +279,9 @@ pub struct SearchCandidates {
 }
 
 impl SearchCandidates {
-    /// In the order to scan them; `own` loads a commander's own page.
-    fn ordered(&self, own: impl FnMut(&ListedCommander) -> Option<CommanderPage>) -> Vec<Candidate> {
+    /// In the order to scan them; `own` loads a commander's own page (`|_| None` orders them by
+    /// the card pages alone).
+    pub fn ordered(&self, own: impl FnMut(&ListedCommander) -> Option<CommanderPage>) -> Vec<Candidate> {
         merge_candidates(&self.seed.candidates(own), &self.suggested, usize::MAX)
     }
 }

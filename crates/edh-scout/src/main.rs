@@ -758,19 +758,16 @@ fn start_search<'a>(
             Err(e) => status.note(&format!("  note: couldn't load EDHREC's page for {name} ({e:#})")),
         }
     }
-    // By the card pages alone: their own pages reorder them, but how many of the first `limit`
-    // come from the card pages, and how many from the themes, stays the same.
-    let playing = seed.candidates(|_| None);
-    let rule = if playing.is_empty() { how.rule } else { FetchRule::PerMatch };
-    let playing_slugs: std::collections::HashSet<&str> = playing.iter().map(|c| c.commander.slug.as_str()).collect();
-    // In order: the first `limit` are scanned, the rest kept in reserve.
-    let mut candidates = filters::merge_candidates(&playing, &suggested, usize::MAX);
+    let rule = if seed.is_empty() { how.rule } else { FetchRule::PerMatch };
+    let mut search = SearchCandidates { seed, suggested };
+    // In order: the first `limit` are scanned, the rest kept in reserve. Here by the card pages
+    // alone, as the search reads the commanders' own pages: those reorder the card pages'
+    // commanders, but how many of the first `limit` come from the card pages (those with a prior),
+    // and how many from the themes, stays the same.
+    let mut candidates = search.ordered(|_| None);
     let first = &candidates[..limit.min(candidates.len())];
-    let from_cards = first.iter().filter(|c| playing_slugs.contains(c.commander.slug.as_str())).count();
-    let from_themes = first
-        .iter()
-        .filter(|c| !playing_slugs.contains(c.commander.slug.as_str()) && themed_slugs.contains(&c.commander.slug))
-        .count();
+    let from_cards = first.iter().filter(|c| c.prior.is_some()).count();
+    let from_themes = first.iter().filter(|c| c.prior.is_none() && themed_slugs.contains(&c.commander.slug)).count();
     let from_text = first.len() - from_cards - from_themes;
     let mentioned = mentions.iter().map(|t| format!("\"{t}\"")).collect::<Vec<_>>().join(" or ");
     let parts: Vec<(usize, String)> = [
@@ -787,8 +784,8 @@ fn start_search<'a>(
             let mut top = edhrec::top_commanders(http).context("EDHREC's top commanders")?;
             top.retain(|c| seen.insert(c.slug.clone()));
             top.sort_by_key(|c| std::cmp::Reverse(c.num_decks));
-            suggested = top;
-            candidates = filters::merge_candidates(&playing, &suggested, usize::MAX);
+            search.suggested = top;
+            candidates = search.ordered(|_| None);
             "from EDHREC's most-built commanders".to_string()
         }
         [(_, only)] => only.clone(),
@@ -820,13 +817,8 @@ fn start_search<'a>(
         .with_store(store.clone())
         .with_lands(lands.choice, lands.precons.as_ref())
         .with_favorites(store.db().favorites().context("reading the favorites")?);
-    let fetcher = Fetcher::spawn_search(
-        Arc::clone(http),
-        store.clone(),
-        SearchCandidates { seed, suggested },
-        select,
-        SearchOptions { scan, rule, ..how },
-    );
+    let fetcher =
+        Fetcher::spawn_search(Arc::clone(http), store.clone(), search, select, SearchOptions { scan, rule, ..how });
     Ok(Session {
         heading,
         name: format!("search-{}", slugify(&wanted)),
