@@ -10,7 +10,8 @@ use serde::{Deserialize, Serialize};
 use crate::cards::CardDb;
 use crate::storage::{open_maybe_gz, read_json_gz, write_json_gz};
 
-pub const COMBOS_SCHEMA: u32 = 1;
+/// 2: the templates a combo requires are kept by name and Scryfall query ([`ComboDb::templates`]).
+pub const COMBOS_SCHEMA: u32 = 2;
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct ComboCard {
@@ -21,10 +22,21 @@ pub struct ComboCard {
     pub must_be_commander: bool,
 }
 
+/// A combo piece Spellbook leaves generic, "any card like this" ([`ComboDb::templates`]), and how
+/// many such cards the combo needs.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct Requirement {
     pub template: u32,
     pub quantity: u32,
+}
+
+/// A Spellbook template: "Instant or Sorcery that untaps a Creature", and the Scryfall search for
+/// the cards that fit it, when Spellbook gives one (162 of its 186 templates, in December 2026).
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct Template {
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub query: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -62,6 +74,9 @@ pub struct ComboDb {
     pub built: u64,
     pub source_timestamp: String,
     pub features: BTreeMap<u32, String>,
+    /// The templates combos require ([`Combo::requires`]), by id.
+    #[serde(default)]
+    pub templates: BTreeMap<u32, Template>,
     pub combos: Vec<Combo>,
     /// Each combo under one of its cards: the one that appears in the fewest combos.
     #[serde(skip)]
@@ -71,7 +86,15 @@ pub struct ComboDb {
 impl ComboDb {
     pub fn new(source_timestamp: String, features: BTreeMap<u32, String>, combos: Vec<Combo>) -> Self {
         let built = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
-        let mut db = Self { schema: COMBOS_SCHEMA, built, source_timestamp, features, combos, by_card: HashMap::new() };
+        let mut db = Self {
+            schema: COMBOS_SCHEMA,
+            built,
+            source_timestamp,
+            features,
+            templates: BTreeMap::new(),
+            combos,
+            by_card: HashMap::new(),
+        };
         db.reindex();
         db
     }
@@ -112,6 +135,11 @@ impl ComboDb {
     pub fn age_days(&self) -> u64 {
         let now = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
         now.saturating_sub(self.built) / 86_400
+    }
+
+    /// A template, by the id a [`Requirement`] gives.
+    pub fn template(&self, id: u32) -> Option<&Template> {
+        self.templates.get(&id)
     }
 
     pub fn feature_name(&self, id: u32) -> &str {
@@ -216,8 +244,13 @@ struct RawRequire {
 }
 
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct RawTemplate {
     id: u32,
+    #[serde(default)]
+    name: String,
+    #[serde(default)]
+    scryfall_query: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -235,6 +268,7 @@ pub fn build_from_dump(path: &Path, cards: Option<&CardDb>) -> Result<ComboDb> {
     let reader = open_maybe_gz(path)?;
     let dump: RawDump = serde_json::from_reader(reader).context("parsing the Commander Spellbook dump")?;
     let mut features = BTreeMap::new();
+    let mut templates = BTreeMap::new();
     let mut combos = Vec::with_capacity(dump.variants.len());
     let canon = |n: &str| -> String {
         cards.and_then(|db| db.canonical(n)).map(str::to_string).unwrap_or_else(|| n.to_string())
@@ -266,7 +300,12 @@ pub fn build_from_dump(path: &Path, cards: Option<&CardDb>) -> Result<ComboDb> {
             requires: v
                 .requires
                 .into_iter()
-                .map(|r| Requirement { template: r.template.id, quantity: r.quantity.unwrap_or(1) })
+                .map(|r| {
+                    let RawTemplate { id, name, scryfall_query } = r.template;
+                    let query = scryfall_query.filter(|q| !q.trim().is_empty());
+                    templates.entry(id).or_insert(Template { name, query });
+                    Requirement { template: id, quantity: r.quantity.unwrap_or(1) }
+                })
                 .collect(),
             produces,
             mana_value_needed: v.mana_value_needed.unwrap_or(0.0),
@@ -277,7 +316,9 @@ pub fn build_from_dump(path: &Path, cards: Option<&CardDb>) -> Result<ComboDb> {
             popularity: v.popularity,
         });
     }
-    Ok(ComboDb::new(dump.timestamp, features, combos))
+    let mut db = ComboDb::new(dump.timestamp, features, combos);
+    db.templates = templates;
+    Ok(db)
 }
 
 pub fn bracket_tag_name(tag: &str) -> &'static str {
@@ -379,5 +420,25 @@ mod tests {
         let got: Vec<(&str, &str, Option<u8>)> =
             db.combos.iter().map(|c| (c.id.as_str(), c.bracket_tag.as_str(), c.bracket)).collect();
         assert_eq!(got, [("old", "S", None), ("new", "", Some(4)), ("neither", "R", None)]);
+    }
+
+    #[test]
+    fn templates_keep_their_name_and_scryfall_query() {
+        let dump = r#"{"timestamp": "t", "variants": [
+            {"id": "5534--28", "status": "OK", "uses": [{"card": {"name": "Stella Lee, Wild Card"}}],
+             "requires": [{"template": {"id": 28, "name": "Instant or Sorcery that untaps a Creature",
+                 "scryfallQuery": "(t:instant or t:sorcery) otag:untapper-creature"}, "quantity": 1}]},
+            {"id": "5881--101", "status": "OK", "uses": [{"card": {"name": "Anzrag, the Quake-Mole"}}],
+             "requires": [{"template": {"id": 101, "name": "Card Preventing Combat Damage Dealt To/By a Creature",
+                 "scryfallQuery": null}, "quantity": 2}]}
+        ]}"#;
+        let file = tempfile::NamedTempFile::new().unwrap();
+        std::fs::write(file.path(), dump).unwrap();
+        let db = build_from_dump(file.path(), None).unwrap();
+        let untapper = db.template(28).expect("template 28 should be kept with its combo");
+        assert_eq!(untapper.name, "Instant or Sorcery that untaps a Creature");
+        assert_eq!(untapper.query.as_deref(), Some("(t:instant or t:sorcery) otag:untapper-creature"));
+        assert_eq!(db.template(101).map(|t| t.query.clone()), Some(None), "a template without a query has none");
+        assert_eq!(db.combos[1].requires, [Requirement { template: 101, quantity: 2 }]);
     }
 }
