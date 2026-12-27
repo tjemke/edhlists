@@ -1,0 +1,18 @@
+7 theft                  today  matching decks   5 from  2 commanders (of 28 fetched from) | requests so far {'table': 29, 'deck': 40, 'cmdpage': 0, 'cardpage': 0}
+     found: don-andres-the-renegade 3/4, gonti-canny-acquisitor 2/4
+     first 10 candidates: don-andres-the-renegade, nathan-drake-treasure-hunter, gonti-canny-acquisitor, sen-triplets, xanathar-guild-kingpin, garland-royal-kidnapper, tasha-the-witch-queen, kotis-the-fangkeeper, the-madcap-jester, edea-possessed-sorceress
+7 theft                  proto  matching decks  19 from  5 commanders (of 6 fetched from) | requests so far {'table': 44, 'deck': 68, 'cmdpage': 0, 'cardpage': 0}
+     found: gonti-canny-acquisitor 5/8, don-andres-the-renegade 4/8, nathan-drake-treasure-hunter 4/8, tasha-the-witch-queen 4/7, xanathar-guild-kingpin 2/5
+     first 10 candidates: gonti-canny-acquisitor, don-andres-the-renegade, nathan-drake-treasure-hunter, tasha-the-witch-queen, xanathar-guild-kingpin, garland-royal-kidnapper, nihiloor, the-madcap-jester, azula-cunning-usurper, sen-triplets
+3 graveyard storm        today  matching decks   4 from  3 commanders (of 30 fetched from) | requests so far {'table': 74, 'deck': 108, 'cmdpage': 0, 'cardpage': 0}
+     found: the-scarlet-witch 2/2, ral-monsoon-mage 1/3, rionya-fire-dancer 1/2
+     first 10 candidates: kuja-genome-sorcerer, vivi-ornitier, prismari-the-inspiration, fire-lord-azula, ashling-flame-dancer, ral-monsoon-mage, kefka-court-mage, veyran-voice-of-duality, norman-osborn, storm-force-of-nature
+3 graveyard storm        proto  matching decks  18 from  9 commanders (of 10 fetched from) | requests so far {'table': 89, 'deck': 139, 'cmdpage': 0, 'cardpage': 0}
+     found: ral-monsoon-mage 3/7, longshot-rebel-bowman 3/4, urabrask 2/5, ashling-flame-dancer 2/5, the-scarlet-witch 2/4, rionya-fire-dancer 2/5, nico-minoru-runaway 2/2, mica-reader-of-ruins 1/4, electro-assaulting-battery 1/3
+     first 10 candidates: ral-monsoon-mage, urabrask, longshot-rebel-bowman, ashling-flame-dancer, the-scarlet-witch, rionya-fire-dancer, mica-reader-of-ruins, electro-assaulting-battery, nico-minoru-runaway, gau-feral-youth
+4 foretell / self-exile  today  matching decks   1 from  1 commanders (of 27 fetched from) | requests so far {'table': 116, 'deck': 173, 'cmdpage': 0, 'cardpage': 0}
+     found: gwen-stacy 1/5
+     first 10 candidates: gwen-stacy, kellan-the-kid, ranar-the-ever-watchful, fire-lord-zuko, vega-the-watcher, bohn-beguiling-balladeer, rocco-street-chef, urianger-augurelt, spider-man-2099, doc-aurlock-grizzled-genius
+4 foretell / self-exile  proto  matching decks  10 from  3 commanders (of 3 fetched from) | requests so far {'table': 132, 'deck': 211, 'cmdpage': 0, 'cardpage': 0}
+     found: kellan-the-kid 6/13, vega-the-watcher 3/12, ranar-the-ever-watchful 1/15
+     first 10 candidates: kellan-the-kid, ranar-the-ever-watchful, vega-the-watcher, urianger-augurelt, gwen-stacy, zurgo-helmsmasher, zinnia-valleys-voice, zethi-arcane-blademaster, zada-hedron-grinder, zacama-primal-calamity

@@ -1,0 +1,11 @@
+# Downloads and what the scripts work out from them: rebuilt on the next run.
+datasets/
+page.json
+ptypes.json
+stored.pkl
+cardpages/
+cmdpages/
+live/tables/
+live/decks/
+__pycache__/
+.ruff_cache/

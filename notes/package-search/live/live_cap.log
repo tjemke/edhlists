@@ -1,0 +1,42 @@
+seeds: ['norman-osborn', 'zurgo-stormrender', 'obeka-splitter-of-seconds', 'hakbal-of-the-surging-soul', 'magda-brazen-outlaw', 'henzie-toolbox-torre', 'breya-etherium-shaper', 'mr-house-president-and-ceo']
+
+## norman-osborn: Likeness Looter; Surly Badgersaur; Shriek, Treblemaker; Underworld Breach; Burning Vengeance; Cryptcaller Chariot; Shadow of the Goblin; Kefka, Court Mage; Rocket-Powered Goblin Glider; Monument to Endurance
+   v1     decks   7 from  3 commanders (seed found; fetched from 3) | norman-osborn 5/17, green-goblin-nemesis 1/13, green-goblin-revenant 1/10
+   hard10 decks   4 from  3 commanders (seed found; fetched from 9) | norman-osborn 2/10, green-goblin-nemesis 1/10, green-goblin-revenant 1/10
+   soft10 decks   7 from  3 commanders (seed found; fetched from 3) | norman-osborn 5/17, green-goblin-nemesis 1/13, green-goblin-revenant 1/10
+
+## zurgo-stormrender: Tempt with Vengeance; Bitter Triumph; Will of the Mardu; Voice of Victory; Morbid Opportunist; Goldnight Commander; Thalisse, Reverent Medium; Goblin Bombardment; Hour of Reckoning; Ashnod's Altar
+   v1     decks  10 from  2 commanders (seed found; fetched from 3) | zurgo-stormrender 7/22, neriv-crackling-vanguard 3/15
+   hard10 decks   5 from  3 commanders (seed found; fetched from 5) | zurgo-stormrender 2/10, neriv-crackling-vanguard 2/10, zurgo-thunders-decree 1/10
+   soft10 decks   7 from  3 commanders (seed found; fetched from 4) | neriv-crackling-vanguard 4/21, zurgo-stormrender 2/10, zurgo-thunders-decree 1/3
+
+## obeka-splitter-of-seconds: Tomb of Horrors Adventurer; Sol Talisman; Ancestral Vision; Aether Tunnel; Replicating Ring; Shaun, Father of Synths; Laughing Jasper Flint; Midnight Clock; Ring of Xathrid; Skyline Despot
+   v1     decks  10 from  1 commanders (seed found; fetched from 2) | obeka-splitter-of-seconds 10/34
+   hard10 decks   4 from  1 commanders (seed found; fetched from 22) | obeka-splitter-of-seconds 4/10
+   soft10 decks  10 from  1 commanders (seed found; fetched from 2) | obeka-splitter-of-seconds 10/34
+
+## hakbal-of-the-surging-soul: Tatyova, Benthic Druid; Tributary Instructor; Wanderwine Prophets; Cold-Eyed Selkie; Tishana's Tidebinder; Curse of the Swine; Swiftfoot Boots; Branching Evolution; Singer of Swift Rivers; Wildgrowth Walker
+   v1     decks  14 from  3 commanders (seed found; fetched from 3) | hakbal-of-the-surging-soul 10/17, kumena-tyrant-of-orazca 3/12, nicanzil-current-conductor 1/11
+   hard10 decks  12 from  3 commanders (seed found; fetched from 8) | hakbal-of-the-surging-soul 8/10, kumena-tyrant-of-orazca 3/10, nicanzil-current-conductor 1/10
+   soft10 decks  14 from  3 commanders (seed found; fetched from 3) | hakbal-of-the-surging-soul 10/17, kumena-tyrant-of-orazca 3/13, nicanzil-current-conductor 1/10
+
+## magda-brazen-outlaw: Three Tree Mascot; Battered Golem; High-Speed Hoverbike; Spark Mage; Careening Mine Cart; Vault Robber; Seven Dwarves; Fearless Liberator; Dori, Bearer of Friends; Dwarven Recruiter
+   v1     decks   4 from  1 commanders (seed found; fetched from 4) | magda-brazen-outlaw 4/17
+   hard10 decks   3 from  1 commanders (seed found; fetched from 4) | magda-brazen-outlaw 3/10
+   soft10 decks   3 from  1 commanders (seed found; fetched from 4) | magda-brazen-outlaw 3/10
+
+## henzie-toolbox-torre: Chainer, Nightmare Adept; Kardur, Doomscourge; Blossoming Tortoise; Disciple of Bolas; Seedguide Ash; Industrial Advancement; Archpriest of Shadows; Incinerator of the Guilty; Phyrexian Delver; Delighted Halfling
+   v1     decks  18 from  1 commanders (seed found; fetched from 1) | henzie-toolbox-torre 18/40
+   hard10 decks   5 from  1 commanders (seed found; fetched from 25) | henzie-toolbox-torre 5/10
+   soft10 decks  18 from  1 commanders (seed found; fetched from 1) | henzie-toolbox-torre 18/40
+
+## breya-etherium-shaper: Baleful Strix; Urza, Chief Artificer; Foundry Inspector; Reckless Fireweaver; Enthusiastic Mechanaut; Marionette Apprentice; Ornithopter of Paradise; Emry, Lurker of the Loch; Weapons Manufacturing; Time Sieve
+   v1     decks   7 from  2 commanders (seed found; fetched from 8) | breya-etherium-shaper 4/12, ashnod-the-uncaring 3/9
+   hard10 decks   8 from  2 commanders (seed found; fetched from 8) | breya-etherium-shaper 4/10, ashnod-the-uncaring 4/10
+   soft10 decks   8 from  2 commanders (seed found; fetched from 8) | breya-etherium-shaper 4/10, ashnod-the-uncaring 4/10
+
+## mr-house-president-and-ceo: Intangible Virtue; Lotho, Corrupt Shirriff; Intelligence Bobblehead; Grave Endeavor; Perception Bobblehead; Ancient Brass Dragon; Chaos Dragon; Chaos Channeler; Agility Bobblehead; Recruitment Drive
+   v1     decks   5 from  2 commanders (seed found; fetched from 3) | mr-house-president-and-ceo 3/22, monoxa-midway-manager 2/15
+   hard10 decks   4 from  3 commanders (seed found; fetched from 6) | mr-house-president-and-ceo 2/10, monoxa-midway-manager 1/10, wyll-blade-of-frontiers-noble-heritage 1/4
+   soft10 decks   5 from  2 commanders (seed found; fetched from 3) | monoxa-midway-manager 3/23, mr-house-president-and-ceo 2/10
+requests {'table': 106, 'deck': 430, 'cmdpage': 0, 'cardpage': 0}

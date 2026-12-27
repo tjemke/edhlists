@@ -1,0 +1,718 @@
+{
+ "norman-osborn | v1": {
+  "found": {
+   "norman-osborn": 5,
+   "green-goblin-nemesis": 1,
+   "green-goblin-revenant": 1
+  },
+  "fetched": {
+   "norman-osborn": 17,
+   "green-goblin-nemesis": 13,
+   "green-goblin-revenant": 10
+  },
+  "cards": [
+   "Likeness Looter",
+   "Surly Badgersaur",
+   "Shriek, Treblemaker",
+   "Underworld Breach",
+   "Burning Vengeance",
+   "Cryptcaller Chariot",
+   "Shadow of the Goblin",
+   "Kefka, Court Mage",
+   "Rocket-Powered Goblin Glider",
+   "Monument to Endurance"
+  ]
+ },
+ "norman-osborn | hard10": {
+  "found": {
+   "norman-osborn": 2,
+   "green-goblin-nemesis": 1,
+   "green-goblin-revenant": 1,
+   "inti-seneschal-of-the-sun": 0,
+   "doctor-doom-king-of-latveria": 0,
+   "zurzoth-chaos-rider": 0,
+   "zoyowa-lava-tongue": 0,
+   "vivi-ornitier": 0,
+   "varina-lich-queen": 0
+  },
+  "fetched": {
+   "norman-osborn": 10,
+   "green-goblin-nemesis": 10,
+   "green-goblin-revenant": 10,
+   "inti-seneschal-of-the-sun": 3,
+   "doctor-doom-king-of-latveria": 3,
+   "zurzoth-chaos-rider": 1,
+   "zoyowa-lava-tongue": 1,
+   "vivi-ornitier": 1,
+   "varina-lich-queen": 1
+  },
+  "cards": [
+   "Likeness Looter",
+   "Surly Badgersaur",
+   "Shriek, Treblemaker",
+   "Underworld Breach",
+   "Burning Vengeance",
+   "Cryptcaller Chariot",
+   "Shadow of the Goblin",
+   "Kefka, Court Mage",
+   "Rocket-Powered Goblin Glider",
+   "Monument to Endurance"
+  ]
+ },
+ "norman-osborn | soft10": {
+  "found": {
+   "norman-osborn": 5,
+   "green-goblin-nemesis": 1,
+   "green-goblin-revenant": 1
+  },
+  "fetched": {
+   "norman-osborn": 17,
+   "green-goblin-nemesis": 13,
+   "green-goblin-revenant": 10
+  },
+  "cards": [
+   "Likeness Looter",
+   "Surly Badgersaur",
+   "Shriek, Treblemaker",
+   "Underworld Breach",
+   "Burning Vengeance",
+   "Cryptcaller Chariot",
+   "Shadow of the Goblin",
+   "Kefka, Court Mage",
+   "Rocket-Powered Goblin Glider",
+   "Monument to Endurance"
+  ]
+ },
+ "zurgo-stormrender | v1": {
+  "found": {
+   "zurgo-stormrender": 7,
+   "neriv-crackling-vanguard": 3,
+   "caesar-legions-emperor": 0
+  },
+  "fetched": {
+   "zurgo-stormrender": 22,
+   "neriv-crackling-vanguard": 15,
+   "caesar-legions-emperor": 3
+  },
+  "cards": [
+   "Tempt with Vengeance",
+   "Bitter Triumph",
+   "Will of the Mardu",
+   "Voice of Victory",
+   "Morbid Opportunist",
+   "Goldnight Commander",
+   "Thalisse, Reverent Medium",
+   "Goblin Bombardment",
+   "Hour of Reckoning",
+   "Ashnod's Altar"
+  ]
+ },
+ "zurgo-stormrender | hard10": {
+  "found": {
+   "zurgo-stormrender": 2,
+   "neriv-crackling-vanguard": 2,
+   "caesar-legions-emperor": 0,
+   "zurgo-thunders-decree": 1,
+   "silverquill-the-disputant": 0
+  },
+  "fetched": {
+   "zurgo-stormrender": 10,
+   "neriv-crackling-vanguard": 10,
+   "caesar-legions-emperor": 9,
+   "zurgo-thunders-decree": 10,
+   "silverquill-the-disputant": 1
+  },
+  "cards": [
+   "Tempt with Vengeance",
+   "Bitter Triumph",
+   "Will of the Mardu",
+   "Voice of Victory",
+   "Morbid Opportunist",
+   "Goldnight Commander",
+   "Thalisse, Reverent Medium",
+   "Goblin Bombardment",
+   "Hour of Reckoning",
+   "Ashnod's Altar"
+  ]
+ },
+ "zurgo-stormrender | soft10": {
+  "found": {
+   "zurgo-stormrender": 2,
+   "neriv-crackling-vanguard": 4,
+   "caesar-legions-emperor": 0,
+   "zurgo-thunders-decree": 1
+  },
+  "fetched": {
+   "zurgo-stormrender": 10,
+   "neriv-crackling-vanguard": 21,
+   "caesar-legions-emperor": 6,
+   "zurgo-thunders-decree": 3
+  },
+  "cards": [
+   "Tempt with Vengeance",
+   "Bitter Triumph",
+   "Will of the Mardu",
+   "Voice of Victory",
+   "Morbid Opportunist",
+   "Goldnight Commander",
+   "Thalisse, Reverent Medium",
+   "Goblin Bombardment",
+   "Hour of Reckoning",
+   "Ashnod's Altar"
+  ]
+ },
+ "obeka-splitter-of-seconds | v1": {
+  "found": {
+   "obeka-splitter-of-seconds": 10,
+   "the-ninth-doctor-clara-oswald": 0
+  },
+  "fetched": {
+   "obeka-splitter-of-seconds": 34,
+   "the-ninth-doctor-clara-oswald": 6
+  },
+  "cards": [
+   "Tomb of Horrors Adventurer",
+   "Sol Talisman",
+   "Ancestral Vision",
+   "Aether Tunnel",
+   "Replicating Ring",
+   "Shaun, Father of Synths",
+   "Laughing Jasper Flint",
+   "Midnight Clock",
+   "Ring of Xathrid",
+   "Skyline Despot"
+  ]
+ },
+ "obeka-splitter-of-seconds | hard10": {
+  "found": {
+   "obeka-splitter-of-seconds": 4,
+   "the-ninth-doctor-clara-oswald": 0,
+   "zurgo-helmsmasher": 0,
+   "zur-the-enchanter": 0,
+   "zimone-paradox-sculptor": 0,
+   "zhulodok-void-gorger": 0,
+   "yuriko-the-tigers-shadow": 0,
+   "yshtola-rhul": 0,
+   "yshtola-nights-blessed": 0,
+   "yidris-maelstrom-wielder": 0,
+   "yarok-the-desecrated": 0,
+   "yargle-glutton-of-urborg": 0,
+   "xyris-the-writhing-storm": 0,
+   "xavier-sal-infested-captain": 0,
+   "wyll-blade-of-frontiers-dungeon-delver": 0,
+   "wildsear-scouring-maw": 0,
+   "whtz-the-bibliophile": 0,
+   "whiplash-vengeful-engineer": 0,
+   "vrondiss-rage-of-ancients": 0,
+   "vnwxt-verbose-host": 0,
+   "vivi-ornitier": 0,
+   "vincent-valentine": 0
+  },
+  "fetched": {
+   "obeka-splitter-of-seconds": 10,
+   "the-ninth-doctor-clara-oswald": 10,
+   "zurgo-helmsmasher": 1,
+   "zur-the-enchanter": 1,
+   "zimone-paradox-sculptor": 1,
+   "zhulodok-void-gorger": 1,
+   "yuriko-the-tigers-shadow": 1,
+   "yshtola-rhul": 1,
+   "yshtola-nights-blessed": 1,
+   "yidris-maelstrom-wielder": 1,
+   "yarok-the-desecrated": 1,
+   "yargle-glutton-of-urborg": 1,
+   "xyris-the-writhing-storm": 1,
+   "xavier-sal-infested-captain": 1,
+   "wyll-blade-of-frontiers-dungeon-delver": 1,
+   "wildsear-scouring-maw": 1,
+   "whtz-the-bibliophile": 1,
+   "whiplash-vengeful-engineer": 1,
+   "vrondiss-rage-of-ancients": 1,
+   "vnwxt-verbose-host": 1,
+   "vivi-ornitier": 1,
+   "vincent-valentine": 1
+  },
+  "cards": [
+   "Tomb of Horrors Adventurer",
+   "Sol Talisman",
+   "Ancestral Vision",
+   "Aether Tunnel",
+   "Replicating Ring",
+   "Shaun, Father of Synths",
+   "Laughing Jasper Flint",
+   "Midnight Clock",
+   "Ring of Xathrid",
+   "Skyline Despot"
+  ]
+ },
+ "obeka-splitter-of-seconds | soft10": {
+  "found": {
+   "obeka-splitter-of-seconds": 10,
+   "the-ninth-doctor-clara-oswald": 0
+  },
+  "fetched": {
+   "obeka-splitter-of-seconds": 34,
+   "the-ninth-doctor-clara-oswald": 6
+  },
+  "cards": [
+   "Tomb of Horrors Adventurer",
+   "Sol Talisman",
+   "Ancestral Vision",
+   "Aether Tunnel",
+   "Replicating Ring",
+   "Shaun, Father of Synths",
+   "Laughing Jasper Flint",
+   "Midnight Clock",
+   "Ring of Xathrid",
+   "Skyline Despot"
+  ]
+ },
+ "hakbal-of-the-surging-soul | v1": {
+  "found": {
+   "hakbal-of-the-surging-soul": 10,
+   "kumena-tyrant-of-orazca": 3,
+   "nicanzil-current-conductor": 1
+  },
+  "fetched": {
+   "hakbal-of-the-surging-soul": 17,
+   "kumena-tyrant-of-orazca": 12,
+   "nicanzil-current-conductor": 11
+  },
+  "cards": [
+   "Tatyova, Benthic Druid",
+   "Tributary Instructor",
+   "Wanderwine Prophets",
+   "Cold-Eyed Selkie",
+   "Tishana's Tidebinder",
+   "Curse of the Swine",
+   "Swiftfoot Boots",
+   "Branching Evolution",
+   "Singer of Swift Rivers",
+   "Wildgrowth Walker"
+  ]
+ },
+ "hakbal-of-the-surging-soul | hard10": {
+  "found": {
+   "hakbal-of-the-surging-soul": 8,
+   "kumena-tyrant-of-orazca": 3,
+   "nicanzil-current-conductor": 1,
+   "xolatoyac-the-smiling-flood": 0,
+   "zimone-paradox-sculptor": 0,
+   "zimone-mystery-unraveler": 0,
+   "zimone-infinite-analyst": 0,
+   "zimone-and-dina": 0
+  },
+  "fetched": {
+   "hakbal-of-the-surging-soul": 10,
+   "kumena-tyrant-of-orazca": 10,
+   "nicanzil-current-conductor": 10,
+   "xolatoyac-the-smiling-flood": 6,
+   "zimone-paradox-sculptor": 1,
+   "zimone-mystery-unraveler": 1,
+   "zimone-infinite-analyst": 1,
+   "zimone-and-dina": 1
+  },
+  "cards": [
+   "Tatyova, Benthic Druid",
+   "Tributary Instructor",
+   "Wanderwine Prophets",
+   "Cold-Eyed Selkie",
+   "Tishana's Tidebinder",
+   "Curse of the Swine",
+   "Swiftfoot Boots",
+   "Branching Evolution",
+   "Singer of Swift Rivers",
+   "Wildgrowth Walker"
+  ]
+ },
+ "hakbal-of-the-surging-soul | soft10": {
+  "found": {
+   "hakbal-of-the-surging-soul": 10,
+   "kumena-tyrant-of-orazca": 3,
+   "nicanzil-current-conductor": 1
+  },
+  "fetched": {
+   "hakbal-of-the-surging-soul": 17,
+   "kumena-tyrant-of-orazca": 13,
+   "nicanzil-current-conductor": 10
+  },
+  "cards": [
+   "Tatyova, Benthic Druid",
+   "Tributary Instructor",
+   "Wanderwine Prophets",
+   "Cold-Eyed Selkie",
+   "Tishana's Tidebinder",
+   "Curse of the Swine",
+   "Swiftfoot Boots",
+   "Branching Evolution",
+   "Singer of Swift Rivers",
+   "Wildgrowth Walker"
+  ]
+ },
+ "magda-brazen-outlaw | v1": {
+  "found": {
+   "magda-brazen-outlaw": 4,
+   "the-lady-of-otaria": 0,
+   "balin-loremaster": 0,
+   "thorin-companys-leader": 0
+  },
+  "fetched": {
+   "magda-brazen-outlaw": 17,
+   "the-lady-of-otaria": 14,
+   "balin-loremaster": 5,
+   "thorin-companys-leader": 4
+  },
+  "cards": [
+   "Three Tree Mascot",
+   "Battered Golem",
+   "High-Speed Hoverbike",
+   "Spark Mage",
+   "Careening Mine Cart",
+   "Vault Robber",
+   "Seven Dwarves",
+   "Fearless Liberator",
+   "Dori, Bearer of Friends",
+   "Dwarven Recruiter"
+  ]
+ },
+ "magda-brazen-outlaw | hard10": {
+  "found": {
+   "magda-brazen-outlaw": 3,
+   "the-lady-of-otaria": 0,
+   "balin-loremaster": 0,
+   "thorin-companys-leader": 0
+  },
+  "fetched": {
+   "magda-brazen-outlaw": 10,
+   "the-lady-of-otaria": 10,
+   "balin-loremaster": 10,
+   "thorin-companys-leader": 10
+  },
+  "cards": [
+   "Three Tree Mascot",
+   "Battered Golem",
+   "High-Speed Hoverbike",
+   "Spark Mage",
+   "Careening Mine Cart",
+   "Vault Robber",
+   "Seven Dwarves",
+   "Fearless Liberator",
+   "Dori, Bearer of Friends",
+   "Dwarven Recruiter"
+  ]
+ },
+ "magda-brazen-outlaw | soft10": {
+  "found": {
+   "magda-brazen-outlaw": 3,
+   "the-lady-of-otaria": 0,
+   "balin-loremaster": 0,
+   "thorin-companys-leader": 0
+  },
+  "fetched": {
+   "magda-brazen-outlaw": 10,
+   "the-lady-of-otaria": 17,
+   "balin-loremaster": 7,
+   "thorin-companys-leader": 6
+  },
+  "cards": [
+   "Three Tree Mascot",
+   "Battered Golem",
+   "High-Speed Hoverbike",
+   "Spark Mage",
+   "Careening Mine Cart",
+   "Vault Robber",
+   "Seven Dwarves",
+   "Fearless Liberator",
+   "Dori, Bearer of Friends",
+   "Dwarven Recruiter"
+  ]
+ },
+ "henzie-toolbox-torre | v1": {
+  "found": {
+   "henzie-toolbox-torre": 18
+  },
+  "fetched": {
+   "henzie-toolbox-torre": 40
+  },
+  "cards": [
+   "Chainer, Nightmare Adept",
+   "Kardur, Doomscourge",
+   "Blossoming Tortoise",
+   "Disciple of Bolas",
+   "Seedguide Ash",
+   "Industrial Advancement",
+   "Archpriest of Shadows",
+   "Incinerator of the Guilty",
+   "Phyrexian Delver",
+   "Delighted Halfling"
+  ]
+ },
+ "henzie-toolbox-torre | hard10": {
+  "found": {
+   "henzie-toolbox-torre": 5,
+   "alena-kessig-trapper-gilanra-caller-of-wirewood": 0,
+   "hogaak-arisen-necropolis": 0,
+   "toph-greatest-earthbender": 0,
+   "radha-heir-to-keld": 0,
+   "kroxa-titan-of-deaths-hunger": 0,
+   "chainer-nightmare-adept": 0,
+   "ares-god-of-war": 0,
+   "squall-gunblade-duelist": 0,
+   "zurgo-and-ojutai": 0,
+   "zirilan-of-the-claw": 0,
+   "zimone-and-dina": 0,
+   "ziatora-the-incinerator": 0,
+   "yuma-proud-protector": 0,
+   "yedora-grave-gardener": 0,
+   "yasova-dragonclaw": 0,
+   "yarok-the-desecrated": 0,
+   "yargle-and-multani": 0,
+   "xu-ifit-osteoharmonist": 0,
+   "xenagos-god-of-revels": 0,
+   "xantcha-sleeper-agent": 0,
+   "witherbloom-the-balancer": 0,
+   "winter-misanthropic-guide": 0,
+   "wilhelt-the-rotcleaver": 0,
+   "varina-lich-queen": 0
+  },
+  "fetched": {
+   "henzie-toolbox-torre": 10,
+   "alena-kessig-trapper-gilanra-caller-of-wirewood": 3,
+   "hogaak-arisen-necropolis": 2,
+   "toph-greatest-earthbender": 2,
+   "radha-heir-to-keld": 2,
+   "kroxa-titan-of-deaths-hunger": 2,
+   "chainer-nightmare-adept": 1,
+   "ares-god-of-war": 1,
+   "squall-gunblade-duelist": 1,
+   "zurgo-and-ojutai": 1,
+   "zirilan-of-the-claw": 1,
+   "zimone-and-dina": 1,
+   "ziatora-the-incinerator": 1,
+   "yuma-proud-protector": 1,
+   "yedora-grave-gardener": 1,
+   "yasova-dragonclaw": 1,
+   "yarok-the-desecrated": 1,
+   "yargle-and-multani": 1,
+   "xu-ifit-osteoharmonist": 1,
+   "xenagos-god-of-revels": 1,
+   "xantcha-sleeper-agent": 1,
+   "witherbloom-the-balancer": 1,
+   "winter-misanthropic-guide": 1,
+   "wilhelt-the-rotcleaver": 1,
+   "varina-lich-queen": 1
+  },
+  "cards": [
+   "Chainer, Nightmare Adept",
+   "Kardur, Doomscourge",
+   "Blossoming Tortoise",
+   "Disciple of Bolas",
+   "Seedguide Ash",
+   "Industrial Advancement",
+   "Archpriest of Shadows",
+   "Incinerator of the Guilty",
+   "Phyrexian Delver",
+   "Delighted Halfling"
+  ]
+ },
+ "henzie-toolbox-torre | soft10": {
+  "found": {
+   "henzie-toolbox-torre": 18
+  },
+  "fetched": {
+   "henzie-toolbox-torre": 40
+  },
+  "cards": [
+   "Chainer, Nightmare Adept",
+   "Kardur, Doomscourge",
+   "Blossoming Tortoise",
+   "Disciple of Bolas",
+   "Seedguide Ash",
+   "Industrial Advancement",
+   "Archpriest of Shadows",
+   "Incinerator of the Guilty",
+   "Phyrexian Delver",
+   "Delighted Halfling"
+  ]
+ },
+ "breya-etherium-shaper | v1": {
+  "found": {
+   "breya-etherium-shaper": 4,
+   "ashnod-the-uncaring": 3,
+   "akiri-line-slinger-silas-renn-seeker-adept": 0,
+   "shao-jun": 0,
+   "rebbec-architect-of-ascension-silas-renn-seeker-adept": 0,
+   "mmmenon-uthros-exile": 0,
+   "jhoira-weatherlight-captain": 0,
+   "golbez-crystal-collector": 0
+  },
+  "fetched": {
+   "breya-etherium-shaper": 12,
+   "ashnod-the-uncaring": 9,
+   "akiri-line-slinger-silas-renn-seeker-adept": 7,
+   "shao-jun": 5,
+   "rebbec-architect-of-ascension-silas-renn-seeker-adept": 3,
+   "mmmenon-uthros-exile": 2,
+   "jhoira-weatherlight-captain": 1,
+   "golbez-crystal-collector": 1
+  },
+  "cards": [
+   "Baleful Strix",
+   "Urza, Chief Artificer",
+   "Foundry Inspector",
+   "Reckless Fireweaver",
+   "Enthusiastic Mechanaut",
+   "Marionette Apprentice",
+   "Ornithopter of Paradise",
+   "Emry, Lurker of the Loch",
+   "Weapons Manufacturing",
+   "Time Sieve"
+  ]
+ },
+ "breya-etherium-shaper | hard10": {
+  "found": {
+   "breya-etherium-shaper": 4,
+   "ashnod-the-uncaring": 4,
+   "akiri-line-slinger-silas-renn-seeker-adept": 0,
+   "shao-jun": 0,
+   "rebbec-architect-of-ascension-silas-renn-seeker-adept": 0,
+   "mmmenon-uthros-exile": 0,
+   "jhoira-weatherlight-captain": 0,
+   "golbez-crystal-collector": 0
+  },
+  "fetched": {
+   "breya-etherium-shaper": 10,
+   "ashnod-the-uncaring": 10,
+   "akiri-line-slinger-silas-renn-seeker-adept": 7,
+   "shao-jun": 5,
+   "rebbec-architect-of-ascension-silas-renn-seeker-adept": 4,
+   "mmmenon-uthros-exile": 2,
+   "jhoira-weatherlight-captain": 1,
+   "golbez-crystal-collector": 1
+  },
+  "cards": [
+   "Baleful Strix",
+   "Urza, Chief Artificer",
+   "Foundry Inspector",
+   "Reckless Fireweaver",
+   "Enthusiastic Mechanaut",
+   "Marionette Apprentice",
+   "Ornithopter of Paradise",
+   "Emry, Lurker of the Loch",
+   "Weapons Manufacturing",
+   "Time Sieve"
+  ]
+ },
+ "breya-etherium-shaper | soft10": {
+  "found": {
+   "breya-etherium-shaper": 4,
+   "ashnod-the-uncaring": 4,
+   "akiri-line-slinger-silas-renn-seeker-adept": 0,
+   "shao-jun": 0,
+   "rebbec-architect-of-ascension-silas-renn-seeker-adept": 0,
+   "mmmenon-uthros-exile": 0,
+   "jhoira-weatherlight-captain": 0,
+   "golbez-crystal-collector": 0
+  },
+  "fetched": {
+   "breya-etherium-shaper": 10,
+   "ashnod-the-uncaring": 10,
+   "akiri-line-slinger-silas-renn-seeker-adept": 7,
+   "shao-jun": 5,
+   "rebbec-architect-of-ascension-silas-renn-seeker-adept": 4,
+   "mmmenon-uthros-exile": 2,
+   "jhoira-weatherlight-captain": 1,
+   "golbez-crystal-collector": 1
+  },
+  "cards": [
+   "Baleful Strix",
+   "Urza, Chief Artificer",
+   "Foundry Inspector",
+   "Reckless Fireweaver",
+   "Enthusiastic Mechanaut",
+   "Marionette Apprentice",
+   "Ornithopter of Paradise",
+   "Emry, Lurker of the Loch",
+   "Weapons Manufacturing",
+   "Time Sieve"
+  ]
+ },
+ "mr-house-president-and-ceo | v1": {
+  "found": {
+   "mr-house-president-and-ceo": 3,
+   "monoxa-midway-manager": 2,
+   "wyll-blade-of-frontiers-flaming-fist": 0
+  },
+  "fetched": {
+   "mr-house-president-and-ceo": 22,
+   "monoxa-midway-manager": 15,
+   "wyll-blade-of-frontiers-flaming-fist": 3
+  },
+  "cards": [
+   "Intangible Virtue",
+   "Lotho, Corrupt Shirriff",
+   "Intelligence Bobblehead",
+   "Grave Endeavor",
+   "Perception Bobblehead",
+   "Ancient Brass Dragon",
+   "Chaos Dragon",
+   "Chaos Channeler",
+   "Agility Bobblehead",
+   "Recruitment Drive"
+  ]
+ },
+ "mr-house-president-and-ceo | hard10": {
+  "found": {
+   "mr-house-president-and-ceo": 2,
+   "monoxa-midway-manager": 1,
+   "wyll-blade-of-frontiers-flaming-fist": 0,
+   "wyll-blade-of-frontiers-noble-heritage": 1,
+   "wyll-blade-of-frontiers-agent-of-the-shadow-thieves": 0,
+   "wyll-blade-of-frontiers-clan-crafter": 0
+  },
+  "fetched": {
+   "mr-house-president-and-ceo": 10,
+   "monoxa-midway-manager": 10,
+   "wyll-blade-of-frontiers-flaming-fist": 10,
+   "wyll-blade-of-frontiers-noble-heritage": 4,
+   "wyll-blade-of-frontiers-agent-of-the-shadow-thieves": 3,
+   "wyll-blade-of-frontiers-clan-crafter": 3
+  },
+  "cards": [
+   "Intangible Virtue",
+   "Lotho, Corrupt Shirriff",
+   "Intelligence Bobblehead",
+   "Grave Endeavor",
+   "Perception Bobblehead",
+   "Ancient Brass Dragon",
+   "Chaos Dragon",
+   "Chaos Channeler",
+   "Agility Bobblehead",
+   "Recruitment Drive"
+  ]
+ },
+ "mr-house-president-and-ceo | soft10": {
+  "found": {
+   "mr-house-president-and-ceo": 2,
+   "monoxa-midway-manager": 3,
+   "wyll-blade-of-frontiers-flaming-fist": 0
+  },
+  "fetched": {
+   "mr-house-president-and-ceo": 10,
+   "monoxa-midway-manager": 23,
+   "wyll-blade-of-frontiers-flaming-fist": 7
+  },
+  "cards": [
+   "Intangible Virtue",
+   "Lotho, Corrupt Shirriff",
+   "Intelligence Bobblehead",
+   "Grave Endeavor",
+   "Perception Bobblehead",
+   "Ancient Brass Dragon",
+   "Chaos Dragon",
+   "Chaos Channeler",
+   "Agility Bobblehead",
+   "Recruitment Drive"
+  ]
+ }
+}

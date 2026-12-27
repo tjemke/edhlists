@@ -1,0 +1,11 @@
+train 30 packages (18 seeds), validation 24
+v1 train: score 0.848 | decks  21.3 | homes  80% | other  47% | requests   88
+  round 0: power=0.65 -> score 0.861 | decks  19.0 | homes  82% | other  53% | requests   88
+  round 0: prior_decks=10.0 -> score 0.875 | decks  18.6 | homes  83% | other  55% | requests   88
+  round 1: fallback=0.0 -> score 0.880 | decks  19.1 | homes  83% | other  55% | requests   88
+  round 1: fallback=0.03 -> score 0.899 | decks  17.3 | homes  85% | other  61% | requests   88
+tuned: {'power': 0.65, 'fallback': 0.03, 'prior_decks': 10.0}
+train  v1: score 0.848 | decks  21.3 | homes  80% | other  47% | requests   88 
+       v2: score 0.899 | decks  17.3 | homes  85% | other  61% | requests   88
+valid  v1: score 0.616 | decks  15.2 | homes  53% | other  40% | requests   89 
+       v2: score 0.665 | decks  12.1 | homes  59% | other  49% | requests   89
