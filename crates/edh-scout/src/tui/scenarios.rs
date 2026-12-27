@@ -244,7 +244,6 @@ impl<'a> Browser<'a> {
         let count_columns = filters::count_columns(&counts);
         let (types, _) = filters::split(args.iter().map(|a| a.parse().unwrap()).collect());
         let heading = filters::heading("Alpha One", " · ", &types, &counts);
-        let title = heading.full();
         let mut pool =
             Pool::new(&world.cards, &world.combos, &edh_data::tags::NO_TAGS, HashMap::new(), PoolStats::default())
                 .with_filters(counts.clone());
@@ -269,7 +268,6 @@ impl<'a> Browser<'a> {
             pool.decks.push(Entry { deck, score, matches });
         }
         let settings = Settings {
-            title,
             heading,
             target: Target::new(edh_data::deck::BracketRange::new(2, 3), None),
             mode: RankMode::Fit,

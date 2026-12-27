@@ -367,8 +367,7 @@ const START_BUDGET: std::time::Duration = std::time::Duration::from_secs(2);
 
 /// A scout in progress: decks so far, and the background work still filling them in.
 struct Session<'a> {
-    title: String,
-    /// The title as the browser's header says it, in pieces it can shorten.
+    /// The title, in pieces the browser's header can shorten ([`Heading::full`] in reports).
     heading: Heading,
     /// Default export directory name (`edh-scout-<name>`).
     name: String,
@@ -684,17 +683,7 @@ fn start_single<'a>(
     }
     let fetcher = (!to_fetch.is_empty())
         .then(|| Fetcher::spawn(Arc::clone(http), store.clone(), to_fetch, opts.commanders.clone()));
-    Ok(Session {
-        title,
-        heading,
-        name: slug,
-        pool,
-        fetcher,
-        backlog,
-        show_commander: false,
-        count_columns,
-        source: None,
-    })
+    Ok(Session { heading, name: slug, pool, fetcher, backlog, show_commander: false, count_columns, source: None })
 }
 
 /// No commander: find decks matching the `-T` filters across the commanders EDHREC lists for the
@@ -839,7 +828,6 @@ fn start_search<'a>(
         SearchOptions { scan, rule, ..how },
     );
     Ok(Session {
-        title: format!("decks with {wanted}"),
         heading,
         name: format!("search-{}", slugify(&wanted)),
         pool,
@@ -903,7 +891,6 @@ fn run_favorites(http: &Arc<Http>, paths: &Paths, config: &Config, args: Favorit
         .with_favorites(ids);
     let commanders = groups.len();
     let session = Session {
-        title: "favorite decks".into(),
         heading: Heading::plain("favorite decks"),
         name: "favorites".into(),
         pool,
@@ -928,7 +915,8 @@ fn run_favorites(http: &Arc<Http>, paths: &Paths, config: &Config, args: Favorit
 
 /// Browse (or print) the session, then report what it cost.
 fn finish(http: &Arc<Http>, session: Session, show: &Show, target: Target) -> Result<()> {
-    let Session { title, heading, name, mut pool, fetcher, backlog, show_commander, count_columns, source } = session;
+    let Session { heading, name, mut pool, fetcher, backlog, show_commander, count_columns, source } = session;
+    let title = heading.full();
     let output = show.output;
     let export_dir = output.export.clone().unwrap_or_else(|| PathBuf::from(format!("edh-scout-{name}")));
     let scorer = pool.scorer();
@@ -938,7 +926,6 @@ fn finish(http: &Arc<Http>, session: Session, show: &Show, target: Target) -> Re
         let feed = (fetcher.is_some() || !backlog.is_empty()).then(|| Feed::start(scope, scorer, backlog, fetcher));
         if interactive(output.plain) {
             let settings = tui::Settings {
-                title,
                 heading,
                 target,
                 mode: show.rank,
@@ -1129,8 +1116,7 @@ fn run_check(http: &Http, paths: &Paths, config: &Config, args: CheckArgs) -> Re
     drop(status);
     if interactive(args.plain) {
         let settings = tui::Settings {
-            heading: Heading::plain(title.clone()),
-            title,
+            heading: Heading::plain(title),
             target,
             mode: RankMode::Fit,
             weights: Weights::default(),

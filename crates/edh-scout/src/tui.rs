@@ -61,9 +61,7 @@ enum Pane {
 
 /// Everything the browser shows that isn't the decks themselves.
 pub struct Settings {
-    /// The title, as reports have it.
-    pub title: String,
-    /// The title as the header says it, in pieces it shortens when short of room.
+    /// The title, in pieces the header shortens when short of room ([`Heading::full`] in reports).
     pub heading: Heading,
     pub target: Target,
     pub mode: RankMode,
@@ -381,8 +379,9 @@ impl<'a> App<'a> {
             }
             KeyCode::Char('E') => {
                 let ranking: Vec<Ranked> = self.visible.iter().map(|(_, r)| *r).collect();
+                let title = self.settings.heading.full();
                 let input = ReportInput {
-                    title: &self.settings.title,
+                    title: &title,
                     target: &self.settings.target,
                     mode: self.settings.mode,
                     decks: &self.pool.decks,
