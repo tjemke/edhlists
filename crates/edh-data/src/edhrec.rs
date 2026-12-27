@@ -19,7 +19,7 @@ use serde_json::Value;
 use crate::config::{EDHREC_JSON, EDHREC_SITE, TTL_COMMANDER_PAGE, TTL_DECK_TABLE, TTL_SALT};
 use crate::deck::{Bracket, Deck, DeckMeta};
 use crate::http::{Http, Ttl};
-use crate::text::slugify;
+use crate::text::{link_path, slugify};
 
 // --- deck table -----------------------------------------------------------------------------------
 
@@ -161,21 +161,12 @@ pub fn is_deck_id(urlhash: &str) -> bool {
 /// without the scheme or `www.`, and whatever follows the hash), or a bare urlhash (22
 /// characters, as EDHREC makes them).
 pub fn deck_id_from_link(link: &str) -> Option<&str> {
-    const PAGE: &str = "edhrec.com/deckpreview/";
-    let link = link.trim();
-    let rest = ["https://", "http://"].iter().find_map(|s| strip_prefix_ignore_case(link, s)).unwrap_or(link);
-    let rest = strip_prefix_ignore_case(rest, "www.").unwrap_or(rest);
-    let id = match strip_prefix_ignore_case(rest, PAGE) {
-        Some(path) => path.split(['/', '?', '#']).next().unwrap_or_default(),
-        None if rest.len() == 22 => rest,
+    let id = match link_path(link, "edhrec.com") {
+        Some(path) => path.strip_prefix("deckpreview/")?.split('/').next().unwrap_or_default(),
+        None if link.trim().len() == 22 => link.trim(),
         None => return None,
     };
     is_deck_id(id).then_some(id)
-}
-
-fn strip_prefix_ignore_case<'a>(s: &'a str, prefix: &str) -> Option<&'a str> {
-    let head = s.get(..prefix.len())?;
-    head.eq_ignore_ascii_case(prefix).then(|| &s[prefix.len()..])
 }
 
 /// A deck's page (one request).

@@ -88,6 +88,22 @@ pub fn strip_reminder(text: &str) -> String {
     out
 }
 
+/// The path of a link to `host` (`https://`, `http://` or none; `www.` or not; any case), without
+/// its query or fragment: `link_path("https://www.edhrec.com/precons/x?a=1", "edhrec.com")` is
+/// `Some("precons/x")`.
+pub fn link_path<'a>(link: &'a str, host: &str) -> Option<&'a str> {
+    let link = link.trim();
+    let rest = ["https://", "http://"].iter().find_map(|s| strip_prefix_ignore_case(link, s)).unwrap_or(link);
+    let rest = strip_prefix_ignore_case(rest, "www.").unwrap_or(rest);
+    let path = strip_prefix_ignore_case(rest, host)?.strip_prefix('/')?;
+    Some(path.split(['?', '#']).next().unwrap_or_default())
+}
+
+pub fn strip_prefix_ignore_case<'a>(s: &'a str, prefix: &str) -> Option<&'a str> {
+    let head = s.get(..prefix.len())?;
+    head.eq_ignore_ascii_case(prefix).then(|| &s[prefix.len()..])
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -128,6 +144,17 @@ mod tests {
         assert_eq!(civil_date(0), "1970-01-01");
         assert_eq!(civil_date(20_454), "2026-01-01");
         assert_eq!(civil_date(11_016), "2000-02-29");
+    }
+
+    #[test]
+    fn a_links_path_is_read_whatever_its_scheme_and_case() {
+        for link in ["https://edhrec.com/precons/x", "http://WWW.EDHREC.com/precons/x?a=1#b", " edhrec.com/precons/x\n"]
+        {
+            assert_eq!(link_path(link, "edhrec.com"), Some("precons/x"), "{link:?}");
+        }
+        for not in ["https://json.edhrec.com/precons/x", "https://edhrec.community/x", "edhrec.com", "precons/x"] {
+            assert_eq!(link_path(not, "edhrec.com"), None, "{not:?} isn't a link to edhrec.com");
+        }
     }
 
     #[test]
