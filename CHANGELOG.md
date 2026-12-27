@@ -15,6 +15,8 @@ What changed in each version, newest first. How versions are numbered: see *Vers
   without stored decks this found about 4× the matching decks and twice the commanders
   (`notes/package-search/README.md`). A single-card filter (`name:aetherspark=1`) is searched the
   same way.
+- A search term with no letters or digits to look for in card names (`…`, `name:...`) is an error;
+  it used to match every card.
 
 ## 0.4.1
 

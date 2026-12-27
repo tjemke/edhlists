@@ -1463,7 +1463,16 @@ fn text(val: Val) -> Result<Text> {
 /// Names match loosely, like commander names do: case, accents and punctuation ignored.
 fn name_text(val: Val) -> Result<Text> {
     Ok(match val {
-        Val::Plain(s) | Val::Quoted(s) => Text::Contains(search_key(&s).trim().to_string()),
+        Val::Plain(s) | Val::Quoted(s) => {
+            let key = search_key(&s).trim().to_string();
+            if key.is_empty() {
+                // Every name contains nothing: `or …` copied from an example matched every card.
+                let hint =
+                    if s.contains('…') || s.contains("...") { " (for \"and so on\", leave it out)" } else { "" };
+                bail!("'{s}' has no letters or digits to look for in card names, so it would match every card{hint}");
+            }
+            Text::Contains(key)
+        }
         Val::Regex(r) => Text::Regex(regex(&r)?),
     })
 }
@@ -2109,9 +2118,18 @@ mod tests {
             "t>saga",
             "c<m",
             "()",
+            "…",
+            "name:...",
+            "name:\"\"",
+            "&",
         ] {
             assert!(Query::parse(bad).is_err(), "should reject {bad:?}");
         }
+        let e = Query::parse(r#"!"Thief of Sanity" or !"Siphon Insight" or …"#).unwrap_err().to_string();
+        assert!(
+            e.contains("would match every card") && e.contains("leave it out"),
+            "a name search for nothing matches every card, so it should say why and what to do: {e}"
+        );
         let e = Query::parse("frobnicate:x").unwrap_err().to_string();
         assert!(e.contains("frobnicate") && e.contains("t: o:"), "an unknown key should list the known ones: {e}");
     }
