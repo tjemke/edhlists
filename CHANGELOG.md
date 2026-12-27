@@ -21,6 +21,9 @@ What changed in each version, newest first. How versions are numbered: see *Vers
   more.
 - A search term with no letters or digits to look for in card names (`…`, `name:...`) is an error;
   it used to match every card.
+- A `-T` that is only a list of card names (`!"Bribery" or !"Acquire"`) says in a deck's details and
+  the report how many of them the deck has (`2 of 10`) and which it lacks, instead of the query,
+  whose names it repeated.
 
 ## 0.4.1
 

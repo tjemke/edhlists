@@ -9,7 +9,7 @@ use anyhow::Result;
 use edh_goldfish::ManaReport;
 
 use crate::analysis::{Analysis, Score, level_label};
-use crate::filters::CountColumn;
+use crate::filters::{CountColumn, short_label};
 use crate::rank::{RankMode, Ranked, Target};
 use crate::scout::Entry;
 use edh_data::deck::Deck;
@@ -207,14 +207,22 @@ pub fn write_report(dir: &Path, input: &ReportInput) -> Result<PathBuf> {
                 )
             }
         )?;
-        for m in a.matches.iter().filter(|m| m.tells()) {
-            let names: Vec<String> = m
-                .cards
-                .iter()
-                .map(|(n, q)| if *q > 1 { format!("{q} {}", front_face(n)) } else { front_face(n).to_string() })
-                .collect();
-            let list = if names.is_empty() { String::new() } else { format!(" — {}", names.join(" · ")) };
-            writeln!(md, "- `{}`: {}{list}", m.label, m.count)?;
+        for (i, m) in a.matches.iter().enumerate().filter(|(_, m)| m.tells()) {
+            let names = crate::view::card_names(&m.cards);
+            let list = if names.is_empty() { String::new() } else { format!(" — {names}") };
+            match m.of {
+                // A package: its column's name rather than its card names a third time.
+                Some(of) => {
+                    let lacks: Vec<(String, u32)> = m.lacks.iter().map(|n| (n.clone(), 1)).collect();
+                    let lacks = if lacks.is_empty() {
+                        String::new()
+                    } else {
+                        format!("; lacks {}", crate::view::card_names(&lacks))
+                    };
+                    writeln!(md, "- `{}`: {} of {of}{list}{lacks}", short_label(&m.label, i), m.count)?
+                }
+                None => writeln!(md, "- `{}`: {}{list}", m.label, m.count)?,
+            }
         }
         let s = &a.structure;
         writeln!(

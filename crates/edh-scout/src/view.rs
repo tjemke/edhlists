@@ -169,7 +169,7 @@ pub fn detail_lines(
 
     // What the -T card filters counted, but for the quiet ones (one Urza's Saga, no sagas)
     let told: Vec<Line<'static>> =
-        a.matches.iter().enumerate().filter(|(_, m)| m.tells()).map(|(i, m)| matched_line(m, i)).collect();
+        a.matches.iter().enumerate().filter(|(_, m)| m.tells()).flat_map(|(i, m)| matched_lines(m, i)).collect();
     if !told.is_empty() {
         out.extend(told);
         out.push(Line::default());
@@ -495,31 +495,51 @@ fn mana_lines(mana: ManaView) -> Vec<Line<'static>> {
     }
 }
 
-pub fn matched_line(m: &Matched, i: usize) -> Line<'static> {
+/// What one `-T` counted in a deck: its column's name, the count, the filter as typed (when the
+/// name is short for it) and the cards counted. For a package (a few named cards), the count says
+/// out of how many and a second line the cards the deck lacks, instead of the filter, whose card
+/// names those two lines already give.
+pub fn matched_lines(m: &Matched, i: usize) -> Vec<Line<'static>> {
     let short = short_label(&m.label, i);
     let color = match (&m.wanted, m.passes) {
         (None, _) => Color::Reset,
         (Some(_), true) => GOOD,
         (Some(_), false) => BAD,
     };
+    let count = match m.of {
+        Some(of) => format!("{} of {of}  ", m.count),
+        None => format!("{:<4}", m.count),
+    };
     let mut l = vec![
         Span::styled(format!("{short:<LABEL_WIDTH$}"), Style::new().fg(counted_color(i))),
-        Span::styled(format!("{:<4}", m.count), Style::new().bold().fg(color)),
+        Span::styled(count, Style::new().bold().fg(color)),
     ];
     if let (Some(wanted), false) = (&m.wanted, m.passes) {
         l.push(Span::styled(format!("wants {wanted}  "), Style::new().fg(BAD)));
     }
-    if short != m.label {
+    if short != m.label && m.of.is_none() {
         l.push(Span::styled(format!("{}  ", m.label), Style::new().fg(DIM)));
     }
-    let names: Vec<String> = m
-        .cards
+    l.push(Span::raw(card_names(&m.cards)));
+    let mut lines = vec![Line::from(l)];
+    if m.of.is_some() && !m.lacks.is_empty() {
+        let lacks: Vec<(String, u32)> = m.lacks.iter().map(|n| (n.clone(), 1)).collect();
+        lines.push(Line::from(vec![
+            Span::raw(" ".repeat(LABEL_WIDTH)),
+            Span::styled(format!("lacks {}", card_names(&lacks)), Style::new().fg(DIM)),
+        ]));
+    }
+    lines
+}
+
+/// Cards with their quantities (`2 Island`), front faces only. Legendary names have commas of their
+/// own, so entries are set apart with dots.
+pub fn card_names(cards: &[(String, u32)]) -> String {
+    let names: Vec<String> = cards
         .iter()
         .map(|(n, q)| if *q > 1 { format!("{q} {}", front_face(n)) } else { front_face(n).to_string() })
         .collect();
-    // Legendary names have commas of their own, so entries are set apart with dots.
-    l.push(Span::raw(names.join(" · ")));
-    Line::from(l)
+    names.join(" · ")
 }
 
 /// Word-wrap `lines` to `width` columns. Continuation lines of a labelled field start in the value
@@ -882,10 +902,10 @@ mod tests {
             cards: vec![("Bonesplitter".into(), 1), ("Sword of Fire and Ice".into(), 1), ("Lizard Blades".into(), 1)],
             wanted: Some("2+".into()),
             passes: true,
-            quiet: false,
+            ..Default::default()
         };
         assert_eq!(
-            text(&wrap_lines(vec![matched_line(&m, 0)], 40)),
+            text(&wrap_lines(matched_lines(&m, 0), 40)),
             [
                 "equip      3   equipment  Bonesplitter ·",
                 "           Sword of Fire and Ice ·",
@@ -898,11 +918,40 @@ mod tests {
             cards: vec![("Mountain".into(), 12)],
             wanted: None,
             passes: true,
-            quiet: false,
+            ..Default::default()
         };
-        assert_eq!(text(&[matched_line(&q, 1)]), [r#"Q2         12  o:"create a treasure"  12 Mountain"#]);
+        assert_eq!(text(&matched_lines(&q, 1)), [r#"Q2         12  o:"create a treasure"  12 Mountain"#]);
         let short = Matched { label: "ramp".into(), count: 7, wanted: Some("10+".into()), ..Default::default() };
-        assert_eq!(text(&[matched_line(&short, 0)]), ["ramp       7   wants 10+  "]);
+        assert_eq!(text(&matched_lines(&short, 0)), ["ramp       7   wants 10+  "]);
+    }
+
+    #[test]
+    fn a_package_line_names_each_of_its_cards_once() {
+        let names = ["Thief of Sanity", "Siphon Insight", "Hostage Taker", "Court of Locthwain"];
+        let card = |name: &str| edh_data::cards::Card { name: name.into(), ..Default::default() };
+        let cards = CardDb::new(names.iter().chain(&["Island"]).map(|n| card(n)).collect());
+        let query = names.map(|n| format!("!\"{n}\"")).join(" or ");
+        let filter = match format!("{query}=3+").parse::<crate::filters::Filter>().unwrap() {
+            crate::filters::Filter::Cards(c) => c.compile(&cards, None).unwrap(),
+            _ => unreachable!(),
+        };
+        for has in [&names[..0], &names[..2], &names[..]] {
+            let deck = Deck {
+                cards: has.iter().chain(&["Island"]).map(|n| (n.to_string(), 1)).collect(),
+                ..Default::default()
+            };
+            let shown = text(&matched_lines(&filter.count(&deck, &cards), 0)).join("\n");
+            for name in names {
+                assert_eq!(
+                    shown.matches(name).count(),
+                    1,
+                    "with {} of the package, {name} should be named once, as had or lacked: {shown:?}",
+                    has.len()
+                );
+            }
+            assert!(!shown.contains("Island"), "only the package's cards: {shown:?}");
+            assert!(!shown.contains('!'), "the query adds nothing the names don't: {shown:?}");
+        }
     }
 
     #[test]

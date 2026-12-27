@@ -392,7 +392,10 @@ impl CardFilter {
                 matching
             }
         };
-        Ok(CompiledFilter { filter: self, matching })
+        let hits: Vec<usize> = matching.iter().enumerate().filter(|(_, m)| **m).map(|(i, _)| i).collect();
+        let named = matches!(&self.counted, Counted::Query(q) if q.names_only());
+        let package = (named && (2..=PACKAGE_MAX).contains(&hits.len())).then_some(hits);
+        Ok(CompiledFilter { filter: self, matching, package })
     }
 
     /// Words an EDHREC theme built around this might be named after.
@@ -571,6 +574,12 @@ pub struct Matched {
     /// [`CompiledFilter::quiet`].
     #[serde(default)]
     pub quiet: bool,
+    /// For a filter that's only a list of card names (see [`CompiledFilter::count`]): how many it
+    /// names, and those the deck lacks (in the card database's order).
+    #[serde(default)]
+    pub of: Option<u32>,
+    #[serde(default)]
+    pub lacks: Vec<String>,
 }
 
 impl Matched {
@@ -586,6 +595,9 @@ pub struct CompiledFilter {
     pub filter: CardFilter,
     /// Per [`CardDb`] position: does that card count?
     matching: Vec<bool>,
+    /// The positions of the cards it names, if it's only a list of 2 to [`PACKAGE_MAX`] card names
+    /// (`!"Bribery" or !"Acquire"`): a deck's line then says which it has and which it lacks.
+    package: Option<Vec<usize>>,
 }
 
 impl CompiledFilter {
@@ -598,11 +610,17 @@ impl CompiledFilter {
             quiet: self.quiet(),
             ..Default::default()
         };
+        let mut present = HashSet::new();
         for (name, &qty) in &deck.cards {
-            if cards.position(name).is_some_and(|i| self.matching.get(i) == Some(&true)) {
+            if let Some(i) = cards.position(name).filter(|&i| self.matching.get(i) == Some(&true)) {
                 m.count += qty;
                 m.cards.push((name.clone(), qty));
+                present.insert(i);
             }
+        }
+        if let Some(package) = &self.package {
+            m.of = Some(package.len() as u32);
+            m.lacks = package.iter().filter(|i| !present.contains(*i)).map(|&i| cards.cards[i].name.clone()).collect();
         }
         m.passes = f.passes(m.count);
         m

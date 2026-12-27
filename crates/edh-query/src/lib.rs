@@ -595,6 +595,19 @@ impl Query {
 
     /// The text it looks for in type lines and rules text, not negated (and not regexes or `~`):
     /// "equipment" for `t:equipment`, "create a treasure" for `o:"create a treasure"`.
+    /// Is it only exact card names, joined by `or` (`!"Bribery" or !"Acquire"`)? Then the cards it
+    /// matches say all there is to it.
+    pub fn names_only(&self) -> bool {
+        fn go(e: &Expr) -> bool {
+            match e {
+                Expr::Or(v) => v.iter().all(go),
+                Expr::Term(Term::ExactName(_)) => true,
+                _ => false,
+            }
+        }
+        go(&self.expr)
+    }
+
     pub fn texts(&self) -> Vec<String> {
         let mut out = Vec::new();
         self.expr.walk(&mut |t, negated| {
@@ -2084,6 +2097,16 @@ mod tests {
         assert!(Query::parse(r#"o:"create a treasure""#).unwrap().words().is_empty());
         let q = Query::parse(r#"(t:equipment or o:"create a treasure") -t:creature o:/x/ o:"~ deals""#).unwrap();
         assert_eq!(q.texts(), vec!["equipment", "create a treasure"]);
+    }
+
+    #[test]
+    fn a_list_of_exact_names_is_only_names() {
+        let names_only = |s: &str| Query::parse(s).unwrap().names_only();
+        assert!(names_only(r#"!"Bribery" or !"Acquire" or (!"Hostage Taker" or !Thief)"#));
+        assert!(names_only(r#"!"Sol Ring""#));
+        assert!(!names_only(r#"!"Bribery" or t:equipment"#), "a type search too");
+        assert!(!names_only("name:bribery"), "part of a name, not the name");
+        assert!(!names_only(r#"!"Bribery" -!"Acquire""#), "a negation");
     }
 
     #[test]
