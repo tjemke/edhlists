@@ -538,6 +538,23 @@ pub fn lacks_text(m: &Matched) -> Option<String> {
     Some(format!("lacks {}", card_names(&lacks)))
 }
 
+/// How many terminal columns `text` takes.
+pub fn width(text: &str) -> usize {
+    Span::raw(text).width()
+}
+
+/// As much of `text` as fits in `columns` terminal columns, in whole characters.
+pub fn cut_to(text: &str, columns: usize) -> String {
+    let mut used = 0;
+    let mut buf = [0; 4];
+    text.chars()
+        .take_while(|c| {
+            used += width(c.encode_utf8(&mut buf));
+            used <= columns
+        })
+        .collect()
+}
+
 /// Cards with their quantities (`2 Island`), front faces only. Legendary names have commas of their
 /// own, so entries are set apart with dots.
 pub fn card_names(cards: &[(String, u32)]) -> String {
@@ -929,6 +946,14 @@ mod tests {
         assert_eq!(text(&matched_lines(&q, 1)), [r#"Q2         12  o:"create a treasure"  12 Mountain"#]);
         let short = Matched { label: "ramp".into(), count: 7, wanted: Some("10+".into()), ..Default::default() };
         assert_eq!(text(&matched_lines(&short, 0)), ["ramp       7   wants 10+  "]);
+    }
+
+    #[test]
+    fn text_is_cut_to_the_columns_it_takes_not_its_characters() {
+        assert_eq!(cut_to("Equipment", 5), "Equip");
+        assert_eq!(cut_to("日本語のカード", 5), "日本", "wide characters take two columns each, and aren't split");
+        assert_eq!(width(&cut_to("日本語のカード", 5)), 4);
+        assert_eq!(cut_to("short", 40), "short");
     }
 
     #[test]

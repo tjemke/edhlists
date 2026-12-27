@@ -24,8 +24,8 @@ use crate::mana;
 use crate::rank::{RankMode, Ranked, Target, Weights, hoist, mix, rank};
 use crate::scout::{Entry, Feed, FeedEvent, FetchEvent, Pool};
 use crate::view::{
-    ACCENT, BAD, DIM, GOOD, ManaView, OK, counted_color, deck_identity, detail_lines, grouped_list, identity_line,
-    power_color, score_color, wrap_lines,
+    ACCENT, BAD, DIM, GOOD, ManaView, OK, counted_color, cut_to, deck_identity, detail_lines, grouped_list,
+    identity_line, power_color, score_color, width, wrap_lines,
 };
 
 /// What the header leaves out when it runs short of room, in the order it does.
@@ -38,7 +38,7 @@ enum HeaderDrop {
     Target,
 }
 
-/// How the header's title says one filter: in full, cut short to this many characters (`…`
+/// How the header's title says one filter: in full, cut short to this many columns (`…`
 /// included), or by its count column (`6+ Q1`).
 #[derive(Clone, Copy, PartialEq)]
 enum Said {
@@ -47,10 +47,10 @@ enum Said {
     Short,
 }
 
-/// A filter cut short shows at least this many characters more than its column's name, which would
+/// A filter cut short shows at least this many columns more than its column's name, which would
 /// otherwise say as much in less room.
 const CUT_MORE: usize = 8;
-/// A filter without a column's name to fall back on is cut to no fewer characters than this.
+/// A filter without a column's name to fall back on is cut to no fewer columns than this.
 const CUT_LEAST: usize = 12;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -552,13 +552,13 @@ impl<'a> App<'a> {
             if !shrink {
                 return None;
             }
-            let len = |k: usize| self.said_text(shown[k], said[k]).chars().count();
+            let len = |k: usize| width(&self.said_text(shown[k], said[k]));
             let k = (0..shown.len())
                 .filter(|&k| said[k] != Said::Short && !stuck[k])
                 .max_by_key(|&k| (len(k), std::cmp::Reverse(k)))?;
             let want = len(k).saturating_sub(over);
             said[k] = match &parts[shown[k]].short {
-                Some(short) if want >= short.chars().count() + CUT_MORE => Said::Cut(want),
+                Some(short) if want >= width(short) + CUT_MORE => Said::Cut(want),
                 Some(_) => Said::Short,
                 None => {
                     stuck[k] = true;
@@ -582,19 +582,19 @@ impl<'a> App<'a> {
         over = over.saturating_sub(room);
         while over > 0 && spans.len() > 1 {
             let last = spans.last_mut().expect("more than one span");
-            let n = last.content.chars().count();
+            let n = last.width();
             if n <= over {
                 over -= n;
                 spans.pop();
             } else {
-                last.content = last.content.chars().take(n - over).collect::<String>().into();
+                last.content = cut_to(&last.content, n - over).into();
                 over = 0;
             }
         }
         if over > 0 {
             let lead = &mut spans[0];
-            let n = lead.content.chars().count();
-            lead.content = lead.content.chars().take(n.saturating_sub(over).max(1)).collect::<String>().into();
+            let n = lead.width();
+            lead.content = cut_to(&lead.content, n.saturating_sub(over).max(1)).into();
         }
         spans.push(Span::styled("…", Style::new().bold()));
         spans.push(trailing);
@@ -606,9 +606,7 @@ impl<'a> App<'a> {
         let part = &self.settings.heading.parts[i];
         match (said, &part.short) {
             (Said::Short, Some(short)) => short.clone(),
-            (Said::Cut(n), _) if n < part.full.chars().count() => {
-                part.full.chars().take(n.saturating_sub(1)).chain(['…']).collect()
-            }
+            (Said::Cut(n), _) if n < width(&part.full) => format!("{}…", cut_to(&part.full, n.saturating_sub(1))),
             _ => part.full.clone(),
         }
     }
