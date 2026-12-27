@@ -594,8 +594,6 @@ impl Query {
         })
     }
 
-    /// The text it looks for in type lines and rules text, not negated (and not regexes or `~`):
-    /// "equipment" for `t:equipment`, "create a treasure" for `o:"create a treasure"`.
     /// Is it only exact card names, joined by `or` (`!"Bribery" or !"Acquire"`)? Then the cards it
     /// matches say all there is to it.
     pub fn names_only(&self) -> bool {
@@ -609,6 +607,8 @@ impl Query {
         go(&self.expr)
     }
 
+    /// The text it looks for in type lines and rules text, not negated (and not regexes or `~`):
+    /// "equipment" for `t:equipment`, "create a treasure" for `o:"create a treasure"`.
     pub fn texts(&self) -> Vec<String> {
         let mut out = Vec::new();
         self.expr.walk(&mut |t, negated| {
