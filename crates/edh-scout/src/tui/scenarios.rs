@@ -82,6 +82,46 @@ impl World {
         }
     }
 
+    /// The world with one combo that needs a generic piece: Grizzly Bears and any instant or
+    /// sorcery that untaps a creature, as Commander Spellbook writes a template; and two cards
+    /// that fit it.
+    fn with_template_combo() -> Self {
+        use std::collections::BTreeMap;
+
+        use edh_data::combos::{Combo, ComboCard, Requirement, Template};
+        let mut world = Self::new();
+        let untapper = |name: &str| Card {
+            name: name.into(),
+            type_line: "Instant".into(),
+            oracle: vec!["Untap target creature.".into()],
+            ..Default::default()
+        };
+        let mut cards = world.cards.cards.clone();
+        cards.extend([untapper("Untap One"), untapper("Untap Two")]);
+        world.cards = CardDb::new(cards);
+        let combo = Combo {
+            id: "1--28".into(),
+            cards: vec![ComboCard { name: "Grizzly Bears".into(), zones: "B".into(), must_be_commander: false }],
+            requires: vec![Requirement { template: 28, quantity: 1 }],
+            produces: vec![1],
+            mana_value_needed: 0.0,
+            notable_prerequisites: String::new(),
+            bracket_tag: "S".into(),
+            bracket: None,
+            popularity: None,
+        };
+        world.combos =
+            ComboDb::new(String::new(), BTreeMap::from([(1, "Infinite magecraft triggers".into())]), vec![combo]);
+        world.combos.templates = BTreeMap::from([(
+            28,
+            Template {
+                name: "Instant or Sorcery that untaps a Creature".into(),
+                query: Some(r#"(t:instant or t:sorcery) o:"untap target creature""#.into()),
+            },
+        )]);
+        world
+    }
+
     /// Forge's scripts for every card: the engines' make mana when Swamps do, the rest's say only
     /// what the card is.
     fn scripts(&self) -> ForgeDb {
@@ -431,6 +471,27 @@ fn a_deck_marked_as_favorite_leads_the_list_with_the_cursor_on_it() {
     assert_eq!(b.ids(), ["x", "a", "b", "c", "d"]);
     assert_eq!(b.selected().as_deref(), Some("d"));
     assert!(b.status().contains("removed"), "status: {}", b.status());
+}
+
+#[test]
+fn a_combo_with_a_generic_piece_is_shown_only_with_a_card_that_fits_and_says_how_many() {
+    let w = World::with_template_combo();
+    let decks = [
+        scored_with("untappers", 6.2, "Alpha One", &["Grizzly Bears", "Untap One", "Untap Two"]),
+        scored_with("bears", 6.0, "Alpha One", &["Grizzly Bears"]),
+    ];
+    let mut b = Browser::build(&w, decks.into(), true, false, &[]);
+    let text = b.text(240, 60).join("\n");
+    assert!(
+        text.contains("Grizzly Bears + an instant/sorcery that untaps a creature (2 in deck)"),
+        "the combo should name its generic piece and count the deck's cards that fit it:\n{text}"
+    );
+    b.press("j");
+    let text = b.text(240, 60).join("\n");
+    assert!(
+        !text.contains("untaps a creature") && !text.contains("Combos"),
+        "a deck with nothing to untap with shouldn't be credited with the combo:\n{text}"
+    );
 }
 
 #[test]

@@ -24,6 +24,14 @@ What changed in each version, newest first. How versions are numbered: see *Vers
 - A `-T` that is only a list of card names (`!"Bribery" or !"Acquire"`) says in a deck's details and
   the report how many of them the deck has (`2 of 10`) and which it lacks, instead of the query,
   whose names it repeated.
+- A combo with a generic piece (a Commander Spellbook template) names it, and says how many of the
+  deck's cards fit it: `Stella Lee, Wild Card + an instant/sorcery that untaps a creature (2 in
+  deck)`, in a deck's details and the report. A deck with no card that fits no longer gets the
+  combo, there or in its bracket; EDHPowerLevel's own reading, which doesn't check, is kept as it
+  was. Of 24.7k stored decks, 1,261 lose a combo this way (2,675 of the 3,932 combos with a generic
+  piece found by their named cards alone; the most common is Hullbreaker Horror's), and none changes
+  bracket. A piece Spellbook gives no search for (24 of its 186) is still counted, marked `(not
+  checked)`. The combo database is rebuilt from the kept download once, on the first run.
 - A `/regex/` in a search (`-T`) is read as Scryfall reads it: `^` and `$` at each line of the rules
   text (and where reminder text was cut), `{T}` the symbol, and its shorthands (`\sm` any mana
   symbol, `\sc` a coloured one, `\ss`, `\smh`, `\smp`, `\spt`, `\spp`, `\smm`). `\sc` used to mean

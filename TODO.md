@@ -93,6 +93,19 @@ The mana goldfish keeps its own list: `crates/edh-goldfish/TODO.md`.
 
 ## Maybe
 
+- [ ] **Say which cards fit a combo's generic piece**, not only how many (`(2 in deck)`): in the
+  report or as a second line under the combo in the details (`view.rs`, `analysis.rs`'s
+  `template_counts` already walks them). Most combos with a template have 1–3 such cards in a deck;
+  a broad template (template 207, "creature castable with two or less mana", fits 5,056 cards) would
+  need a cut-off. *Small.*
+- [ ] **Treat Spellbook's popularity and EDHREC's combo votes with care for combos with a generic
+  piece.** Spellbook fills `popularity` from EDHREC's `spellbook_counts.json`, where a combo with one
+  named card is an error (`NOT_ENOUGH_CARDS`, the 7 such combos in December 2026, Stella Lee's
+  `5534--28` among them) that Spellbook stores as 0 decks, and a combo with more is counted by its
+  named cards only (Hullbreaker Horror + Sol Ring + a template: 387k decks). EDHREC's votes are
+  matched by card names here too (`combo_key` in `analysis.rs`), so template variants with the same
+  cards share one vote, and a one-card combo never has one. Nothing shows `popularity` yet; if it
+  ever ranks or labels combos, read 0 on such a combo as unknown. *Small.*
 - [ ] **Keep `B4↑` from squeezing the list below 41 columns.** The browser's bracket column grows
   to 3 cells only while a deck on screen moved since it was saved (`tui.rs`), so narrow terminals
   are fine otherwise; with such a deck in view at 40 columns, `Power*` is squeezed out. Drop the

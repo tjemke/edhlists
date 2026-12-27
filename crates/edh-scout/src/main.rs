@@ -469,6 +469,7 @@ fn run_scout(http: &Arc<Http>, paths: &Paths, config: &Config, args: ScoutArgs) 
             card_filters,
             keep_fetching,
             &lands,
+            paths.scryfall_tags_raw(),
             &status,
         )?,
         None => start_search(
@@ -489,6 +490,7 @@ fn run_scout(http: &Arc<Http>, paths: &Paths, config: &Config, args: ScoutArgs) 
                 rule: FetchRule::Spread,
             },
             &lands,
+            paths.scryfall_tags_raw(),
             &status,
         )?,
     };
@@ -609,6 +611,7 @@ fn start_single<'a>(
     card_filters: Vec<CompiledFilter>,
     keep_fetching: bool,
     lands: &Lands,
+    tags: PathBuf,
     status: &Status,
 ) -> Result<Session<'a>> {
     let mut commanders = vec![resolve_commander(cards, name, "commander", status)?];
@@ -642,6 +645,7 @@ fn start_single<'a>(
         stats.queued = to_fetch.len() + more.len();
     }
     let mut pool = Pool::new(cards, combos, salt, stats)
+        .with_tags(tags)
         .with_system(target.system)
         .with_filters(card_filters)
         .with_store(store.clone())
@@ -713,6 +717,7 @@ fn start_search<'a>(
     card_filters: Vec<CompiledFilter>,
     how: SearchOptions,
     lands: &Lands,
+    tags: PathBuf,
     status: &Status,
 ) -> Result<Session<'a>> {
     if select.types.is_empty() && !card_filters.iter().any(|f| f.filter.has_range()) {
@@ -827,6 +832,7 @@ fn start_search<'a>(
     ));
     let stats = PoolStats { commanders_total: scan, ..Default::default() };
     let pool = Pool::new(cards, combos, salt, stats)
+        .with_tags(tags)
         .with_system(target.system)
         .with_filters(card_filters)
         .with_store(store.clone())
@@ -897,6 +903,7 @@ fn run_favorites(http: &Arc<Http>, paths: &Paths, config: &Config, args: Favorit
     let salt = load_salt(http);
     let stats = PoolStats { commanders_total: groups.len(), ..Default::default() };
     let pool = Pool::new(&cards, &combos, salt, stats)
+        .with_tags(paths.scryfall_tags_raw())
         .with_system(target.system)
         .with_store(store.clone())
         .with_lands(lands.choice, lands.precons.as_ref())
@@ -1110,6 +1117,7 @@ fn run_check(http: &Http, paths: &Paths, config: &Config, args: CheckArgs) -> Re
     status.step("loading EDHREC's salt scores");
     let lands = lands_from(&args.lands, &config.search, paths, &status);
     let mut pool = Pool::new(&cards, &combos, load_salt(http), PoolStats::default())
+        .with_tags(paths.scryfall_tags_raw())
         .with_system(target.system)
         .with_lands(lands.choice, lands.precons.as_ref());
     if let Some(store) = &store {

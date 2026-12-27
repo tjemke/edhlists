@@ -8,6 +8,7 @@
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::io::IsTerminal;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, RwLock};
@@ -36,6 +37,7 @@ use crate::package::{Candidate, PackageSeed};
 use crate::plan::{EXPAND_BY, FetchRule, SearchPlan};
 use crate::rank::Ranked;
 use crate::select::{Ceiling, SelectOptions, select};
+use crate::templates::Templates;
 use edh_data::mana::ColorSet;
 use edh_data::precons::PreconDb;
 
@@ -614,6 +616,8 @@ impl Commanders {
 pub struct Scorer<'a> {
     cards: &'a CardDb,
     combos: &'a ComboDb,
+    /// The cards that fit the combos' generic pieces, worked out as decks need them.
+    templates: Templates<'a>,
     salt: HashMap<String, f64>,
     commanders: RwLock<Commanders>,
     /// `-T` card filters: decks failing one are left out.
@@ -775,6 +779,7 @@ impl Scorer<'_> {
         f(&Context {
             cards: self.cards,
             combos: self.combos,
+            templates: &self.templates,
             commander: sources.and_then(|s| s.page.as_ref()),
             salt: &self.salt,
             edhrec_combos: sources.map(|s| s.combos.as_slice()).unwrap_or(&[]),
@@ -817,6 +822,7 @@ impl<'a> Pool<'a> {
         let scorer = Scorer {
             cards,
             combos,
+            templates: Templates::new(cards, combos, None),
             salt,
             commanders: RwLock::default(),
             filters: Vec::new(),
@@ -835,6 +841,14 @@ impl<'a> Pool<'a> {
     /// Only keep decks that pass every one of these card filters (set before adding decks).
     pub fn with_filters(mut self, filters: Vec<CompiledFilter>) -> Self {
         self.scorer_mut().filters = filters;
+        self
+    }
+
+    /// Read Scryfall Tagger's tags from `path` when a combo's generic piece searches by them
+    /// (`otag:`); without them, such a piece isn't checked (set before scoring).
+    pub fn with_tags(mut self, path: PathBuf) -> Self {
+        let scorer = self.scorer_mut();
+        scorer.templates = Templates::new(scorer.cards, scorer.combos, Some(path));
         self
     }
 

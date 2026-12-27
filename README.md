@@ -353,14 +353,14 @@ edh-scout puts right seven of the site's mistakes, which moves 311 of 24.7k stor
 2026 brackets; EDHREC sides with edh-scout in 145 of them, with the site in 33): the price and
 popularity curves run smoothly between their stops instead of jumping at each (246 decks, power 0.02
 lower on average and at most 0.42; the site's bracket thresholds are kept), a 2-card combo needing a
-generic piece ("an instant or sorcery") counts, as the site's code means it to (23, all to B4), a
-power level of 10 gets B5 instead of no bracket (15), taxes such as Thorn of Amethyst aren't mass
-land denial (14, all B5 on the site), magecraft ("whenever you cast or copy …") doesn't copy spells
-(11), Magistrate's Scepter is on the restricted list (1), and a card at exactly $100 keeps its price
-impact. Where the site's page shows another bracket the details say why (`EDHPowerLevel shows B5
-Unlimited: it takes Thorn of Amethyst for mass land denial`), unless all that tells them apart is a
-power level less than 0.1 from ours, just across a threshold. The rest are kept, as
-`crates/edhpl/README.md` explains.
+generic piece ("an instant or sorcery") counts, as the site's code means it to, when the deck has a
+card that fits it (23, all to B4), a power level of 10 gets B5 instead of no bracket (15), taxes
+such as Thorn of Amethyst aren't mass land denial (14, all B5 on the site), magecraft ("whenever you
+cast or copy …") doesn't copy spells (11), Magistrate's Scepter is on the restricted list (1), and a
+card at exactly $100 keeps its price impact. Where the site's page shows another bracket the details
+say why (`EDHPowerLevel shows B5 Unlimited: it takes Thorn of Amethyst for mass land denial`),
+unless all that tells them apart is a power level less than 0.1 from ours, just across a threshold.
+The rest are kept, as `crates/edhpl/README.md` explains.
 
 EDHREC's brackets are watched: if its deck table starts leaving decks without a bracket or at B1
 again (owners' declarations, not its estimates), or its combo votes change buckets or drop the

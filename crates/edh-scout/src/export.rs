@@ -264,7 +264,7 @@ pub fn write_report(dir: &Path, input: &ReportInput) -> Result<PathBuf> {
                 "- Combo [{}{}]: {} → {}",
                 c.tag,
                 c.vote_label(a.bracket.system).map(|v| format!(", {v}")).unwrap_or_default(),
-                c.cards.join(" + "),
+                c.pieces(),
                 c.results.join("; ")
             )?;
         }

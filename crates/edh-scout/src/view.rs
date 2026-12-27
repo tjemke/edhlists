@@ -317,7 +317,7 @@ pub fn detail_lines(
     if !a.combos.is_empty() {
         out.push(Line::from(vec![label("Combos"), Span::raw(format!("{} known", a.combos.len()))]));
         for c in a.combos.iter().take(6) {
-            let mut l = vec![label(""), Span::styled(BULLET, Style::new().fg(DIM)), Span::raw(c.cards.join(" + "))];
+            let mut l = vec![label(""), Span::styled(BULLET, Style::new().fg(DIM)), Span::raw(c.pieces())];
             l.push(Span::styled(format!(" → {}", c.results.join("; ")), Style::new().fg(DIM)));
             let tag = match c.vote_label(a.bracket.system) {
                 Some(v) => format!(" [{} · {v}]", c.tag),

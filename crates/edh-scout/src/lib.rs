@@ -18,5 +18,6 @@ pub mod roles;
 pub mod scout;
 pub mod select;
 pub mod status;
+pub mod templates;
 pub mod tui;
 pub mod view;

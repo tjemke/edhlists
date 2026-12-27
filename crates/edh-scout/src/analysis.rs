@@ -14,11 +14,14 @@ use serde::{Deserialize, Serialize};
 
 use crate::filters::Matched;
 use crate::roles::{self, Entry, Structure};
+use crate::templates::Templates;
 
 /// Shared, per-commander inputs for analysing many decks.
 pub struct Context<'a> {
     pub cards: &'a CardDb,
     pub combos: &'a ComboDb,
+    /// The cards that fit the combos' generic pieces.
+    pub templates: &'a Templates<'a>,
     pub commander: Option<&'a CommanderPage>,
     /// Top-salt cards, by front-face name.
     pub salt: &'a HashMap<String, f64>,
@@ -133,6 +136,10 @@ pub struct Synergy {
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct ComboInfo {
     pub cards: Vec<String>,
+    /// The generic pieces it needs besides its cards (Spellbook's templates), and how many cards
+    /// in the deck fit each.
+    #[serde(default)]
+    pub needs: Vec<Need>,
     pub results: Vec<String>,
     /// Commander Spellbook's tag (Exhibition ... Ruthless).
     pub tag: String,
@@ -140,7 +147,32 @@ pub struct ComboInfo {
     pub vote: Option<String>,
 }
 
+/// A generic combo piece: "an instant/sorcery that untaps a creature".
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Need {
+    pub what: String,
+    /// How many of the deck's other cards fit it; `None` when that can't be checked.
+    pub in_deck: Option<u32>,
+}
+
+impl Need {
+    /// What a combo line says after it: "(3 in deck)", "(not checked)".
+    pub fn count_label(&self) -> String {
+        match self.in_deck {
+            Some(n) => format!("({n} in deck)"),
+            None => "(not checked)".into(),
+        }
+    }
+}
+
 impl ComboInfo {
+    /// Its cards and generic pieces: "Stella Lee, Wild Card + an instant/sorcery that untaps a
+    /// creature (3 in deck)".
+    pub fn pieces(&self) -> String {
+        let needs = self.needs.iter().map(|n| format!("{} {}", n.what, n.count_label()));
+        self.cards.iter().cloned().chain(needs).collect::<Vec<_>>().join(" + ")
+    }
+
     /// EDHREC's community vote, saying which brackets it was cast under when that isn't
     /// `system`: "voted B4-5", "voted B4-5 (Feb 2026)".
     pub fn vote_label(&self, system: System) -> Option<String> {
@@ -273,7 +305,7 @@ fn site_differences((site, site_power): (&BracketReport, f64), (ours, power): (&
 /// Bump when a change to scoring (here, in `roles.rs` or in `edhpl`) changes any deck's [`Score`]:
 /// scores the deck database kept from an older version are then worked out again. The
 /// `scores_are_pinned_to_the_scorer_version` test fails when a change goes unnoticed.
-pub const SCORER_VERSION: u32 = 3;
+pub const SCORER_VERSION: u32 = 4;
 
 /// What a [`Score`] depends on besides the deck itself: the scorer, the card and combo databases
 /// (prices, Game Changers, Tagger roles and combos all move with `sync`) and the bracket system,
@@ -448,11 +480,31 @@ pub fn resolve<'a>(deck: &Deck, cards: &'a CardDb) -> (Vec<Entry<'a>>, Vec<Strin
     (entries, unknown)
 }
 
-/// The Spellbook combos whose cards are all in the deck.
+/// The Spellbook combos whose cards are all in the deck, as the site finds them: their generic
+/// pieces aren't checked.
 pub fn included_combos<'a>(entries: &[Entry], combos: &'a ComboDb) -> Vec<&'a spellbook::Combo> {
     let names: HashSet<String> = entries.iter().map(|e| e.card.name.clone()).collect();
     let commanders: HashSet<String> = entries.iter().filter(|e| e.commander).map(|e| e.card.name.clone()).collect();
     combos.included(&names, &commanders)
+}
+
+/// How many of the deck's cards fit each of `combo`'s generic pieces, its own named cards left
+/// out: one count per [`spellbook::Combo::requires`], `None` where that can't be checked.
+pub fn template_counts(combo: &spellbook::Combo, entries: &[Entry], templates: &Templates) -> Vec<Option<u32>> {
+    combo
+        .requires
+        .iter()
+        .map(|r| {
+            let fits = templates.cards(r.template)?;
+            let others = entries.iter().filter(|e| !combo.card_names().any(|n| n == e.card.name));
+            Some(others.filter(|e| fits.contains(&e.card.name)).map(|e| e.qty).sum())
+        })
+        .collect()
+}
+
+/// Whether the deck has enough cards for each of a combo's generic pieces that can be checked.
+fn has_pieces(combo: &spellbook::Combo, counts: &[Option<u32>]) -> bool {
+    combo.requires.iter().zip(counts).all(|(r, n)| n.is_none_or(|n| n >= r.quantity))
 }
 
 fn combo_key<'a>(names: impl Iterator<Item = &'a str>) -> Vec<String> {
@@ -473,17 +525,25 @@ fn sets_deck_size(commander: &Card) -> bool {
 
 pub fn analyze(deck: &Deck, ctx: &Context) -> Analysis {
     let (entries, unknown) = resolve(deck, ctx.cards);
-    let included = included_combos(&entries, ctx.combos);
+    // The site counts a combo once its named cards are in; we also want a card for each of its
+    // generic pieces, where that can be checked.
+    let site_included = included_combos(&entries, ctx.combos);
+    let included: Vec<(&spellbook::Combo, Vec<Option<u32>>)> = site_included
+        .iter()
+        .map(|&c| (c, template_counts(c, &entries, ctx.templates)))
+        .filter(|(c, counts)| has_pieces(c, counts))
+        .collect();
 
     let pl_cards_under = |system| -> Vec<edhpl::DeckCard> {
         entries.iter().map(|e| edhpl_card(e.card, e.qty, e.commander, system)).collect()
     };
     let pl_cards = pl_cards_under(ctx.system);
-    let pl_combos: Vec<edhpl::Combo> = included.iter().map(|c| edhpl_combo(c)).collect();
+    let pl_combos: Vec<edhpl::Combo> = included.iter().map(|(c, _)| edhpl_combo(c)).collect();
+    let site_combos: Vec<edhpl::Combo> = site_included.iter().map(|c| edhpl_combo(c)).collect();
     let power = edhpl::power_level(&pl_cards, QUIRKS);
     let bracket = edhpl::bracket(&pl_cards, &pl_combos, power.level, ctx.system, QUIRKS);
     let site_power = edhpl::power_level(&pl_cards, Quirks::SITE).level;
-    let site = Some(edhpl::bracket(&pl_cards, &pl_combos, site_power, ctx.system, Quirks::SITE))
+    let site = Some(edhpl::bracket(&pl_cards, &site_combos, site_power, ctx.system, Quirks::SITE))
         .filter(|s| s.bracket != bracket.bracket);
     let saved_under = saved_under(deck, ctx.system)
         .map(|then| edhpl::bracket(&pl_cards_under(then), &pl_combos, power.level, then, QUIRKS));
@@ -521,8 +581,14 @@ pub fn analyze(deck: &Deck, ctx: &Context) -> Analysis {
         ctx.edhrec_combos.iter().map(|c| (combo_key(c.cards.iter().map(String::as_str)), c)).collect();
     let combos = included
         .iter()
-        .map(|c| ComboInfo {
+        .map(|(c, counts)| ComboInfo {
             cards: c.cards.iter().map(|cc| front_face(&cc.name).to_string()).collect(),
+            needs: c
+                .requires
+                .iter()
+                .zip(counts)
+                .map(|(r, &in_deck)| Need { what: ctx.templates.phrase(r.template, r.quantity), in_deck })
+                .collect(),
             results: c.produces.iter().take(2).map(|id| ctx.combos.feature_name(*id).to_string()).collect(),
             tag: match c.bracket {
                 Some(b) => format!("{}+", Bracket(b)),
@@ -580,6 +646,76 @@ mod tests {
     }
 
     #[test]
+    fn a_combo_with_a_generic_piece_needs_a_card_in_the_deck_that_fits_it() {
+        use std::collections::BTreeMap;
+
+        use edh_data::combos::{Combo, ComboCard, Requirement, Template};
+        let stella = "Stella Lee, Wild Card";
+        let cards = CardDb::new(vec![
+            card(stella, 3.0, 1.0, 900, "Legendary Creature — Human Rogue", "Copy it."),
+            card("Untap One", 1.0, 1.0, 900, "Instant", "Untap target creature."),
+            card("Untap Two", 1.0, 1.0, 900, "Sorcery", "Untap target creature."),
+            card("Forest", 0.0, 0.1, 1, "Basic Land — Forest", ""),
+        ]);
+        let needing = |id: &str, template: u32| Combo {
+            id: id.into(),
+            cards: vec![ComboCard { name: stella.into(), zones: "B".into(), must_be_commander: false }],
+            requires: vec![Requirement { template, quantity: 1 }],
+            produces: vec![1],
+            mana_value_needed: 0.0,
+            notable_prerequisites: String::new(),
+            bracket_tag: "S".into(),
+            bracket: None,
+            popularity: None,
+        };
+        let mut combos = ComboDb::new(
+            String::new(),
+            BTreeMap::from([(1, "Infinite magecraft triggers".to_string())]),
+            vec![needing("5534--28", 28), needing("5534--101", 101)],
+        );
+        combos.templates = BTreeMap::from([
+            (
+                28,
+                Template {
+                    name: "Instant or Sorcery that untaps a Creature".into(),
+                    query: Some(r#"(t:instant or t:sorcery) o:"untap target creature""#.into()),
+                },
+            ),
+            (101, Template { name: "Card Preventing Combat Damage Dealt To/By a Creature".into(), query: None }),
+        ]);
+        let templates = Templates::new(&cards, &combos, None);
+        let salt = HashMap::new();
+        let ctx = Context {
+            cards: &cards,
+            combos: &combos,
+            templates: &templates,
+            commander: None,
+            salt: &salt,
+            edhrec_combos: &[],
+            lands: None,
+            system: System::LATEST,
+        };
+        let shown = |others: &[&str]| -> Vec<String> {
+            let mut list: Vec<(String, u32)> = others.iter().map(|n| (n.to_string(), 1)).collect();
+            list.push(("Forest".into(), 30));
+            let deck =
+                Deck { commanders: vec![stella.into()], cards: list.into_iter().collect(), ..Default::default() };
+            analyze(&deck, &ctx).combos.iter().map(ComboInfo::pieces).collect()
+        };
+        let unchecked = format!("{stella} + a card preventing combat damage dealt to/by a creature (not checked)");
+        assert_eq!(
+            shown(&[]),
+            std::slice::from_ref(&unchecked),
+            "without an untapper the combo should be left out, and a piece that can't be checked kept"
+        );
+        assert_eq!(
+            shown(&["Untap One", "Untap Two"]),
+            [unchecked, format!("{stella} + an instant/sorcery that untaps a creature (2 in deck)")],
+            "with untappers the combo should name its generic piece and count the cards that fit it"
+        );
+    }
+
+    #[test]
     fn synergy_says_how_many_of_the_deck_s_cards_the_page_lists() {
         use edh_data::edhrec::CardStat;
         let cards = CardDb::new(vec![
@@ -594,9 +730,11 @@ mod tests {
             ..Default::default()
         };
         let (combos, salt) = (ComboDb::empty(), HashMap::new());
+        let templates = Templates::new(&cards, &combos, None);
         let ctx = Context {
             cards: &cards,
             combos: &combos,
+            templates: &templates,
             commander: Some(&page),
             salt: &salt,
             edhrec_combos: &[],
@@ -652,9 +790,11 @@ mod tests {
         ]);
         let combos = ComboDb::empty();
         let salt = HashMap::new();
+        let templates = Templates::new(&cards, &combos, None);
         let ctx = Context {
             cards: &cards,
             combos: &combos,
+            templates: &templates,
             commander: None,
             salt: &salt,
             edhrec_combos: &[],
@@ -674,7 +814,7 @@ mod tests {
         };
         let score = |system| Score::of(&analyze(&deck, &Context { system, ..ctx }));
         let (new, old) = (score(System::Dec2026), score(System::Feb2026));
-        assert_eq!(SCORER_VERSION, 3, "update the pinned scores below along with the version");
+        assert_eq!(SCORER_VERSION, 4, "update the pinned scores below along with the version");
         // Under the Feb 2026 brackets one Game Changer is fine in B3; under Dec 2026 a fast-mana one isn't.
         let pinned = [
             (new, (0.410_382_781_862_745_1, Bracket(4), Bracket(4), 0.066_666_666_666_666_65)),
