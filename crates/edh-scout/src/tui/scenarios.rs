@@ -86,9 +86,7 @@ impl World {
     /// sorcery that untaps a creature, as Commander Spellbook writes a template; and two cards
     /// that fit it.
     fn with_template_combo() -> Self {
-        use std::collections::BTreeMap;
-
-        use edh_data::combos::{Combo, ComboCard, Requirement, Template};
+        use crate::templates::fixtures::{UNTAPPER, combo_db, combo_needing};
         let mut world = Self::new();
         let untapper = |name: &str| Card {
             name: name.into(),
@@ -99,26 +97,7 @@ impl World {
         let mut cards = world.cards.cards.clone();
         cards.extend([untapper("Untap One"), untapper("Untap Two")]);
         world.cards = CardDb::new(cards);
-        let combo = Combo {
-            id: "1--28".into(),
-            cards: vec![ComboCard { name: "Grizzly Bears".into(), zones: "B".into(), must_be_commander: false }],
-            requires: vec![Requirement { template: 28, quantity: 1 }],
-            produces: vec![1],
-            mana_value_needed: 0.0,
-            notable_prerequisites: String::new(),
-            bracket_tag: "S".into(),
-            bracket: None,
-            popularity: None,
-        };
-        world.combos =
-            ComboDb::new(String::new(), BTreeMap::from([(1, "Infinite magecraft triggers".into())]), vec![combo]);
-        world.combos.templates = BTreeMap::from([(
-            28,
-            Template {
-                name: "Instant or Sorcery that untaps a Creature".into(),
-                query: Some(r#"(t:instant or t:sorcery) o:"untap target creature""#.into()),
-            },
-        )]);
+        world.combos = combo_db(vec![combo_needing("1--28", "Grizzly Bears", UNTAPPER)], []);
         world
     }
 

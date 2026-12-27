@@ -412,7 +412,7 @@ pub fn parse_combos_page(v: &Value) -> Vec<EdhrecCombo> {
 // --- themes and top commanders ---------------------------------------------------------------------
 
 /// A commander as EDHREC lists it on theme, card and "top commanders" pages.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct ListedCommander {
     pub name: String,
     /// EDHREC page slug (also the deck-table slug).

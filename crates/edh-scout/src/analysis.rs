@@ -647,9 +647,8 @@ mod tests {
 
     #[test]
     fn a_combo_with_a_generic_piece_needs_a_card_in_the_deck_that_fits_it() {
-        use std::collections::BTreeMap;
-
-        use edh_data::combos::{Combo, ComboCard, Requirement, Template};
+        use crate::templates::fixtures::{UNTAPPER, combo_db, combo_needing};
+        use edh_data::combos::Template;
         let stella = "Stella Lee, Wild Card";
         let cards = CardDb::new(vec![
             card(stella, 3.0, 1.0, 900, "Legendary Creature — Human Rogue", "Copy it."),
@@ -657,32 +656,11 @@ mod tests {
             card("Untap Two", 1.0, 1.0, 900, "Sorcery", "Untap target creature."),
             card("Forest", 0.0, 0.1, 1, "Basic Land — Forest", ""),
         ]);
-        let needing = |id: &str, template: u32| Combo {
-            id: id.into(),
-            cards: vec![ComboCard { name: stella.into(), zones: "B".into(), must_be_commander: false }],
-            requires: vec![Requirement { template, quantity: 1 }],
-            produces: vec![1],
-            mana_value_needed: 0.0,
-            notable_prerequisites: String::new(),
-            bracket_tag: "S".into(),
-            bracket: None,
-            popularity: None,
-        };
-        let mut combos = ComboDb::new(
-            String::new(),
-            BTreeMap::from([(1, "Infinite magecraft triggers".to_string())]),
-            vec![needing("5534--28", 28), needing("5534--101", 101)],
+        let unchecked = Template { name: "Card Preventing Combat Damage Dealt To/By a Creature".into(), query: None };
+        let combos = combo_db(
+            vec![combo_needing("5534--28", stella, UNTAPPER), combo_needing("5534--101", stella, 101)],
+            [(101, unchecked)],
         );
-        combos.templates = BTreeMap::from([
-            (
-                28,
-                Template {
-                    name: "Instant or Sorcery that untaps a Creature".into(),
-                    query: Some(r#"(t:instant or t:sorcery) o:"untap target creature""#.into()),
-                },
-            ),
-            (101, Template { name: "Card Preventing Combat Damage Dealt To/By a Creature".into(), query: None }),
-        ]);
         let templates = Templates::new(&cards, &combos, &edh_data::tags::NO_TAGS);
         let salt = HashMap::new();
         let ctx = Context {

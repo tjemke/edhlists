@@ -771,7 +771,7 @@ pub fn mentioning_commanders(texts: &[String], cards: &CardDb, limit: usize) -> 
             texts.iter().any(|t| mentions(&text, t))
         })
         .take(limit)
-        .map(|c| ListedCommander { name: c.name.clone(), slug: slugify(&c.name), num_decks: 0, potential_decks: 0 })
+        .map(|c| ListedCommander { name: c.name.clone(), slug: slugify(&c.name), ..Default::default() })
         .collect()
 }
 
@@ -1246,7 +1246,7 @@ mod tests {
             name: slug.into(),
             slug: slug.into(),
             num_decks: n,
-            potential_decks: 0,
+            ..Default::default()
         };
         let p = |slug: &str, prior: f64| Candidate { commander: c(slug, 0), prior: Some(prior) };
         let slugs = |v: Vec<Candidate>| v.into_iter().map(|c| c.commander.slug).collect::<Vec<_>>();

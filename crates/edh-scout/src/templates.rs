@@ -130,6 +130,44 @@ fn lower_word(word: &str, subtypes: &HashSet<String>) -> String {
     out
 }
 
+/// Combos with a generic piece, for the tests that score or show one.
+#[cfg(test)]
+pub(crate) mod fixtures {
+    use std::collections::BTreeMap;
+
+    use edh_data::combos::{Combo, ComboCard, ComboDb, Requirement, Template};
+
+    /// Spellbook's template 28, an instant or sorcery that untaps a creature; [`combo_db`] gives it
+    /// a search on "untap target creature" (Spellbook's own asks Tagger).
+    pub const UNTAPPER: u32 = 28;
+
+    /// A combo of `card` and one card that fits `template`, for "Infinite magecraft triggers".
+    pub fn combo_needing(id: &str, card: &str, template: u32) -> Combo {
+        Combo {
+            id: id.into(),
+            cards: vec![ComboCard { name: card.into(), zones: "B".into(), must_be_commander: false }],
+            requires: vec![Requirement { template, quantity: 1 }],
+            produces: vec![1],
+            bracket_tag: "S".into(),
+            ..Default::default()
+        }
+    }
+
+    /// A database of `combos` that names their result and knows [`UNTAPPER`] and the `other`
+    /// templates.
+    pub fn combo_db(combos: Vec<Combo>, other: impl IntoIterator<Item = (u32, Template)>) -> ComboDb {
+        let features = BTreeMap::from([(1, "Infinite magecraft triggers".to_string())]);
+        let mut db = ComboDb::new(String::new(), features, combos);
+        let untapper = Template {
+            name: "Instant or Sorcery that untaps a Creature".into(),
+            query: Some(r#"(t:instant or t:sorcery) o:"untap target creature""#.into()),
+        };
+        db.templates = BTreeMap::from([(UNTAPPER, untapper)]);
+        db.templates.extend(other);
+        db
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -39,7 +39,7 @@ pub struct Template {
     pub query: Option<String>,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
 pub struct Combo {
     pub id: String,
     pub cards: Vec<ComboCard>,
@@ -345,13 +345,9 @@ mod tests {
                 .iter()
                 .map(|(n, cmdr)| ComboCard { name: n.to_string(), zones: "B".into(), must_be_commander: *cmdr })
                 .collect(),
-            requires: vec![],
             produces: vec![1],
-            mana_value_needed: 0.0,
-            notable_prerequisites: String::new(),
             bracket_tag: "S".into(),
-            bracket: None,
-            popularity: None,
+            ..Default::default()
         }
     }
 
