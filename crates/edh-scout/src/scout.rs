@@ -30,8 +30,10 @@ use crate::analysis::{
     self, Analysis, Context, LAND_BASE_MAX_DECKS, LAND_BASE_MIN_DECKS, LandBase, LandChoice, LandSource, Score,
     analyze, synergy_source,
 };
+use crate::filters::merge_candidates;
 use crate::filters::{CompiledFilter, Matched};
-use crate::plan::{EXPAND_BY, SearchPlan};
+use crate::package::{Candidate, PackageSeed};
+use crate::plan::{EXPAND_BY, FetchRule, SearchPlan};
 use crate::rank::Ranked;
 use crate::select::{Ceiling, SelectOptions, select};
 use edh_data::mana::ColorSet;
@@ -258,6 +260,26 @@ pub struct SearchOptions {
     pub keep_going: bool,
     /// What `Power*` prices lands against, and so whether EDHREC's average deck is loaded.
     pub lands: LandChoice,
+    /// How the plan picks the commander to fetch from next.
+    pub rule: FetchRule,
+}
+
+/// The commanders a search across commanders goes through: those EDHREC's card pages list for its
+/// packages, and the theme and rules-text ones (`suggested`, in their order), merged by
+/// [`merge_candidates`]. The search orders the card pages' commanders itself, once it has read the
+/// likeliest ones' own pages ([`PackageSeed::candidates`]: up to [`crate::package::REFINE`]
+/// requests, cached for a week), so the browser needn't wait for them.
+#[derive(Debug, Default)]
+pub struct SearchCandidates {
+    pub seed: PackageSeed,
+    pub suggested: Vec<ListedCommander>,
+}
+
+impl SearchCandidates {
+    /// In the order to scan them; `own` loads a commander's own page.
+    fn ordered(&self, own: impl FnMut(&ListedCommander) -> Option<CommanderPage>) -> Vec<Candidate> {
+        merge_candidates(&self.seed.candidates(own), &self.suggested, usize::MAX)
+    }
 }
 
 pub enum FetchEvent {
@@ -357,14 +379,15 @@ impl Fetcher {
         })
     }
 
-    /// Search across the first `how.scan` of `candidates`: scan each one's deck table (stored
+    /// Search across the first `how.scan` of `candidates`, once the card pages' commanders are
+    /// ordered (see [`SearchCandidates`]): scan each one's deck table (stored
     /// decks show up right away), then spend the fetch budget across the commanders with
     /// matching decks, by how their decks do (see [`crate::plan`]). When too few have matching
     /// decks, scan more of the rest, a few at a time.
     pub fn spawn_search(
         http: Arc<Http>,
         store: DeckStore,
-        candidates: Vec<ListedCommander>,
+        candidates: SearchCandidates,
         opts: SelectOptions,
         how: SearchOptions,
     ) -> Self {
@@ -414,11 +437,17 @@ fn search(
     w: &Worker,
     http: &Http,
     store: &DeckStore,
-    candidates: Vec<ListedCommander>,
+    candidates: SearchCandidates,
     opts: &SelectOptions,
     how: SearchOptions,
 ) {
-    let SearchOptions { scan, miss_after, widen_every, keep_going, lands } = how;
+    let SearchOptions { scan, miss_after, widen_every, keep_going, lands, rule } = how;
+    let candidates = candidates.ordered(|c| {
+        if w.stop.load(Ordering::Relaxed) {
+            return None;
+        }
+        edhrec::commander_page(http, &c.slug).ok()
+    });
     let mut with_sources: HashSet<String> = HashSet::new();
     let ensure_sources = |slug: &str, with_sources: &mut HashSet<String>| -> bool {
         if with_sources.insert(slug.to_string()) {
@@ -427,9 +456,9 @@ fn search(
         }
         true
     };
-    let mut reserve: VecDeque<ListedCommander> = candidates.into();
-    let first: Vec<ListedCommander> = reserve.drain(..scan.min(reserve.len())).collect();
-    let mut plan = SearchPlan::new(miss_after, widen_every);
+    let mut reserve: VecDeque<Candidate> = candidates.into();
+    let first: Vec<Candidate> = reserve.drain(..scan.min(reserve.len())).collect();
+    let mut plan = SearchPlan::new(miss_after, widen_every).with_rule(rule);
     // Per planned commander: its slug and the decks still to fetch.
     let mut queues: Vec<(String, VecDeque<TableRow>)> = Vec::new();
     // Which commander each deck sent on belongs to, for the outcomes that come back.
@@ -437,13 +466,13 @@ fn search(
 
     // Scan these commanders' deck tables: stored matches appear immediately, the rest queue up.
     // False once the worker should stop.
-    let scan_tables = |batch: Vec<ListedCommander>,
+    let scan_tables = |batch: Vec<Candidate>,
                        plan: &mut SearchPlan,
                        queues: &mut Vec<(String, VecDeque<TableRow>)>,
                        owner: &mut HashMap<String, usize>,
                        with_sources: &mut HashSet<String>|
      -> bool {
-        for c in batch {
+        for Candidate { commander: c, prior } in batch {
             if w.stop.load(Ordering::Relaxed) {
                 return false;
             }
@@ -471,7 +500,7 @@ fn search(
             } else {
                 sel.to_fetch.iter().chain(&sel.more).map(|r| (*r).clone()).collect()
             };
-            let i = plan.add(sel.eligible, sel.cached.len(), rows.len());
+            let i = plan.add(sel.eligible, sel.cached.len(), rows.len(), prior);
             queues.push((c.slug.clone(), rows));
             if !sel.cached.is_empty() {
                 if !ensure_sources(&c.slug, with_sources) {
@@ -521,7 +550,7 @@ fn search(
             return;
         }
         if !http.offline() && plan.should_expand(reserve.len()) {
-            let batch: Vec<ListedCommander> = reserve.drain(..EXPAND_BY.min(reserve.len())).collect();
+            let batch: Vec<Candidate> = reserve.drain(..EXPAND_BY.min(reserve.len())).collect();
             plan.expanded();
             if !w.send(FetchEvent::Expanded(batch.len()))
                 || !scan_tables(batch, &mut plan, &mut queues, &mut owner, &mut with_sources)
@@ -1691,6 +1720,47 @@ mod tests {
             pool.drain(feed);
         });
         assert_eq!((pool.decks.len(), pool.stats.cached, pool.stats.listed), (2, 2, 0));
+    }
+
+    #[test]
+    fn a_search_orders_the_card_pages_commanders_by_their_own_pages() {
+        use crate::package::Package;
+        use edh_data::edhrec::CardPage;
+        let listed = |slug: &str, num_decks: u64| ListedCommander {
+            name: slug.into(),
+            slug: slug.into(),
+            num_decks,
+            potential_decks: 1000,
+        };
+        let mut seed = PackageSeed::new(vec![Package { cards: vec!["A".into(), "B".into()], min: 2 }]);
+        seed.add_page("A", &CardPage { commanders: vec![listed("x", 500), listed("y", 400)], cutoff: 400 });
+        seed.add_page("B", &CardPage { commanders: vec![listed("x", 100)], cutoff: 100 });
+        let suggested = vec![listed("t1", 0), listed("t2", 0)];
+        let candidates = SearchCandidates { seed, suggested };
+        let slugs = |c: &[Candidate]| c.iter().map(|c| c.commander.slug.clone()).collect::<Vec<_>>();
+        let by_card_pages = candidates.ordered(|_| None);
+        assert_eq!(slugs(&by_card_pages), ["x", "t1", "y", "t2"], "x is on both cards' pages");
+        // y's own page says most of its decks play B too.
+        let mut read = Vec::new();
+        let by_own_pages = candidates.ordered(|c| {
+            read.push(c.slug.clone());
+            (c.slug == "y").then(|| CommanderPage {
+                cards: [("A", 0.4), ("B", 0.9)]
+                    .map(|(n, inclusion)| (n.to_string(), CardStat { inclusion, ..Default::default() }))
+                    .into(),
+                ..Default::default()
+            })
+        });
+        assert_eq!(read, ["y"], "x is on every card's page: its own page would add nothing");
+        assert_eq!(slugs(&by_own_pages), ["y", "t1", "x", "t2"]);
+        let from_cards = |c: &[Candidate], n: usize| c[..n].iter().filter(|c| c.prior.is_some()).count();
+        for n in 1..=4 {
+            assert_eq!(
+                from_cards(&by_card_pages, n),
+                from_cards(&by_own_pages, n),
+                "the first line counts the card pages' commanders among the first {n} before their own pages are read"
+            );
+        }
     }
 
     #[test]

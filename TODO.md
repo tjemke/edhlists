@@ -172,45 +172,25 @@ The mana goldfish keeps its own list: `crates/edh-goldfish/TODO.md`.
 
 - [ ] **Find decks like a handful of cards: "decks that play most of these".** Pick 5–15 cards (a
   package, no commander needed) and get decks across commanders ranked by how much of it they
-  run. Half works today: `-T '!"A" or !"B" or …=6+'` should already keep decks with 6+ of the set
-  (not tried), but the candidates come from themes and rules text, since only a filter matching
-  one card (`sole_card`) asks EDHREC's card pages. Missing: (1) seed candidates from every
-  card's page, ranked by how many of the set each commander plays and at what inclusion
-  (`num_decks`/`potential_decks`), not by deck count as `merge_candidates` does now; a hand-run
-  check on 7 Karolina Dean packages (10–13 cards each) put the expected homes on top (theft →
-  Gonti, Don Andres, Nathan Drake at 46–50%, 9–10 of 11), (2) rank by overlap, rarer cards
-  weighted up, instead of pass/fail, (3) search stored decks first (207k in `all.sqlite`), with
-  no requests, before fetching, (4) a front end: an option taking names or a file, and/or marking
-  cards in a deck's details. Touches `filters.rs` (`merge_candidates`, an overlap filter),
-  `edhrec.rs` (card pages, already there), `scout.rs` `search`, `main.rs`, the browser.
-  *Medium*. Shares the card-page cap (top 24 commanders by decks) with the item on card pages
-  above.
-  For (1), prototyped on stored decks (`notes/package-search/`, its README has the numbers): 54
-  packages, 60 fetches, 5 of 10 cards. The lever is `plan.rs`, not the candidate order: (a) keep
-  `potential_decks` in `ListedCommander` and each card page's cutoff (its 24th commander's
-  `num_decks`); a filter naming up to ~20 cards gets every card's page, not only a `sole_card`;
-  (b) per commander, each card's inclusion from its own commander page if listed (a request
-  `load_commander_sources` makes anyway; only for the top few dozen, a package's card pages name
-  ~146 commanders), else the card page, else half the cutoff as a share of its decks capped at
-  25%, else 1%; (c) its chance of k+ of the set (Poisson-binomial), ^0.8, orders the candidates
-  and is its prior in `pass_rate` instead of the overall rate; (d) for package searches fetch by
-  rate / (matches found + 1) instead of √eligible × rate / fetches. Together: 4.0 → 18.6 matching
-  decks, homes (commanders with 5%+ matching decks) found 39% → 62%, other than the cards'
-  source 26% → 42%; the oracle with true rates reaches 83%/72%, and part of that gap is stored
-  decks from filtered searches inflating the truth. Holds at 4 and 6 of 10 (3–5× the decks).
-  Unmeasured: (d) on searches without a package. Stored decks for ordering added 2 points; a
-  per-commander card-count cache isn't needed for it.
-  Live, on 16 commanders without stored decks drawn at random (two held-out sets, frozen
-  beforehand): 197 matching decks against 47 for today's logic given the same card pages, 50
-  commanders with a match against 24, the seed found 16/16 against 11/16. Tuning the knobs in the
-  simulation (prior worth 10 decks, ^0.65) helped on its validation half but not live (same
-  commanders, fewer decks): keep the untuned settings.
-  A per-commander fetch cap (10) didn't pay either, on a third fresh set of 8: hard, 75 → 45
-  decks for 15 → 17 commanders (1 deck each); soft, 72 decks and 16. Where v1 digs into one
-  commander, it's usually the only home.
-  For later tuning and tests: `notes/package-search/dataset.py` makes training sets (truth from a
-  deck database) and held-out test sets (commanders without stored decks, never reused, via
-  `datasets/ledger.json`); one of each is made, the test set unused.
+  run. Since 0.4.2 the search part is in: a `-T` matching at most 20 cards (`-T '!"A" or !"B" or
+  …=6+'`) loads every card's page and orders the candidates, gives each a prior and spreads the
+  fetches as the prototype in `notes/package-search/` (v1) does (`package.rs`, `plan.rs`
+  `FetchRule::PerMatch`). Live, the Karolina theft package (11 cards, 6+, 20 fetches) found 6
+  matching decks from Gonti, Don Andres and Nathan Drake, the homes the notes expected. Still
+  missing: (2) rank by overlap, rarer cards weighted up, instead of pass/fail; (3) search stored
+  decks first (207k in `all.sqlite`), with no requests, before fetching; ordering candidates by
+  their stored decks too added 2 points in the simulation; (4) a front end: an option taking
+  names or a file, and/or marking cards in a deck's details, rather than a hand-typed `-T`.
+  Touches `filters.rs`, `scout.rs` `search`, `main.rs`, the browser. *Medium*.
+
+- [ ] **Check the per-match fetch rule and package priors on mixed searches.** Measured on
+  package-only searches; with another filter too (`-T name:aetherspark=1 -T equipment=10+`) the
+  prior covers only the package, so it reads high, and `FetchRule::PerMatch` was never compared
+  with `Spread` there. Searches without a package keep `Spread`. Also: under `PerMatch` a
+  commander whose prior is high but whose decks all fail keeps getting fetches, since its rate
+  falls only as 1/failures (`plan.rs` tests: priors 0.3 and 0.3, one failing, the failing one gets
+  20 of 30); the live tests didn't show it costing much. Use `notes/package-search/dataset.py`'s
+  test set (`datasets/test-2026-12-27`, unused) for one decision. *Small to measure.*
 
 - [ ] **Score synergy against the deck's closest build, not only the commander's main page.** A
   commander with several real builds gets a split synergy: of Karolina Dean's 674 decks in

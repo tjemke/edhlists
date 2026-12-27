@@ -3,6 +3,19 @@
 What changed in each version, newest first. How versions are numbered: see *Versioning* in
 `AGENTS.md`.
 
+## 0.4.2
+
+- Searching across commanders for decks with several of a handful of cards (a `-T` that matches at
+  most 20 cards, like `'!"Bribery" or !"Acquire" or !"Hostage Taker"=2+'`) now loads EDHREC's page
+  for every one of them, not only when the filter names a single card. Each commander those pages
+  list gets an estimate of how many of its decks pass, from the cards' pages and, for the 40
+  likeliest, its own page (read in the background, with the browser open); the commanders are
+  scanned in that order, and the fetch budget goes to the likeliest next match, less for each match
+  a commander already has, so it spreads to other commanders that build that way. On commanders
+  without stored decks this found about 4× the matching decks and twice the commanders
+  (`notes/package-search/README.md`). A single-card filter (`name:aetherspark=1`) is searched the
+  same way.
+
 ## 0.4.1
 
 - The config's `max_price` and `max_salt` take `"any"`, as `--max-price` and `--max-salt` do: no

@@ -22,10 +22,12 @@ use edh_scout::analysis::LandChoice;
 use edh_scout::config::{Config, PaneLayout, SearchConfig, cap, no_limit};
 use edh_scout::export::{self, ExportFormat, ReportInput};
 use edh_scout::filters::{self, CardFilter, CompiledFilter, CountColumn, Filter};
+use edh_scout::package::PackageSeed;
+use edh_scout::plan::FetchRule;
 use edh_scout::rank::{RankMode, Target, Weights, hoist, mix, parse_range, rank};
 use edh_scout::scout::{
-    self as scout, Feed, Fetcher, Pool, PoolStats, Prepared, ScoutOptions, SearchOptions, load_commander_sources,
-    load_salt, prepare,
+    self as scout, Feed, Fetcher, Pool, PoolStats, Prepared, ScoutOptions, SearchCandidates, SearchOptions,
+    load_commander_sources, load_salt, prepare,
 };
 use edh_scout::select::{self, SelectOptions};
 use edh_scout::status::Status;
@@ -484,6 +486,7 @@ fn run_scout(http: &Arc<Http>, paths: &Paths, config: &Config, args: ScoutArgs) 
                 widen_every: args.widen_every.unwrap_or(search.widen_every),
                 keep_going: keep_fetching,
                 lands: lands.choice,
+                rule: FetchRule::Spread,
             },
             &lands,
             &status,
@@ -749,37 +752,40 @@ fn start_search<'a>(
     // More than `limit`: the ones past it wait in reserve, in case the search needs to widen.
     let mentioning = filters::mentioning_commanders(&mentions, cards, 3 * limit);
     suggested.extend(mentioning.into_iter().filter(|c| seen.insert(c.slug.clone())));
-    // A filter that asks for one particular card (`name:aetherspark=1`): EDHREC's page for that
-    // card lists the commanders that play it most (one request each, cached for a week).
-    let mut sole_cards: Vec<&str> = Vec::new();
-    for c in card_filters.iter().filter_map(|f| f.sole_card(cards)) {
-        if !sole_cards.contains(&c.name.as_str()) {
-            sole_cards.push(&c.name);
-        }
-    }
-    let mut pages = Vec::new();
+    // Filters that ask for some of a handful of cards (`name:aetherspark=1`, a package of ten):
+    // EDHREC's page for each card lists the commanders that play it (a request each, cached for a
+    // week). The likeliest commanders' own pages, which say how often, are read by the search in
+    // the background (see edh_scout::package).
+    let mut seed = PackageSeed::new(card_filters.iter().filter_map(|f| f.package(cards)).collect());
+    let package_cards = seed.cards();
     let mut paged_cards = Vec::new();
-    for name in sole_cards {
+    for name in &package_cards {
         status.step(&format!("loading EDHREC's page for {name}"));
-        match edhrec::card_commanders(http, name) {
-            Ok(list) => {
-                pages.push(list);
-                paged_cards.push(name);
+        match edhrec::card_page(http, name) {
+            Ok(page) => {
+                seed.add_page(name, &page);
+                paged_cards.push(name.as_str());
             }
             Err(e) => status.note(&format!("  note: couldn't load EDHREC's page for {name} ({e:#})")),
         }
     }
-    let playing_slugs: std::collections::HashSet<&str> = pages.iter().flatten().map(|c| c.slug.as_str()).collect();
+    // By the card pages alone: their own pages reorder them, but how many of the first `limit`
+    // come from the card pages, and how many from the themes, stays the same.
+    let playing = seed.candidates(|_| None);
+    let rule = if playing.is_empty() { how.rule } else { FetchRule::PerMatch };
+    let playing_slugs: std::collections::HashSet<&str> = playing.iter().map(|c| c.commander.slug.as_str()).collect();
     // In order: the first `limit` are scanned, the rest kept in reserve.
-    let mut candidates = filters::merge_candidates(&pages, &suggested, usize::MAX);
+    let mut candidates = filters::merge_candidates(&playing, &suggested, usize::MAX);
     let first = &candidates[..limit.min(candidates.len())];
-    let from_cards = first.iter().filter(|c| playing_slugs.contains(c.slug.as_str())).count();
-    let from_themes =
-        first.iter().filter(|c| !playing_slugs.contains(c.slug.as_str()) && themed_slugs.contains(&c.slug)).count();
+    let from_cards = first.iter().filter(|c| playing_slugs.contains(c.commander.slug.as_str())).count();
+    let from_themes = first
+        .iter()
+        .filter(|c| !playing_slugs.contains(c.commander.slug.as_str()) && themed_slugs.contains(&c.commander.slug))
+        .count();
     let from_text = first.len() - from_cards - from_themes;
     let mentioned = mentions.iter().map(|t| format!("\"{t}\"")).collect::<Vec<_>>().join(" or ");
     let parts: Vec<(usize, String)> = [
-        (from_cards, format!("that EDHREC lists as playing {}", paged_cards.join(" or "))),
+        (from_cards, format!("that EDHREC lists as playing {}", playing_what(&paged_cards))),
         (from_themes, format!("from EDHREC theme{} {}", if themes.len() > 1 { "s" } else { "" }, themes.join(", "))),
         (from_text, format!("whose text mentions {mentioned}")),
     ]
@@ -789,9 +795,11 @@ fn start_search<'a>(
     let source = match parts.as_slice() {
         [] => {
             status.step("loading EDHREC's most-built commanders");
-            candidates = edhrec::top_commanders(http).context("EDHREC's top commanders")?;
-            candidates.retain(|c| seen.insert(c.slug.clone()));
-            candidates.sort_by_key(|c| std::cmp::Reverse(c.num_decks));
+            let mut top = edhrec::top_commanders(http).context("EDHREC's top commanders")?;
+            top.retain(|c| seen.insert(c.slug.clone()));
+            top.sort_by_key(|c| std::cmp::Reverse(c.num_decks));
+            suggested = top;
+            candidates = filters::merge_candidates(&playing, &suggested, usize::MAX);
             "from EDHREC's most-built commanders".to_string()
         }
         [(_, only)] => only.clone(),
@@ -826,8 +834,13 @@ fn start_search<'a>(
         .with_store(store.clone())
         .with_lands(lands.choice, lands.precons.as_ref())
         .with_favorites(store.db().favorites().context("reading the favorites")?);
-    let fetcher =
-        Fetcher::spawn_search(Arc::clone(http), store.clone(), candidates, select, SearchOptions { scan, ..how });
+    let fetcher = Fetcher::spawn_search(
+        Arc::clone(http),
+        store.clone(),
+        SearchCandidates { seed, suggested },
+        select,
+        SearchOptions { scan, rule, ..how },
+    );
     Ok(Session {
         title: format!("decks with {wanted}"),
         short_title,
@@ -839,6 +852,17 @@ fn start_search<'a>(
         count_columns,
         source: None,
     })
+}
+
+/// The cards whose pages gave candidates, as the search's first line names them: all of a few,
+/// or how many.
+fn playing_what(cards: &[&str]) -> String {
+    match cards {
+        [] => String::new(),
+        [one] => one.to_string(),
+        [rest @ .., last] if cards.len() <= 3 => format!("{} or {last}", rest.join(", ")),
+        _ => format!("some of the {} cards", cards.len()),
+    }
 }
 
 /// The favorites, whatever their commander: stored decks only, no deck tables and no fetching.

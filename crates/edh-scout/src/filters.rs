@@ -34,6 +34,7 @@ use edh_data::types::CardType;
 use edh_query::Query;
 use serde::{Deserialize, Serialize};
 
+use crate::package::{Candidate, Package};
 use crate::roles::{Role, roles};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -623,15 +624,23 @@ impl CompiledFilter {
         }
     }
 
-    /// The one card this filter asks for at least one of (`name:aetherspark=1`), if it matches
-    /// only that card: EDHREC's page for the card lists the commanders that play it.
-    pub fn sole_card<'c>(&self, cards: &'c CardDb) -> Option<&'c Card> {
-        if !self.filter.wants_many() || matches!(self.filter.counted, Counted::Table(_)) {
+    /// The cards this filter asks for some of, if it matches no more than [`PACKAGE_MAX`]
+    /// (`name:aetherspark=1`, `'!"Bribery" or !"Acquire" or …=5+'`): EDHREC's page for each card
+    /// lists the commanders that play it (see [`crate::package`]).
+    pub fn package(&self, cards: &CardDb) -> Option<Package> {
+        let min = self.filter.min.filter(|m| *m > 0)?;
+        if matches!(self.filter.counted, Counted::Table(_)) {
             return None;
         }
-        let mut hits = self.matching.iter().enumerate().filter(|(_, m)| **m).map(|(i, _)| i);
-        let first = hits.next()?;
-        hits.next().is_none().then(|| &cards.cards[first])
+        let names: Vec<String> = cards
+            .cards
+            .iter()
+            .zip(&self.matching)
+            .filter(|(_, m)| **m)
+            .map(|(c, _)| c.name.clone())
+            .take(PACKAGE_MAX + 1)
+            .collect();
+        (names.len() <= PACKAGE_MAX).then_some(Package { cards: names, min })
     }
 
     /// What the deck table can say about this filter before fetching; `None` without a minimum.
@@ -686,6 +695,9 @@ fn edhrec_column(card: &Card) -> Option<usize> {
     let t = card.primary_type()?;
     COLUMNS.iter().position(|c| *c == t)
 }
+
+/// The most cards a filter can match and still be searched as a package: a card page each.
+pub const PACKAGE_MAX: usize = 20;
 
 /// What the deck table says about a card filter's minimum before a deck is fetched.
 #[derive(Clone, Debug)]
@@ -748,39 +760,27 @@ pub fn mentioning_commanders(texts: &[String], cards: &CardDb, limit: usize) -> 
             texts.iter().any(|t| mentions(&text, t))
         })
         .take(limit)
-        .map(|c| ListedCommander { name: c.name.clone(), slug: slugify(&c.name), num_decks: 0 })
+        .map(|c| ListedCommander { name: c.name.clone(), slug: slugify(&c.name), num_decks: 0, potential_decks: 0 })
         .collect()
 }
 
-/// The commanders to search, at most `limit`. `pages` are EDHREC's card pages for the cards the
-/// filters require ([`CompiledFilter::sole_card`]): commanders on more of them first, then those
-/// with more decks playing the card. `suggested` are the theme and rules-text candidates, in their
-/// own order. Commanders on both lists come first; then the rest of each, taken in turn, so
-/// neither crowds the other out: a card page ranks by decks with the card, so it leaves out
-/// smaller commanders that play it often, and the themes cover what the other filters ask for.
-pub fn merge_candidates(
-    pages: &[Vec<ListedCommander>],
-    suggested: &[ListedCommander],
-    limit: usize,
-) -> Vec<ListedCommander> {
-    let mut playing: Vec<(ListedCommander, usize)> = Vec::new();
-    for c in pages.iter().flatten() {
-        match playing.iter_mut().find(|(p, _)| p.slug == c.slug) {
-            Some((p, n)) => {
-                *n += 1;
-                p.num_decks = p.num_decks.min(c.num_decks);
-            }
-            None => playing.push((c.clone(), 1)),
-        }
-    }
-    playing.sort_by_key(|(c, n)| std::cmp::Reverse((*n, c.num_decks)));
+/// The commanders to search, at most `limit`. `playing` are those EDHREC's card pages list for
+/// the packages the filters ask for ([`CompiledFilter::package`]), likeliest to pass first (see
+/// [`crate::package`]). `suggested` are the theme and rules-text candidates, in their own order.
+/// Commanders on both lists come first; then the rest of each, taken in turn, so neither crowds
+/// the other out: the card pages leave out smaller commanders that play the cards, and the themes
+/// cover what the other filters ask for.
+pub fn merge_candidates(playing: &[Candidate], suggested: &[ListedCommander], limit: usize) -> Vec<Candidate> {
     let suggested_slugs: HashSet<&str> = suggested.iter().map(|c| c.slug.as_str()).collect();
-    let playing_slugs: HashSet<&str> = playing.iter().map(|(c, _)| c.slug.as_str()).collect();
-    let (both, only_playing): (Vec<ListedCommander>, Vec<ListedCommander>) =
-        playing.iter().map(|(c, _)| c.clone()).partition(|c| suggested_slugs.contains(c.slug.as_str()));
+    let playing_slugs: HashSet<&str> = playing.iter().map(|c| c.commander.slug.as_str()).collect();
+    let (both, only_playing): (Vec<Candidate>, Vec<Candidate>) =
+        playing.iter().cloned().partition(|c| suggested_slugs.contains(c.commander.slug.as_str()));
     let mut out = both;
     let mut a = only_playing.into_iter();
-    let mut b = suggested.iter().filter(|c| !playing_slugs.contains(c.slug.as_str())).cloned();
+    let mut b = suggested
+        .iter()
+        .filter(|c| !playing_slugs.contains(c.slug.as_str()))
+        .map(|c| Candidate { commander: c.clone(), prior: None });
     while out.len() < limit {
         match (a.next(), b.next()) {
             (None, None) => break,
@@ -1155,39 +1155,55 @@ mod tests {
     }
 
     #[test]
-    fn a_filter_for_one_card_names_it() {
+    fn a_filter_for_a_few_cards_is_a_package() {
         let db = db();
-        let sole = |s: &str| cards_filter(s).compile(&db, None).unwrap().sole_card(&db).map(|c| c.name.clone());
-        assert_eq!(sole("name:bonesplitter=1").as_deref(), Some("Bonesplitter"));
-        assert_eq!(sole("name:\"smothering tithe\"=1+").as_deref(), Some("Smothering Tithe"));
-        assert_eq!(sole("equipment=2+"), None, "two cards match: no single card page to start from");
-        assert_eq!(sole("name:bonesplitter=0"), None, "a deck without the card can be anyone's");
-        assert_eq!(sole("name:bonesplitter"), None, "only counted, not asked for");
+        let package = |s: &str| cards_filter(s).compile(&db, None).unwrap().package(&db);
+        let pkg =
+            |cards: &[&str], min: u32| Some(Package { cards: cards.iter().map(|c| c.to_string()).collect(), min });
+        assert_eq!(package("name:bonesplitter=1"), pkg(&["Bonesplitter"], 1));
+        assert_eq!(package("name:\"smothering tithe\"=1+"), pkg(&["Smothering Tithe"], 1));
+        assert_eq!(
+            package("!bonesplitter or !\"smothering tithe\"=2"),
+            pkg(&["Bonesplitter", "Smothering Tithe"], 2),
+            "named cards, as many as are asked for"
+        );
+        assert!(package("equipment=2+").is_some(), "two cards match: a page each");
+        assert_eq!(package("name:bonesplitter=0"), None, "a deck without the card can be anyone's");
+        assert_eq!(package("name:bonesplitter"), None, "only counted, not asked for");
+        let many: Vec<Card> =
+            (0..=PACKAGE_MAX).map(|i| card(&format!("Sword {i}"), "Artifact — Equipment", "")).collect();
+        let db = CardDb::new(many);
+        let f = cards_filter("equipment=3+").compile(&db, None).unwrap();
+        assert_eq!(f.package(&db), None, "{} cards: too many pages to load", PACKAGE_MAX + 1);
     }
 
     #[test]
     fn commanders_playing_a_required_card_share_the_search_with_the_themes() {
-        let c = |slug: &str, n: u64| ListedCommander { name: slug.into(), slug: slug.into(), num_decks: n };
-        let slugs = |v: Vec<ListedCommander>| v.into_iter().map(|c| c.slug).collect::<Vec<_>>();
-        let page = vec![c("new", 50), c("cloud", 3000), c("atraxa", 1300), c("kotis", 2000)];
+        let c = |slug: &str, n: u64| ListedCommander {
+            name: slug.into(),
+            slug: slug.into(),
+            num_decks: n,
+            potential_decks: 0,
+        };
+        let p = |slug: &str, prior: f64| Candidate { commander: c(slug, 0), prior: Some(prior) };
+        let slugs = |v: Vec<Candidate>| v.into_iter().map(|c| c.commander.slug).collect::<Vec<_>>();
+        let page = vec![p("cloud", 0.5), p("atraxa", 0.4), p("kotis", 0.3), p("new", 0.2)];
         let themes = vec![c("guff", 7000), c("atraxa", 44000), c("esika", 20000), c("cloud", 34000)];
         assert_eq!(
-            slugs(merge_candidates(std::slice::from_ref(&page), &themes, 10)),
+            slugs(merge_candidates(&page, &themes, 10)),
             vec!["cloud", "atraxa", "kotis", "guff", "new", "esika"],
-            "on both first (most decks with the card first), then the card page and the themes in turn"
+            "on both first (likeliest to pass first), then the card pages and the themes in turn"
         );
-        assert_eq!(
-            slugs(merge_candidates(std::slice::from_ref(&page), &themes, 4)),
-            vec!["cloud", "atraxa", "kotis", "guff"]
-        );
+        assert_eq!(slugs(merge_candidates(&page, &themes, 4)), vec!["cloud", "atraxa", "kotis", "guff"]);
         assert_eq!(slugs(merge_candidates(&[], &themes, 2)), vec!["guff", "atraxa"], "no card page: the themes' order");
-        assert_eq!(slugs(merge_candidates(std::slice::from_ref(&page), &[], 3)), vec!["cloud", "kotis", "atraxa"]);
-        let other = vec![c("kotis", 10), c("tam", 400)];
         assert_eq!(
-            slugs(merge_candidates(&[page, other], &[], 3)),
-            vec!["kotis", "cloud", "atraxa"],
-            "a commander playing both required cards comes first"
+            slugs(merge_candidates(&page, &[], 3)),
+            vec!["cloud", "atraxa", "kotis"],
+            "no themes: the estimates'"
         );
+        let merged = merge_candidates(&page, &themes, 10);
+        let prior = |slug: &str| merged.iter().find(|c| c.commander.slug == slug).unwrap().prior;
+        assert_eq!((prior("atraxa"), prior("guff")), (Some(0.4), None), "only the card pages give a prior");
     }
 
     #[test]

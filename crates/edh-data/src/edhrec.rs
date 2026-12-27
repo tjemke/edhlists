@@ -420,6 +420,9 @@ pub struct ListedCommander {
     /// Decks with this commander (on a theme page: with this commander *and* theme; on a card
     /// page: with this commander *and* card).
     pub num_decks: u64,
+    /// On a card page, the commander's decks that could play the card (`num_decks / potential_decks`
+    /// is the card's inclusion); 0 where the page doesn't say.
+    pub potential_decks: u64,
 }
 
 fn listed_commanders(v: &Value, tags: &[&str]) -> Vec<ListedCommander> {
@@ -437,6 +440,7 @@ fn listed_commanders(v: &Value, tags: &[&str]) -> Vec<ListedCommander> {
                 name: name.to_string(),
                 slug: slug.to_string(),
                 num_decks: cv["num_decks"].as_u64().unwrap_or(0),
+                potential_decks: cv["potential_decks"].as_u64().unwrap_or(0),
             });
         }
     }
@@ -454,17 +458,27 @@ pub fn parse_theme_commanders(v: &Value) -> Vec<ListedCommander> {
     listed_commanders(v, &["topcommanders", "newcommanders"])
 }
 
-/// The commanders EDHREC lists as playing a card (`edhrec.com/cards/<slug>`): the 24 with the
-/// most decks with it and 5 new ones, `num_decks` counting the decks with the card. One request,
-/// cached for a week.
-pub fn card_commanders(http: &Http, card: &str) -> Result<Vec<ListedCommander>> {
-    let url = format!("{EDHREC_JSON}/cards/{}.json", slugify(card));
-    let v: Value = http.cached_json(&url, None, Ttl::For(TTL_COMMANDER_PAGE))?;
-    Ok(parse_card_commanders(&v))
+/// EDHREC's page for a card (`edhrec.com/cards/<slug>`): the commanders that play it.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct CardPage {
+    /// The 24 with the most decks with it and 5 new ones; `num_decks` counts the decks with the
+    /// card, `potential_decks` those that could play it.
+    pub commanders: Vec<ListedCommander>,
+    /// The fewest decks with the card among the 24 top commanders: a commander left off the list
+    /// plays it in fewer decks than this (0 when the page lists none).
+    pub cutoff: u64,
 }
 
-pub fn parse_card_commanders(v: &Value) -> Vec<ListedCommander> {
-    listed_commanders(v, &["topcommanders", "newcommanders"])
+/// EDHREC's page for a card. One request, cached for a week.
+pub fn card_page(http: &Http, card: &str) -> Result<CardPage> {
+    let url = format!("{EDHREC_JSON}/cards/{}.json", slugify(card));
+    let v: Value = http.cached_json(&url, None, Ttl::For(TTL_COMMANDER_PAGE))?;
+    Ok(parse_card_page(&v))
+}
+
+pub fn parse_card_page(v: &Value) -> CardPage {
+    let cutoff = listed_commanders(v, &["topcommanders"]).iter().map(|c| c.num_decks).min().unwrap_or(0);
+    CardPage { commanders: listed_commanders(v, &["topcommanders", "newcommanders"]), cutoff }
 }
 
 /// One of EDHREC's deck themes (`edhrec.com/tags/<slug>`).
@@ -697,13 +711,15 @@ mod tests {
     #[test]
     fn card_page_lists_the_commanders_that_play_it() {
         let v: Value = serde_json::from_str(&read("card_the_aetherspark.json")).unwrap();
-        let c = parse_card_commanders(&v);
+        let page = parse_card_page(&v);
+        let c = &page.commanders;
         assert_eq!(c.len(), 29, "5 new + 24 top commanders, and none of the card lists");
         assert_eq!(c[0].slug, "ekthi-contaminator-priest");
         assert!(
-            c.iter().any(|c| c.slug == "cloud-ex-soldier" && c.num_decks == 3421),
-            "num_decks should count the decks with the card"
+            c.iter().any(|c| c.slug == "cloud-ex-soldier" && c.num_decks == 3421 && c.potential_decks == 34278),
+            "num_decks should count the decks with the card, potential_decks those that could play it"
         );
+        assert_eq!(page.cutoff, 593, "the 24th top commander's decks with the card; new ones don't count");
         assert!(
             !c.iter().any(|c| c.name == "Swords to Plowshares"),
             "a card from the card lists counted as a commander"

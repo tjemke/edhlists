@@ -169,11 +169,17 @@ decklist filters to the theme named after what they count (`equipment` → Equip
 `legendary` → Legends, `ramp` → Ramp, `o:treasure` → Treasure), looked up in EDHREC's theme list.
 Commanders whose own rules text mentions what a decklist filter counts (Sram's "Aura, Equipment, or
 Vehicle spell" for `equipment=10+`) fill the slots the themes leave, most popular first, found in
-the card database for free. A filter that asks for one particular card (`name:aetherspark=1`)
-starts from EDHREC's page for that card, which lists the commanders with the most decks playing it:
-those the themes also suggest come first, then the card page's and the themes' in turn, so neither
-crowds the other out. When nothing fits (e.g. `creatures=40+`), EDHREC's most-built commanders are
-scanned instead.
+the card database for free. A filter that asks for some of a handful of cards (at most 20:
+`name:aetherspark=1`, or a package like `-T '!"Bribery" or !"Acquire" or !"Hostage Taker"=2+'`)
+starts from EDHREC's page for each card, which lists the commanders with the most decks playing it
+and how many of their decks do. From those pages, and for the 40 likeliest from their own commander
+page (a request each, cached for a week, read with the browser already open), each commander gets an
+estimate of how many of its decks have enough of the cards, and the likeliest are scanned first.
+Commanders the themes also suggest come first, then the card pages' and the themes' in turn, so
+neither crowds the other out. Fetches then go to the likeliest next match, less for each match a
+commander already has, so the search spreads to every commander that builds that way rather than
+filling up on the biggest. When nothing fits (e.g. `creatures=40+`), EDHREC's most-built commanders
+are scanned instead.
 `--commanders N` (default 30) is how many deck tables are scanned first. The rest of the list waits
 in reserve: when too few commanders have matching decks (fewer than a third of those scanned, or at
 least 3), 5 more are scanned, and 5 decks fetched before it looks again. A commander stops counting
