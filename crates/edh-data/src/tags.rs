@@ -6,9 +6,10 @@
 
 use std::collections::{HashMap, HashSet};
 use std::io::BufRead;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, anyhow};
 use serde::Deserialize;
 
 use crate::flags::{EnumSet, flags};
@@ -127,6 +128,40 @@ struct IndexedTag {
     oracle_ids: Vec<String>,
 }
 
+/// Scryfall Tagger's tag file as `otag:` searches read it: loaded the first time one needs it, and
+/// shared by everything that searches by tags in a run (`-T` filters, combo templates).
+pub struct Tags {
+    path: Option<PathBuf>,
+    index: OnceLock<std::result::Result<TagIndex, String>>,
+}
+
+/// No tag file, for what never reads one (tests, mostly): an `otag:` is an error.
+pub static NO_TAGS: Tags = Tags::none();
+
+impl Tags {
+    /// The tag file `sync` keeps at `path`, read when first needed.
+    pub fn at(path: PathBuf) -> Self {
+        Self { path: Some(path), index: OnceLock::new() }
+    }
+
+    /// No tag file at all.
+    pub const fn none() -> Self {
+        Self { path: None, index: OnceLock::new() }
+    }
+
+    /// The tags, read now if they haven't been yet. An error, every time it's asked, if there's no
+    /// tag file or it doesn't read.
+    pub fn index(&self) -> Result<&TagIndex> {
+        let loaded = self.index.get_or_init(|| {
+            let path = self.path.as_ref().filter(|p| p.exists()).ok_or_else(|| {
+                "otag: needs Scryfall Tagger's tag file; run `edh-scout sync --cards` once (~6 MB)".to_string()
+            })?;
+            TagIndex::load(path).map_err(|e| format!("reading Scryfall Tagger's tags: {e:#}"))
+        });
+        loaded.as_ref().map_err(|e| anyhow!("{e}"))
+    }
+}
+
 /// Every Tagger tag with its sub-tags, for `otag:` searches.
 pub struct TagIndex {
     tags: Vec<IndexedTag>,
@@ -236,5 +271,23 @@ mod tests {
         let roles: Roles = [Role::Wipe, Role::Ramp].into_iter().collect();
         assert_eq!(serde_json::to_string(&roles).unwrap(), r#"["Ramp","Wipe"]"#);
         assert_eq!(serde_json::to_string(&Role::Draw).unwrap(), r#""Draw""#, "as the enum's variant was before");
+    }
+
+    #[test]
+    fn the_tag_file_is_read_once_and_a_missing_one_says_how_to_get_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let missing = Tags::at(dir.path().join("tags.jsonl"));
+        for _ in 0..2 {
+            let e = missing.index().err().expect("a missing tag file should be an error").to_string();
+            assert!(e.contains("sync --cards"), "every reader should be told how to get the file: {e}");
+        }
+        assert!(NO_TAGS.index().is_err(), "without a tag file an otag: can't be read");
+        let path = dir.path().join("tags.jsonl");
+        std::fs::write(&path, RAW).unwrap();
+        let tags = Tags::at(path.clone());
+        let first: *const TagIndex = tags.index().unwrap();
+        std::fs::remove_file(&path).unwrap();
+        let again: *const TagIndex = tags.index().expect("read once, the tags shouldn't be read again");
+        assert_eq!(first, again, "every reader should share the one index");
     }
 }

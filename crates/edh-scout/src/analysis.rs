@@ -683,7 +683,7 @@ mod tests {
             ),
             (101, Template { name: "Card Preventing Combat Damage Dealt To/By a Creature".into(), query: None }),
         ]);
-        let templates = Templates::new(&cards, &combos, None);
+        let templates = Templates::new(&cards, &combos, &edh_data::tags::NO_TAGS);
         let salt = HashMap::new();
         let ctx = Context {
             cards: &cards,
@@ -730,7 +730,7 @@ mod tests {
             ..Default::default()
         };
         let (combos, salt) = (ComboDb::empty(), HashMap::new());
-        let templates = Templates::new(&cards, &combos, None);
+        let templates = Templates::new(&cards, &combos, &edh_data::tags::NO_TAGS);
         let ctx = Context {
             cards: &cards,
             combos: &combos,
@@ -790,7 +790,7 @@ mod tests {
         ]);
         let combos = ComboDb::empty();
         let salt = HashMap::new();
-        let templates = Templates::new(&cards, &combos, None);
+        let templates = Templates::new(&cards, &combos, &edh_data::tags::NO_TAGS);
         let ctx = Context {
             cards: &cards,
             combos: &combos,

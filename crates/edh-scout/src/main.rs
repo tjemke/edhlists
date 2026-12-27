@@ -16,7 +16,7 @@ use edh_data::http::{Http, OfflineMiss};
 use edh_data::precons::PreconDb;
 use edh_data::progress::{Lines, Progress};
 use edh_data::sync::{SyncWhat, ensure_databases, sync};
-use edh_data::tags::TagIndex;
+use edh_data::tags::Tags;
 use edh_data::text::{commander_slug, front_face, since_date, slugify};
 use edh_scout::analysis::LandChoice;
 use edh_scout::config::{Config, PaneLayout, SearchConfig, cap, no_limit};
@@ -433,7 +433,8 @@ fn run_scout(http: &Arc<Http>, paths: &Paths, config: &Config, args: ScoutArgs) 
     }
     let (cards, combos) = ensure_databases(http, paths, &status)?;
     let lands = lands_from(&args.lands, search, paths, &status);
-    let card_filters = compile_filters(card_filters, &cards, paths, &status)?;
+    let tagger = Tags::at(paths.scryfall_tags_raw());
+    let card_filters = compile_filters(card_filters, &cards, &tagger, &status)?;
     let tags = theme_tags(http, &args.tags, &status)?;
     http.set_min_gap("edhrec.com", std::time::Duration::from_secs_f64(args.deck_delay.max(2.0)));
     let select = SelectOptions {
@@ -469,7 +470,7 @@ fn run_scout(http: &Arc<Http>, paths: &Paths, config: &Config, args: ScoutArgs) 
             card_filters,
             keep_fetching,
             &lands,
-            paths.scryfall_tags_raw(),
+            &tagger,
             &status,
         )?,
         None => start_search(
@@ -490,7 +491,7 @@ fn run_scout(http: &Arc<Http>, paths: &Paths, config: &Config, args: ScoutArgs) 
                 rule: FetchRule::Spread,
             },
             &lands,
-            paths.scryfall_tags_raw(),
+            &tagger,
             &status,
         )?,
     };
@@ -573,24 +574,20 @@ fn theme_tags(http: &Http, typed: &[String], status: &Status) -> Result<Vec<Stri
 }
 
 /// Check the `-T` card filters against the card database (and, for `otag:`, Scryfall Tagger's
-/// tag tree, read from the raw file `sync` keeps).
+/// tag tree, from `tagger`).
 fn compile_filters(
     filters: Vec<CardFilter>,
     cards: &CardDb,
-    paths: &Paths,
+    tagger: &Tags,
     progress: &dyn Progress,
 ) -> Result<Vec<CompiledFilter>> {
     let tags = if filters.iter().any(CardFilter::needs_tags) {
-        let path = paths.scryfall_tags_raw();
-        if !path.exists() {
-            bail!("otag: needs Scryfall Tagger's tag file; run `edh-scout sync --cards` once (~6 MB)");
-        }
         progress.step("reading Scryfall Tagger's tags");
-        Some(TagIndex::load(&path).context("reading Scryfall Tagger's tags")?)
+        Some(tagger.index()?)
     } else {
         None
     };
-    filters.into_iter().map(|f| f.compile(cards, tags.as_ref())).collect::<Result<_>>().context("-T")
+    filters.into_iter().map(|f| f.compile(cards, tags)).collect::<Result<_>>().context("-T")
 }
 
 /// One commander (optionally narrowed by `-T` filters): its table and stored decks now, the
@@ -611,7 +608,7 @@ fn start_single<'a>(
     card_filters: Vec<CompiledFilter>,
     keep_fetching: bool,
     lands: &Lands,
-    tags: PathBuf,
+    tagger: &'a Tags,
     status: &Status,
 ) -> Result<Session<'a>> {
     let mut commanders = vec![resolve_commander(cards, name, "commander", status)?];
@@ -645,7 +642,7 @@ fn start_single<'a>(
         stats.queued = to_fetch.len() + more.len();
     }
     let mut pool = Pool::new(cards, combos, salt, stats)
-        .with_tags(tags)
+        .with_tags(tagger)
         .with_system(target.system)
         .with_filters(card_filters)
         .with_store(store.clone())
@@ -717,7 +714,7 @@ fn start_search<'a>(
     card_filters: Vec<CompiledFilter>,
     how: SearchOptions,
     lands: &Lands,
-    tags: PathBuf,
+    tagger: &'a Tags,
     status: &Status,
 ) -> Result<Session<'a>> {
     if select.types.is_empty() && !card_filters.iter().any(|f| f.filter.has_range()) {
@@ -832,7 +829,7 @@ fn start_search<'a>(
     ));
     let stats = PoolStats { commanders_total: scan, ..Default::default() };
     let pool = Pool::new(cards, combos, salt, stats)
-        .with_tags(tags)
+        .with_tags(tagger)
         .with_system(target.system)
         .with_filters(card_filters)
         .with_store(store.clone())
@@ -902,8 +899,9 @@ fn run_favorites(http: &Arc<Http>, paths: &Paths, config: &Config, args: Favorit
     status.step("loading EDHREC's salt scores");
     let salt = load_salt(http);
     let stats = PoolStats { commanders_total: groups.len(), ..Default::default() };
+    let tagger = Tags::at(paths.scryfall_tags_raw());
     let pool = Pool::new(&cards, &combos, salt, stats)
-        .with_tags(paths.scryfall_tags_raw())
+        .with_tags(&tagger)
         .with_system(target.system)
         .with_store(store.clone())
         .with_lands(lands.choice, lands.precons.as_ref())
@@ -1078,7 +1076,8 @@ fn run_check(http: &Http, paths: &Paths, config: &Config, args: CheckArgs) -> Re
         status.note(&format!("note: {n}"));
     }
     let (cards, combos) = ensure_databases(http, paths, &status)?;
-    let card_filters = compile_filters(card_filters, &cards, paths, &status)?;
+    let tagger = Tags::at(paths.scryfall_tags_raw());
+    let card_filters = compile_filters(card_filters, &cards, &tagger, &status)?;
     let (deck, store) = match list {
         Listed::Edhrec(id) => {
             let store = open_store(paths, &status)?;
@@ -1117,7 +1116,7 @@ fn run_check(http: &Http, paths: &Paths, config: &Config, args: CheckArgs) -> Re
     status.step("loading EDHREC's salt scores");
     let lands = lands_from(&args.lands, &config.search, paths, &status);
     let mut pool = Pool::new(&cards, &combos, load_salt(http), PoolStats::default())
-        .with_tags(paths.scryfall_tags_raw())
+        .with_tags(&tagger)
         .with_system(target.system)
         .with_lands(lands.choice, lands.precons.as_ref());
     if let Some(store) = &store {

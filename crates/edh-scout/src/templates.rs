@@ -3,21 +3,19 @@
 //! cards fit is worked out once per template, the first time a deck needs it.
 
 use std::collections::{HashMap, HashSet};
-use std::path::PathBuf;
 use std::sync::OnceLock;
 
 use edh_data::cards::CardDb;
 use edh_data::combos::ComboDb;
-use edh_data::tags::TagIndex;
+use edh_data::tags::{TagIndex, Tags};
 use edh_query::Query;
 
 /// The cards that fit each of the combo database's templates, as far as they can be checked.
 pub struct Templates<'a> {
     cards: &'a CardDb,
     combos: &'a ComboDb,
-    /// Scryfall Tagger's tag file, for the templates that search by `otag:`.
-    tags_path: Option<PathBuf>,
-    tags: OnceLock<Option<TagIndex>>,
+    /// Scryfall Tagger's tags, for the templates that search by `otag:`.
+    tags: &'a Tags,
     /// Per template: the names of the cards that fit it, or `None` when it can't be checked.
     fits: HashMap<u32, OnceLock<Option<HashSet<String>>>>,
     /// Every subtype a card has (lowercased), which a template's name keeps capitalized.
@@ -25,14 +23,13 @@ pub struct Templates<'a> {
 }
 
 impl<'a> Templates<'a> {
-    /// `tags` is Scryfall Tagger's tag file; without it, templates that search by `otag:` (template
-    /// 28, the untapper, among them) can't be checked.
-    pub fn new(cards: &'a CardDb, combos: &'a ComboDb, tags: Option<PathBuf>) -> Self {
+    /// Without Scryfall Tagger's `tags`, templates that search by `otag:` (template 28, the
+    /// untapper, among them) can't be checked.
+    pub fn new(cards: &'a CardDb, combos: &'a ComboDb, tags: &'a Tags) -> Self {
         Self {
             cards,
             combos,
-            tags_path: tags,
-            tags: OnceLock::new(),
+            tags,
             fits: combos.templates.keys().map(|&id| (id, OnceLock::new())).collect(),
             subtypes: OnceLock::new(),
         }
@@ -60,7 +57,7 @@ impl<'a> Templates<'a> {
     }
 
     fn tag_index(&self) -> Option<&TagIndex> {
-        self.tags.get_or_init(|| TagIndex::load(self.tags_path.as_ref()?).ok()).as_ref()
+        self.tags.index().ok()
     }
 
     /// Template `id` as a combo line names it, `quantity` of them: "an instant/sorcery that untaps

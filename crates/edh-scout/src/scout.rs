@@ -8,7 +8,7 @@
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::io::IsTerminal;
-use std::path::PathBuf;
+
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, RwLock};
@@ -22,6 +22,7 @@ use edh_data::deck::{Bracket, Deck};
 use edh_data::edhrec::{self, CommanderPage, EdhrecCombo, ListedCommander, TableRow};
 use edh_data::http::{HostBlocked, Http, OfflineMiss};
 use edh_data::progress::Progress;
+use edh_data::tags::{NO_TAGS, Tags};
 use edh_data::text::commander_slug;
 use edh_store::{DeckStore, StoredScore};
 use indicatif::{ProgressBar, ProgressDrawTarget, ProgressStyle};
@@ -822,7 +823,7 @@ impl<'a> Pool<'a> {
         let scorer = Scorer {
             cards,
             combos,
-            templates: Templates::new(cards, combos, None),
+            templates: Templates::new(cards, combos, &NO_TAGS),
             salt,
             commanders: RwLock::default(),
             filters: Vec::new(),
@@ -844,11 +845,11 @@ impl<'a> Pool<'a> {
         self
     }
 
-    /// Read Scryfall Tagger's tags from `path` when a combo's generic piece searches by them
-    /// (`otag:`); without them, such a piece isn't checked (set before scoring).
-    pub fn with_tags(mut self, path: PathBuf) -> Self {
+    /// Read Scryfall Tagger's `tags` when a combo's generic piece searches by them (`otag:`);
+    /// without them, such a piece isn't checked (set before scoring).
+    pub fn with_tags(mut self, tags: &'a Tags) -> Self {
         let scorer = self.scorer_mut();
-        scorer.templates = Templates::new(scorer.cards, scorer.combos, Some(path));
+        scorer.templates = Templates::new(scorer.cards, scorer.combos, tags);
         self
     }
 
