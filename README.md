@@ -58,6 +58,9 @@ edh-scout check mydeck.txt                           # score a local list (any c
 edh-scout check mydeck.txt -T equipment -T ramp=10+  # ... and count what it runs
 edh-scout check https://edhrec.com/deckpreview/8K2SZWMbz80NrhCJmt9DsA  # one EDHREC deck, kept like scout's
 edh-scout check https://edhrec.com/precons/klingon-fury         # a precon, as EDHREC lists it
+edh-scout check https://edhrec.com/commanders/tom-bombadil/budget/average-deck  # an average deck
+edh-scout check https://archidekt.com/decks/7031486              # an Archidekt deck (or an article's list)
+pbpaste | edh-scout check -                          # a list on standard input
 edh-scout sync                                       # refresh prices / Game Changers / combos / Forge's scripts / precons
 ```
 

@@ -1,4 +1,4 @@
-use std::io::IsTerminal;
+use std::io::{IsTerminal, Read};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Arc;
@@ -6,6 +6,7 @@ use std::sync::Arc;
 use anyhow::{Context, Result, bail};
 use clap::{Args, Parser, Subcommand};
 use edh_brackets::System;
+use edh_data::archidekt;
 use edh_data::cards::CardDb;
 use edh_data::combos::ComboDb;
 use edh_data::config::Paths;
@@ -232,10 +233,13 @@ struct FavoritesArgs {
 
 #[derive(Args)]
 struct CheckArgs {
-    /// Decklist file (plain, MTGA, Moxfield or Archidekt text export), a link to an EDHREC deck
-    /// (https://edhrec.com/deckpreview/<hash>, or the hash alone), or a link to an EDHREC precon
-    /// (https://edhrec.com/precons/<name>). An EDHREC deck is fetched (1 request, none if it was
-    /// fetched before) and kept in the deck database, like scout's; a precon is fetched once.
+    /// Decklist file (plain, MTGA, Moxfield or Archidekt text export), `-` for a list on standard
+    /// input, or a link to a deck: on EDHREC a deck (https://edhrec.com/deckpreview/<hash>, or the
+    /// hash alone), precon (/precons/<name>), average deck (/commanders/<name>/average-deck, also
+    /// /budget/…, /bracket-3/…, a theme) or an article's decklist (/articles/<name>); on Archidekt
+    /// a deck (https://archidekt.com/decks/<id>) or an article's list (/articles/…). An EDHREC
+    /// deck is fetched (1 request, none if it was fetched before) and kept in the deck database,
+    /// like scout's; the others aren't kept.
     #[arg(value_name = "FILE|LINK")]
     file: PathBuf,
     /// Commander, if the list doesn't mark one (repeat for partners).
@@ -1012,35 +1016,72 @@ fn print_plain(
     Ok(())
 }
 
-/// What `check` was given: an EDHREC deck's urlhash, an EDHREC precon's slug, or a decklist
-/// file's text.
+/// What `check` was given: a link to a deck somewhere, or a decklist's text and what to call it.
 enum Listed<'a> {
     Edhrec(&'a str),
     Precon(&'a str),
-    Text(String),
+    /// `<commander>[/<kind>]`, as [`edhrec::average_deck_from_link`] gives it.
+    Average(&'a str),
+    EdhrecArticle(&'a str),
+    Archidekt(archidekt::Link<'a>),
+    Text {
+        text: String,
+        id: String,
+    },
 }
 
-/// Read what `check` was given. A file of that name wins over a link, so a list saved as a bare
-/// urlhash still reads.
+const LINKS_READ: &str = "EDHREC decks (edhrec.com/deckpreview/…), precons (edhrec.com/precons/…), average decks \
+     (edhrec.com/commanders/…/average-deck) and articles (edhrec.com/articles/…), and Archidekt decks \
+     (archidekt.com/decks/…) and article lists (archidekt.com/articles/…)";
+
+/// Read what `check` was given. A file of that name wins over a link (so a list saved as a bare
+/// urlhash still reads), and over `-`, which is the list on standard input.
 fn listed(file: &Path) -> Result<Listed<'_>> {
     if !file.exists()
         && let Some(link) = file.to_str()
     {
+        if link == "-" {
+            let mut text = String::new();
+            std::io::stdin().read_to_string(&mut text).context("reading the list from standard input")?;
+            return Ok(Listed::Text { text, id: "deck".into() });
+        }
         if let Some(id) = edhrec::deck_id_from_link(link) {
             return Ok(Listed::Edhrec(id));
         }
         if let Some(slug) = edhrec::precon_slug_from_link(link) {
             return Ok(Listed::Precon(slug));
         }
+        if let Some(path) = edhrec::average_deck_from_link(link) {
+            return Ok(Listed::Average(path));
+        }
+        if let Some(slug) = edhrec::article_slug_from_link(link) {
+            return Ok(Listed::EdhrecArticle(slug));
+        }
+        if let Some(found) = archidekt::link(link) {
+            return Ok(Listed::Archidekt(found));
+        }
         if link.contains("://") {
             bail!(
-                "{link}: check reads links to EDHREC decks (edhrec.com/deckpreview/…) and precons \
-                 (edhrec.com/precons/…); for a list elsewhere, export it as text and pass the file"
+                "{link}: check reads links to {LINKS_READ}; for a list elsewhere, export it as text and pass the file"
             );
         }
     }
     let text = std::fs::read_to_string(file).with_context(|| format!("reading {}", file.display()))?;
-    Ok(Listed::Text(text))
+    let id = file.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| "deck".into());
+    Ok(Listed::Text { text, id })
+}
+
+/// The deck an Archidekt link points at (one request, two for an article's list).
+fn archidekt_deck(http: &Http, status: &Status, found: archidekt::Link) -> Result<Deck> {
+    let id = match found {
+        archidekt::Link::Deck(id) => id.to_string(),
+        archidekt::Link::Article(path) => {
+            status.step(&format!("finding the deck in archidekt.com/{path}"));
+            archidekt::article_deck_id(http, path)?
+        }
+    };
+    status.step(&format!("loading the deck from {}", archidekt::deck_url(&id)));
+    archidekt::deck(http, &id).with_context(|| format!("Archidekt deck {id}"))
 }
 
 fn run_check(http: &Http, paths: &Paths, config: &Config, args: CheckArgs) -> Result<()> {
@@ -1078,12 +1119,9 @@ fn run_check(http: &Http, paths: &Paths, config: &Config, args: CheckArgs) -> Re
             if new {
                 status.step(&format!("fetching the deck from {}", edhrec::deck_url(id)));
             }
-            let mut deck = store.fetch(http, id).with_context(|| format!("EDHREC deck {id}"))?;
+            let deck = store.fetch(http, id).with_context(|| format!("EDHREC deck {id}"))?;
             if new {
                 status.note(&format!("added deck {id} to the deck database"));
-            }
-            if deck.commanders.is_empty() {
-                deck.commanders = args.commanders.clone();
             }
             (deck, Some(store))
         }
@@ -1091,12 +1129,35 @@ fn run_check(http: &Http, paths: &Paths, config: &Config, args: CheckArgs) -> Re
             status.step(&format!("loading the precon from {}", edhrec::precon_url(slug)));
             (edhrec::precon(http, slug).with_context(|| format!("EDHREC precon {slug}"))?, None)
         }
-        Listed::Text(text) => {
+        Listed::Average(path) => {
+            status.step(&format!("loading EDHREC's average deck for {path}"));
+            (edhrec::average_deck_list(http, path).with_context(|| format!("EDHREC average deck {path}"))?, None)
+        }
+        Listed::EdhrecArticle(slug) => {
+            status.step(&format!("finding the decklist in edhrec.com/articles/{slug}"));
+            let links = edhrec::article_deck_links(http, slug).with_context(|| format!("EDHREC article {slug}"))?;
+            let found = match links.as_slice() {
+                [one] => archidekt::link(one).with_context(|| format!("{one}: not a list check can read"))?,
+                [] => bail!("edhrec.com/articles/{slug} links to no decklist check can read"),
+                many => bail!(
+                    "edhrec.com/articles/{slug} has {} decklists; pass the one to check:\n  {}",
+                    many.len(),
+                    many.join("\n  ")
+                ),
+            };
+            (archidekt_deck(http, &status, found)?, None)
+        }
+        Listed::Archidekt(found) => (archidekt_deck(http, &status, found)?, None),
+        Listed::Text { text, id } => {
             let mut deck = parse_decklist(&text, &args.commanders);
-            deck.id = args.file.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| "deck".into());
+            deck.id = id;
             (deck, None)
         }
     };
+    let mut deck = deck;
+    if deck.commanders.is_empty() {
+        deck.commanders = args.commanders.clone();
+    }
     if deck.commanders.is_empty() {
         status.note("warning: no commander found (use --commander, a 'Commander' section or *CMDR*)");
     }

@@ -194,7 +194,7 @@ pub fn parse_precon(v: &Value, slug: &str) -> Result<Deck> {
     deck_from_listing(v, slug, precon_url(slug))
 }
 
-/// Read the list of a precon page: `deck.commander`, and `deck.cards` by card
+/// Read the list of a precon or average deck page: `deck.commander`, and `deck.cards` by card
 /// type, each card as `[name, quantity, …]`.
 fn deck_from_listing(v: &Value, id: &str, url: String) -> Result<Deck> {
     let deck = &v["deck"];
@@ -212,6 +212,54 @@ fn deck_from_listing(v: &Value, id: &str, url: String) -> Result<Deck> {
         bail!("{url} came back without a list — EDHREC's page format may have changed");
     }
     Ok(Deck { id: id.to_string(), commanders, cards, meta: DeckMeta { edhrec_url: Some(url), ..Default::default() } })
+}
+
+/// The commander and, if any, the kind (`budget`, `bracket-3`, a theme) of a link to an EDHREC
+/// average deck: `edhrec.com/commanders/<slug>[/<kind>]/average-deck`, or the older
+/// `edhrec.com/average-decks/<slug>[/<kind>]` that redirects there. Given as EDHREC's JSON names
+/// it, `<slug>[/<kind>]`; it serves one kind at a time.
+pub fn average_deck_from_link(link: &str) -> Option<&str> {
+    let path = link_path(link, "edhrec.com")?.trim_end_matches('/');
+    let path = match path.strip_prefix("commanders/") {
+        Some(rest) => rest.strip_suffix("/average-deck")?,
+        None => path.strip_prefix("average-decks/")?,
+    };
+    let parts = path.split('/').count();
+    ((1..=2).contains(&parts) && path.split('/').all(is_deck_id)).then_some(path)
+}
+
+/// An EDHREC average deck (`<slug>[/<kind>]`, as [`average_deck_from_link`] gives it), commander
+/// included. Cached like the commander page.
+pub fn average_deck_list(http: &Http, path: &str) -> Result<Deck> {
+    let v: Value =
+        http.cached_json(&format!("{EDHREC_JSON}/average-decks/{path}.json"), None, Ttl::For(TTL_COMMANDER_PAGE))?;
+    let site = match path.split_once('/') {
+        Some((slug, kind)) => format!("{EDHREC_SITE}/commanders/{slug}/{kind}/average-deck"),
+        None => format!("{EDHREC_SITE}/commanders/{path}/average-deck"),
+    };
+    deck_from_listing(&v, &format!("{}-average", path.replace('/', "-")), site)
+}
+
+/// The slug of a link to an EDHREC article (`edhrec.com/articles/<slug>`).
+pub fn article_slug_from_link(link: &str) -> Option<&str> {
+    let slug = link_path(link, "edhrec.com")?.strip_prefix("articles/")?.trim_end_matches('/');
+    is_deck_id(slug).then_some(slug)
+}
+
+/// The decklists an EDHREC article shows, as the links to them it gives (Archidekt's copies, in
+/// the order the article has them). One request.
+pub fn article_deck_links(http: &Http, slug: &str) -> Result<Vec<String>> {
+    static LIST: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r#"https://(?:www\.)?archidekt\.com/articles/[^"?&#\s]+"#).unwrap());
+    let bytes = http.get_bytes(&format!("{EDHREC_SITE}/articles/{slug}"))?;
+    let html = String::from_utf8_lossy(&bytes);
+    let mut links: Vec<String> = Vec::new();
+    for m in LIST.find_iter(&html) {
+        if !links.iter().any(|l| l == m.as_str()) {
+            links.push(m.as_str().to_string());
+        }
+    }
+    Ok(links)
 }
 
 /// A deck's page (one request).
@@ -680,6 +728,46 @@ mod tests {
         ] {
             assert_eq!(precon_slug_from_link(not), None, "{not:?} isn't a link to an EDHREC precon");
         }
+    }
+
+    #[test]
+    fn an_average_deck_link_gives_its_commander_and_kind() {
+        for (link, want) in [
+            ("https://edhrec.com/commanders/tom-bombadil/average-deck", "tom-bombadil"),
+            ("https://edhrec.com/commanders/tom-bombadil/bracket-3/average-deck/", "tom-bombadil/bracket-3"),
+            (
+                "edhrec.com/commanders/tom-bombadil/plus-1-plus-1-counters/average-deck?x",
+                "tom-bombadil/plus-1-plus-1-counters",
+            ),
+            ("https://edhrec.com/average-decks/tom-bombadil", "tom-bombadil"),
+            ("https://www.edhrec.com/average-decks/tom-bombadil/budget", "tom-bombadil/budget"),
+        ] {
+            assert_eq!(average_deck_from_link(link), Some(want), "{link:?} should read as the average deck {want}");
+        }
+        for not in [
+            "https://edhrec.com/commanders/tom-bombadil",
+            "https://edhrec.com/commanders/tom-bombadil/budget",
+            "https://edhrec.com/commanders/tom-bombadil/budget/bracket-3/average-deck",
+            "https://edhrec.com/commanders/../average-deck",
+            "https://edhrec.com/average-decks/",
+        ] {
+            assert_eq!(average_deck_from_link(not), None, "{not:?} isn't a link to an EDHREC average deck");
+        }
+    }
+
+    #[test]
+    fn an_article_link_gives_its_slug() {
+        let slug = Some("building-alien-typal-with-karolina-dean-runaway");
+        assert_eq!(
+            article_slug_from_link("https://edhrec.com/articles/building-alien-typal-with-karolina-dean-runaway/"),
+            slug
+        );
+        assert_eq!(article_slug_from_link("https://edhrec.com/articles/"), None);
+        assert_eq!(
+            article_slug_from_link("https://edhrec.com/articles/author/someone"),
+            None,
+            "an author's page has no decklist"
+        );
     }
 
     #[test]

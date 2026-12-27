@@ -1,6 +1,7 @@
 //! Data access for edh-scout: a polite cached HTTP client, local card (Scryfall) and combo
 //! (Commander Spellbook) databases, EDHREC readers and the deck model.
 
+pub mod archidekt;
 pub mod cards;
 pub mod combos;
 pub mod config;

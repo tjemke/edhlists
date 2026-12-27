@@ -5,10 +5,18 @@ What changed in each version, newest first. How versions are numbered: see *Vers
 
 ## 0.4.2
 
-- `check` reads a link to an EDHREC precon (`https://edhrec.com/precons/food-and-fellowship`, the
-  older `/precon/…`, or one of its pages for another commander): it fetches the precon's list once
-  and checks it like any other. Before, the link was read as a file name and failed with "No such
-  file or directory"; another link it can't read now says which ones it can.
+- `check` reads more than files and EDHREC deck links. Before, any other link was read as a file
+  name and failed with "No such file or directory"; one it still can't read now says which it can.
+  - an EDHREC precon (`https://edhrec.com/precons/food-and-fellowship`, the older `/precon/…`, or
+    one of its pages for another commander), fetched once;
+  - an EDHREC average deck (`edhrec.com/commanders/tom-bombadil/average-deck`, or its `/budget/`,
+    `/expensive/`, `/bracket-3/` or theme kinds; the older `edhrec.com/average-decks/…` too);
+  - an Archidekt deck (`archidekt.com/decks/7031486`, its playtester or image page too), read as
+    it is now;
+  - a decklist in an article, on Archidekt (`archidekt.com/articles/edhrec/<article>/<list>`) or
+    on EDHREC (`edhrec.com/articles/<article>`, through the Archidekt list it links; an article
+    with several lists names them, to pass one);
+  - `-`, a list on standard input (`pbpaste | edh-scout check -`).
 - Searching across commanders for decks with several of a handful of cards (a `-T` that matches at
   most 20 cards, like `'!"Bribery" or !"Acquire" or !"Hostage Taker"=2+'`) now loads EDHREC's page
   for every one of them, not only when the filter names a single card. Each commander those pages

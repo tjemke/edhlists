@@ -93,6 +93,19 @@ The mana goldfish keeps its own list: `crates/edh-goldfish/TODO.md`.
 
 ## Maybe
 
+- [ ] **More inputs for `check`.** It reads text files, stdin, EDHREC deck, precon, average-deck
+  and article links, and Archidekt deck and article-list links (`listed` in
+  `crates/edh-scout/src/main.rs`; readers in `crates/edh-data/src/edhrec.rs` and `archidekt.rs`).
+  Probed on 2026-12-27:
+  - *Moxfield* (`moxfield.com/decks/<id>`): `api2.moxfield.com/v3/decks/all/<id>` answered a
+    browser user agent, but Moxfield asks API clients for an approved user agent; ask them first
+    rather than pose as a browser. *Small once allowed.*
+  - *Archidekt snapshots and sandboxes* (`archidekt.com/snapshots/<id>`,
+    `/playtester-v2/snapshot/<id>`, `/sandbox/<id>`): their ids aren't deck ids, and the API they
+    load from wasn't found in the page chunks; needs a real link to work out. *Small.*
+  - *File formats `parse_decklist` (`crates/edh-data/src/deck.rs`) doesn't read*: CSV exports
+    (Moxfield, ManaBox, Deckbox), MTGO `.dek` and Cockatrice `.cod` XML. *Small each.*
+  - Not worth it: MTGGoldfish and TappedOut answer with a Cloudflare challenge (403).
 - [ ] **Say which cards fit a combo's generic piece**, not only how many (`(2 in deck)`): in the
   report or as a second line under the combo in the details (`view.rs`, `analysis.rs`'s
   `template_counts` already walks them). Most combos with a template have 1–3 such cards in a deck;
