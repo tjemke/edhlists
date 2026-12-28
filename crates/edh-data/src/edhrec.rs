@@ -420,10 +420,11 @@ pub fn parse_commander_page(v: &Value) -> CommanderPage {
 
 // --- average deck ----------------------------------------------------------------------------------
 
-/// EDHREC's average deck for a commander (`average-decks/<slug>.json`): the cards most of its
-/// decks run, with how many of each, the commander left out. Cached like the commander page.
-pub fn average_deck(http: &Http, slug: &str) -> Result<Vec<(String, u32)>> {
-    let url = format!("{EDHREC_JSON}/average-decks/{slug}.json");
+/// EDHREC's average deck for a commander (`average-decks/<slug>[/<kind>].json`, the kind being
+/// `expensive`, `budget`, `bracket-3`, a theme, ...): the cards most of its decks (of that kind)
+/// run, with how many of each, the commander left out. Cached like the commander page.
+pub fn average_deck(http: &Http, path: &str) -> Result<Vec<(String, u32)>> {
+    let url = format!("{EDHREC_JSON}/average-decks/{path}.json");
     let v: Value = http.cached_json(&url, None, Ttl::For(TTL_COMMANDER_PAGE))?;
     Ok(parse_average_deck(&v))
 }

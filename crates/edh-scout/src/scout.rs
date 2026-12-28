@@ -48,8 +48,8 @@ use edh_data::precons::PreconDb;
 pub struct CommanderSources {
     pub page: Option<CommanderPage>,
     pub combos: Vec<EdhrecCombo>,
-    /// EDHREC's average deck, for its lands: loaded only when `Power*` goes by it (see
-    /// [`LandChoice::wants_average_deck`]).
+    /// EDHREC's average deck (or expensive average deck), for its lands: loaded only when
+    /// `Power*` goes by it (see [`LandChoice::wants_average_deck`]).
     pub average_deck: Option<Vec<(String, u32)>>,
 }
 
@@ -92,9 +92,13 @@ pub fn load_commander_sources(
     let mut s = CommanderSources::default();
     let stored = store.and_then(|st| st.db().count_for(slug).ok()).unwrap_or(0);
     if lands.wants_average_deck(stored) {
-        match edhrec::average_deck(http, slug) {
+        let what = match lands {
+            LandChoice::Expensive => "EDHREC's expensive average deck",
+            _ => "EDHREC's average deck",
+        };
+        match edhrec::average_deck(http, &lands.average_deck_path(slug)) {
             Ok(d) => s.average_deck = Some(d),
-            Err(e) => warn(http, "EDHREC's average deck", e),
+            Err(e) => warn(http, what, e),
         }
     }
     match edhrec::commander_page(http, slug) {
@@ -656,13 +660,13 @@ impl Scorer<'_> {
 
     /// What a land in this commander's decks is worth on average, as [`Scorer::lands`] asks:
     /// over its newest stored decks (with `Auto`, once there are [`LAND_BASE_MIN_DECKS`]), or
-    /// over EDHREC's average deck. Precons go by colour identity instead: see
-    /// [`Scorer::lands_for`].
+    /// over EDHREC's average deck (its expensive one with `Expensive`). Precons go by colour
+    /// identity instead: see [`Scorer::lands_for`].
     fn land_base(&self, slug: &str, sources: &CommanderSources) -> Option<LandBase> {
         let min = match self.lands {
             LandChoice::Auto => LAND_BASE_MIN_DECKS,
             LandChoice::Stored => 1,
-            LandChoice::Edhrec | LandChoice::Precon => usize::MAX,
+            LandChoice::Edhrec | LandChoice::Expensive | LandChoice::Precon => usize::MAX,
         };
         let stored = self.store.as_ref().and_then(|store| {
             let n = store.db().count_for(slug).ok().filter(|&n| n >= min)?;
@@ -672,12 +676,14 @@ impl Scorer<'_> {
             Some(LandBase { per_land, from: LandSource::Stored(n.min(LAND_BASE_MAX_DECKS)) })
         });
         stored.or_else(|| {
-            if !matches!(self.lands, LandChoice::Auto | LandChoice::Edhrec) {
-                return None;
-            }
+            let from = match self.lands {
+                LandChoice::Auto | LandChoice::Edhrec => LandSource::EdhrecAverage,
+                LandChoice::Expensive => LandSource::EdhrecExpensive,
+                LandChoice::Stored | LandChoice::Precon => return None,
+            };
             let deck = sources.average_deck.as_ref()?;
             let per_land = analysis::average_land([deck.iter().map(|(c, q)| (c.as_str(), *q))], self.cards)?;
-            Some(LandBase { per_land, from: LandSource::EdhrecAverage })
+            Some(LandBase { per_land, from })
         })
     }
 
@@ -1498,6 +1504,11 @@ mod tests {
         assert_eq!(lands_for(LandChoice::Auto, None), Some(LandSource::EdhrecAverage), "auto, with 5 stored decks");
         assert_eq!(lands_for(LandChoice::Stored, None), Some(LandSource::Stored(5)), "stored, however few");
         assert_eq!(lands_for(LandChoice::Edhrec, None), Some(LandSource::EdhrecAverage));
+        assert_eq!(
+            lands_for(LandChoice::Expensive, None),
+            Some(LandSource::EdhrecExpensive),
+            "expensive goes by the average deck it was given, never the stored decks"
+        );
         assert_eq!(lands_for(LandChoice::Precon, Some(&precons)), Some(LandSource::Precons(1)));
         assert_eq!(lands_for(LandChoice::Precon, None), None, "precons without their database: no Power*");
         let per = |lands, precons| {
@@ -1519,6 +1530,17 @@ mod tests {
         assert!(!LandChoice::Auto.wants_average_deck(LAND_BASE_MIN_DECKS));
         assert!(LandChoice::Edhrec.wants_average_deck(10_000), "edhrec always goes by the average deck");
         assert!(!LandChoice::Stored.wants_average_deck(0) && !LandChoice::Precon.wants_average_deck(0));
+    }
+
+    #[test]
+    fn expensive_asks_for_edhrecs_expensive_average_deck_however_many_are_stored() {
+        assert!(LandChoice::Expensive.wants_average_deck(10_000), "expensive always goes by EDHREC");
+        assert_eq!(LandChoice::Expensive.average_deck_path("tom-bombadil"), "tom-bombadil/expensive");
+        assert_eq!(
+            LandChoice::Edhrec.average_deck_path("tom-bombadil"),
+            "tom-bombadil",
+            "edhrec should keep asking for the plain average deck"
+        );
     }
 
     #[test]

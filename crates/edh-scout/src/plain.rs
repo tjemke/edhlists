@@ -109,7 +109,7 @@ pub fn legend(target: &Target, mode: RankMode) -> String {
         "Ranked by {} · target {}, favorites (★) first. Power and bracket follow EDHPowerLevel, its misreads put right; {} \
          ↑/↓ after a bracket: higher/lower than under the brackets in force when the deck was saved. Grey \
          rows are outside the target. Power*: the power level with each land worth the commander's average land (over \
-         its stored decks, or EDHREC's average deck), so what the mana base cost doesn't count. \
+         its stored decks, or EDHREC's average deck; see --lands), so what the mana base cost doesn't count. \
          Salt: EDHREC deck salt (lower is friendlier). Structure: closeness to a 36 land / 10 ramp / 10 draw / \
          8 removal / 2 wipe template. Synergy: average EDHREC synergy with the commander.",
         mode.describe(),

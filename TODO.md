@@ -19,6 +19,22 @@ The mana goldfish keeps its own list: `crates/edh-goldfish/TODO.md`.
   `[B4+]`), and per-bracket `bracketVerdicts`/`bracketReasons` would only come from
   `GET /variants/{id}`. Check the real dump shape in `combos.rs` and whether `judgement_call`
   verdicts are worth showing. *Small.*
+- [ ] **`Power*` in `check` against something other than a precon's own lands.** `check` opens the
+  deck database only for EDHREC deck links (`run_check` in `main.rs`), so a pasted list, file or
+  precon link always goes by EDHREC's average deck under `auto`, however many of the commander's
+  decks are stored. For commanders with a recent precon the average deck's lands are mostly the
+  precon's: measured 2026-12-27 on the 89 commanders with 100+ decks in a 207k-deck database, 11
+  of 19 precon commanders' average decks share 80–97% of their lands with the precon (Jace,
+  Multiverse Architect 97%, Dogmeat 97%, Cloud 94%), so a pasted precon's `Power*` is its power.
+  Old precon commanders (Atraxa, Esika, The Ur-Dragon, Edgar Markov) are at 29–50%: their average
+  decks moved on. Without a precon the average deck isn't anyone's list, but it isn't the stored
+  decks either: across 70 commanders it moves `Power*` by 0.08 on average (20 over 0.1, Vivi 0.21,
+  Tom Bombadil 0.16, Jodah 0.42 on 121 decks), nearly always upward (57 of 70), since its lands
+  are the most played ones. Options: open the store in `check` for any list and use stored decks
+  under `auto`; with too few stored, skip the average deck when it is mostly a precon of the
+  commander (`PreconDb` has the land lists) and fall back to the colour's precons or a note. Touches
+  `main.rs` (`run_check`), `scout.rs` (`Scorer::land_base`). `--lands expensive` (0.4.3) already
+  sidesteps it for anyone who prices against an expensive mana base. *Small–medium.*
 - [ ] **Change filters live in the browser.** Keep every fetched deck in the pool (today
   `Pool::add` in `scout.rs` drops decks that fail a card filter) and let a key add, edit or remove
   a `-T` filter without new requests; a toggle shows failing decks dimmed. The commander picker
@@ -92,6 +108,22 @@ The mana goldfish keeps its own list: `crates/edh-goldfish/TODO.md`.
   and are scanned once the search widens.
 
 ## Maybe
+
+- [ ] **`Power*` against your own mana bases.** Two more `--lands` choices, besides `expensive`
+  (EDHREC's expensive average deck, 0.4.3), which runs fetches and original duals (6–8 impact
+  per land on 8 commanders, 2026-12-27) where a player may run shocks and triomes:
+  - *Your own decks:* links or files in the config (`check` reads Archidekt, Moxfield and plain
+    lists already), their average land, perhaps per number of colours. Nothing to design, and by
+    definition the mana base the player runs. *Small–medium.*
+  - *A designed base:* named cycles per colour identity (shocks for each pair, bikelands for the
+    allied ones, triomes for each three), basics filling the rest. Impact per land, from
+    `analysis::average_land`: basic 2.0, guildgate 3.2, bikeland 3.95, checkland 4.9, Command Tower
+    4.7, shock 7.4, triome 8.4, fetch 9.6, original dual 11.4. Basics drag it down: shocks,
+    bikelands, triomes and Command Tower over 36 lands come to 2.3 for two colours (below EDHREC's
+    plain average deck, 3–4), 2.8 for three, 5.6 for five, so the template has to list every
+    nonbasic the player runs. *Medium.*
+  Either touches `analysis.rs` (`LandChoice`, `LandSource`), `scout.rs` (`Scorer::land_base`)
+  and `config.rs`. Raising the average land by 1 raises a typical deck's `Power*` by about 0.28.
 
 - [ ] **More inputs for `check`.** It reads text files, stdin, EDHREC deck, precon, average-deck
   and article links, and Archidekt deck and article-list links (`listed` in

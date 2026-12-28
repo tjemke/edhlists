@@ -3,6 +3,15 @@
 What changed in each version, newest first. How versions are numbered: see *Versioning* in
 `AGENTS.md`.
 
+## 0.4.3
+
+- `--lands expensive` (`[search] lands = "expensive"`) prices `Power*` against the lands of
+  EDHREC's expensive average deck for the commander: a mana base of shocks, fetches, triomes and
+  the like, so a deck's `Power*` reads as if it ran one. It also leaves a pasted precon something
+  to compare with: a recent precon commander's plain average deck runs mostly the precon's own
+  lands. One request per commander, cached for a week; `Power*` stays blank for a commander
+  EDHREC has no expensive average deck for.
+
 ## 0.4.2
 
 - `check` reads more than files and EDHREC deck links. Before, any other link was read as a file

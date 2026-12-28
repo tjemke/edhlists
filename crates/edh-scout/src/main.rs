@@ -92,7 +92,8 @@ struct TargetArgs {
 #[derive(Args)]
 struct LandArgs {
     /// What Power* prices a deck's lands against: the commander's average land over its stored
-    /// decks (stored), EDHREC's average deck (edhrec), or Wizards' precons of its colours (precon,
+    /// decks (stored), EDHREC's average deck (edhrec), EDHREC's expensive average deck, a mana base
+    /// of shocks, fetches and the like (expensive), or Wizards' precons of its colours (precon,
     /// after `edh-scout sync --precons`); auto takes the stored decks once there are 100, EDHREC's
     /// average deck until then [default: auto, or the config's search.lands].
     #[arg(long, value_enum, value_name = "WHICH")]
@@ -1310,6 +1311,18 @@ mod tests {
         assert_eq!(scout(&["Jodah, the Unifier"]).commander, ["Jodah, the Unifier"], "quoting still works");
         assert!(scout(&["-T", "equipment=10+"]).commander.is_empty(), "-T alone searches across commanders");
         assert!(Cli::try_parse_from(["edh-scout", "scout"]).is_err(), "a commander or -T is needed");
+    }
+
+    #[test]
+    fn lands_reads_each_choice_alike_as_an_option_and_in_the_config() {
+        use clap::ValueEnum;
+        for &choice in LandChoice::value_variants() {
+            let name = choice.to_possible_value().expect("a named choice").get_name().to_string();
+            assert_eq!(scout(&["krenko", "--lands", &name]).lands.lands, Some(choice), "--lands {name}");
+            let config = Config::parse(&format!("[search]\nlands = \"{name}\"\n"))
+                .unwrap_or_else(|e| panic!("lands = {name:?} should be read by the config too: {e:#}"));
+            assert_eq!(config.search.lands, choice, "lands = {name:?}");
+        }
     }
 
     #[test]

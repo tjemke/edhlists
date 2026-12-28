@@ -46,6 +46,8 @@ pub enum LandSource {
     Stored(usize),
     /// EDHREC's average deck for the commander.
     EdhrecAverage,
+    /// EDHREC's average deck for the commander among its pricier decks.
+    EdhrecExpensive,
     /// This many of Wizards' Commander precons of the commander's colour identity.
     Precons(usize),
 }
@@ -61,6 +63,9 @@ pub enum LandChoice {
     Stored,
     /// EDHREC's average deck for the commander.
     Edhrec,
+    /// EDHREC's expensive average deck for the commander (the average deck of its pricier decks):
+    /// a mana base of shocks, fetches and the like.
+    Expensive,
     /// Wizards' Commander precons of the commander's colour identity (`sync` downloads them).
     Precon,
 }
@@ -70,8 +75,17 @@ impl LandChoice {
     pub fn wants_average_deck(self, stored: usize) -> bool {
         match self {
             LandChoice::Auto => stored < LAND_BASE_MIN_DECKS,
-            LandChoice::Edhrec => true,
+            LandChoice::Edhrec | LandChoice::Expensive => true,
             LandChoice::Stored | LandChoice::Precon => false,
+        }
+    }
+
+    /// Which of the commander's EDHREC average decks to go by, as [`edh_data::edhrec::average_deck`] takes
+    /// it: `<slug>`, or `<slug>/expensive` with [`LandChoice::Expensive`].
+    pub fn average_deck_path(self, slug: &str) -> String {
+        match self {
+            LandChoice::Expensive => format!("{slug}/expensive"),
+            _ => slug.to_string(),
         }
     }
 }
@@ -89,6 +103,7 @@ impl LandBase {
         match self.from {
             LandSource::Stored(n) => format!("the average land of {n} stored decks"),
             LandSource::EdhrecAverage => "the average land of EDHREC's average deck".into(),
+            LandSource::EdhrecExpensive => "the average land of EDHREC's expensive average deck".into(),
             LandSource::Precons(1) => "the average land of its colours' precon".into(),
             LandSource::Precons(n) => format!("the average land of its colours' {n} precons"),
         }

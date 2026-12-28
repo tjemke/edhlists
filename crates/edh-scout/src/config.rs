@@ -30,7 +30,8 @@
 //! widen_every = 5
 //! # What Power* prices a deck's lands against (scout, favorites, check): "auto" (the
 //! # commander's stored decks once there are 100, EDHREC's average deck until then), "stored",
-//! # "edhrec", or "precon" (Wizards' precons of its colours; `edh-scout sync --precons`).
+//! # "edhrec", "expensive" (EDHREC's expensive average deck: shocks, fetches and the like), or
+//! # "precon" (Wizards' precons of its colours; `edh-scout sync --precons`).
 //! lands = "auto"
 //!
 //! [performance]
@@ -338,7 +339,9 @@ mod tests {
     fn lands_defaults_to_auto_and_takes_each_choice() {
         use crate::analysis::LandChoice::*;
         assert_eq!(Config::parse("").unwrap().search.lands, Auto);
-        for (text, want) in [("auto", Auto), ("stored", Stored), ("edhrec", Edhrec), ("precon", Precon)] {
+        for (text, want) in
+            [("auto", Auto), ("stored", Stored), ("edhrec", Edhrec), ("expensive", Expensive), ("precon", Precon)]
+        {
             let config = Config::parse(&format!("[search]\nlands = \"{text}\"\n")).unwrap();
             assert_eq!(config.search.lands, want, "lands = {text:?}");
         }

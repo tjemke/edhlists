@@ -271,8 +271,9 @@ miss_after = 3
 widen_every = 5
 # What Power* prices a deck's lands against: "auto" (the commander's stored decks once there are
 # 100, EDHREC's average deck until then), "stored" (its stored decks, however few), "edhrec"
-# (EDHREC's average deck) or "precon" (Wizards' Commander precons of the commander's colours,
-# after `edh-scout sync --precons`). `--lands` overrides it for one run (scout, favorites, check).
+# (EDHREC's average deck), "expensive" (EDHREC's expensive average deck: shocks, fetches and the
+# like) or "precon" (Wizards' Commander precons of the commander's colours, after
+# `edh-scout sync --precons`). `--lands` overrides it for one run (scout, favorites, check).
 lands = "auto"
 
 [performance]
@@ -302,7 +303,7 @@ its source page and a prefilled EDHPowerLevel check.
 | Signal | Meaning |
 |---|---|
 | **Power** | EDHPowerLevel's 0–10 score (card prices & popularity, scaled by curve efficiency), its mistakes put right (see below). |
-| **Power\*** | The same score with each land worth an average land, so an expensive mana base doesn't count: duals, fetches and shocks score up to 6× a basic, though what they buy is colour. `--lands` (`lands` in the config) picks the average: by default the newest 1,000 of the commander's stored decks once 100 are stored, before that EDHREC's average deck; or always the stored decks, always EDHREC's average deck, or Wizards' precons of the commander's colours, which run more basics (about 0.3–1 power lower). Without one it shows "–". Not EDHPowerLevel's. |
+| **Power\*** | The same score with each land worth an average land, so an expensive mana base doesn't count: duals, fetches and shocks score up to 6× a basic, though what they buy is colour. `--lands` (`lands` in the config) picks the average: by default the newest 1,000 of the commander's stored decks once 100 are stored, before that EDHREC's average deck; or always the stored decks, always EDHREC's average deck, EDHREC's expensive average deck (shocks, fetches and the like, so `Power*` reads as if the deck ran such a mana base), or Wizards' precons of the commander's colours, which run more basics (about 0.3–1 power lower). Without one it shows "–". Not EDHPowerLevel's. |
 | **Bracket** | EDHPowerLevel's bracket, its mistakes put right: the higher of its rules floor (Game Changers and fast-mana Game Changers, 2-card combos, extra turns, land denial) and the bracket the power level implies. Under Wizards' brackets of December 14, 2026 unless asked otherwise: see *Brackets*. |
 | **Salt** | EDHREC's deck salt (sum of its cards' salt). The detail view lists the saltiest cards. |
 | **Structure** | Closeness to a ~36 land / 10 ramp / 10 draw / 8 removal / 2 wipe template, using Scryfall Tagger's community card tags. |
