@@ -15,6 +15,9 @@ use ratatui::widgets::{Block, Clear, Paragraph};
 
 use edh_data::text::front_face;
 
+use std::collections::HashMap;
+use std::rc::Rc;
+
 use super::App;
 use crate::filters::PACKAGE_MAX;
 use crate::view::{ACCENT, DIM, GOOD, cut_to, grouped_list, width};
@@ -146,6 +149,14 @@ pub(super) fn section_starts(lines: &[ListLine]) -> Vec<bool> {
         .collect()
 }
 
+/// The commanders with decks that play the picks ([`App::matching`]), for one state of the list
+/// and the picks: working them out goes through every deck on show.
+pub(super) struct MatchingMemo {
+    /// The list's generation, the picks, and how many of them a deck must play.
+    key: (u64, Vec<String>, u32),
+    commanders: Rc<Vec<(Vec<String>, usize)>>,
+}
+
 /// The count list's lines: all of `n` cards, then down to one.
 fn count_label(min: u32, n: u32) -> String {
     match (min, n) {
@@ -177,19 +188,76 @@ impl App<'_> {
         self.picks.commander.clone().unwrap_or_else(|| self.default_commanders())
     }
 
-    /// The commander choices, top to bottom: any commander; the decks' own when they're one
-    /// commander's, else the selected deck's (with a pair, each of them alone too); and the one
-    /// chosen, if it's none of those.
+    /// How many of the picks a deck must play, as the column says: as the count list has it while
+    /// it's open, else the search's count while it's for cards, else all of them.
+    fn wanted_min(&self) -> u32 {
+        let n = self.picks.cards.len() as u32;
+        self.picking
+            .as_ref()
+            .and_then(|p| p.asking)
+            .unwrap_or_else(|| self.settings.package.as_ref().map_or(n, |p| p.min.min(n)))
+    }
+
+    /// The commanders (a pair as one) of the decks on show that play at least
+    /// [`App::wanted_min`] of the picks, each distinct card once (every deck on show, with nothing
+    /// picked), with how many such decks each has: the most first.
+    pub(super) fn matching(&self) -> Rc<Vec<(Vec<String>, usize)>> {
+        let min = self.wanted_min();
+        let key = (self.visible_gen, self.picks.cards.clone(), min);
+        if let Some(memo) = &*self.matching_memo.borrow()
+            && memo.key == key
+        {
+            return Rc::clone(&memo.commanders);
+        }
+        let picks: Vec<(&str, &str)> = self.picks.cards.iter().map(|c| (c.as_str(), front_face(c))).collect();
+        let mut counts: HashMap<&Vec<String>, usize> = HashMap::new();
+        for (_, r) in &self.visible {
+            let deck = &self.pool.decks[r.index].deck;
+            let has =
+                picks.iter().filter(|(name, front)| deck.cards.contains_key(*name) || deck.cards.contains_key(*front));
+            if has.count() as u32 >= min {
+                *counts.entry(&deck.commanders).or_default() += 1;
+            }
+        }
+        let mut commanders: Vec<(Vec<String>, usize)> = counts.into_iter().map(|(c, n)| (c.clone(), n)).collect();
+        commanders.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+        let commanders = Rc::new(commanders);
+        *self.matching_memo.borrow_mut() = Some(MatchingMemo { key, commanders: Rc::clone(&commanders) });
+        commanders
+    }
+
+    /// The commander choices, top to bottom: any commander; then the decks' own when they're one
+    /// commander's (with a pair, each of them alone too), else every commander with decks on show
+    /// that play the picks: the selected deck's first (a pair, each alone too), then the most
+    /// first; and the one chosen, if it's none of those.
     pub(super) fn commander_options(&self) -> Vec<Option<Vec<String>>> {
-        let base: Vec<String> = match self.default_commanders() {
-            Some(c) => c,
-            None => self.selected().map_or_else(Vec::new, |(_, r)| self.pool.decks[r.index].deck.commanders.clone()),
-        };
         let mut out = vec![None];
-        if !base.is_empty() {
-            out.push(Some(base.clone()));
-            if base.len() > 1 {
-                out.extend(base.iter().map(|c| Some(vec![c.clone()])));
+        let add = |out: &mut Vec<Option<Vec<String>>>, c: Vec<String>| {
+            let c = Some(c);
+            if !out.contains(&c) {
+                out.push(c);
+            }
+        };
+        match self.default_commanders() {
+            Some(base) => {
+                add(&mut out, base.clone());
+                if base.len() > 1 {
+                    base.iter().for_each(|c| add(&mut out, vec![c.clone()]));
+                }
+            }
+            None => {
+                // The selected deck's first (when its decks play the picks), then the rest.
+                let matching = self.matching();
+                let selected = self.selected().map(|(_, r)| &self.pool.decks[r.index].deck.commanders);
+                if let Some(c) = selected.filter(|c| matching.iter().any(|(m, _)| m == *c)) {
+                    add(&mut out, c.clone());
+                    if c.len() > 1 {
+                        c.iter().for_each(|one| add(&mut out, vec![one.clone()]));
+                    }
+                }
+                for (c, _) in matching.iter() {
+                    add(&mut out, c.clone());
+                }
             }
         }
         let chosen = self.chosen_commanders();
@@ -222,7 +290,8 @@ impl App<'_> {
         let editing = self.settings.package.is_some() && !self.picks.cards.is_empty();
         let focus = if !self.picks.cards.is_empty() && (!has_one || editing) { Focus::Picked } else { Focus::Cards };
         if focus == Focus::Picked {
-            self.status = Some(("space drops the card under the cursor · tab picks more from the deck".into(), false));
+            let msg = "↓ past the cards to choose whose decks · space drops a card · tab picks more from the deck";
+            self.status = Some((msg.into(), false));
         }
         self.picking = Some(Picking { focus, card, row: 0, asking: None });
         self.pane = super::Pane::Decklist;
@@ -483,13 +552,22 @@ impl App<'_> {
             Some(NewSearch { cards: self.picks.cards.clone(), min: min.max(1), commanders: self.kept_commanders() });
     }
 
-    /// What space switches to while ⏎ asks how many: from the commander chosen to any, or from
-    /// any to the first commander listed. `None` when there's no commander to switch to.
+    /// What space switches to while ⏎ asks how many: the commander choice after the one chosen,
+    /// as the column lists them, round to any. `None` when there's no other.
     fn other_commanders(&self) -> Option<Option<Vec<String>>> {
-        match self.chosen_commanders() {
-            Some(_) => Some(None),
-            None => self.commander_options().into_iter().find(Option::is_some),
+        let options = self.commander_options();
+        let chosen = self.chosen_commanders();
+        let at = options.iter().position(|o| *o == chosen).unwrap_or(0);
+        (options.len() > 1).then(|| options[(at + 1) % options.len()].clone())
+    }
+
+    /// How many decks on show a commander choice has, across commanders (see [`App::matching`]).
+    fn decks_on_show(&self, choice: &Option<Vec<String>>) -> Option<usize> {
+        let c = choice.as_ref()?;
+        if self.one_commander() {
+            return None;
         }
+        self.matching().iter().find(|(m, _)| m == c).map(|(_, n)| *n)
     }
 
     /// A key while ⏎ asks how many of the cards: ↑↓ (or ←→, or a digit) choose, space switches
@@ -580,39 +658,79 @@ impl App<'_> {
             }
         }
         lines.push(Line::default());
-        lines.push(Line::styled("Commander", head));
         let chosen = self.chosen_commanders();
-        // Across commanders, the choices after any are the selected deck's, and change with it:
-        // said on a line of their own above the names.
-        let deck_commanders = self.selected().map(|(_, r)| self.pool.decks[r.index].deck.commanders.clone());
-        for option in self.commander_options() {
-            let on = option == chosen;
-            let (mark, style) = if on { ("(•) ", Style::new().bold()) } else { ("( ) ", Style::new().fg(DIM)) };
-            let deck_s = !self.one_commander()
-                && !on
-                && option
-                    .as_ref()
-                    .is_some_and(|o| deck_commanders.as_ref().is_some_and(|d| o.iter().all(|c| d.contains(c))));
-            if deck_s {
-                let names = option
-                    .as_ref()
-                    .map_or(String::new(), |o| o.iter().map(|c| front_face(c)).collect::<Vec<_>>().join(" + "));
-                item(&mut lines, vec![Span::styled(format!("{mark}only the selected deck's:"), style)]);
-                lines.push(Line::styled(
-                    format!("    {}", cut_to(&names, inner_w.saturating_sub(4))),
-                    Style::new().fg(DIM),
-                ));
+        let across = !self.one_commander();
+        // Across commanders, each with how many of the decks on show play the picks, in a column
+        // of its own headed "decks", and the selected deck's marked.
+        let matching = across.then(|| self.matching());
+        let options = self.commander_options();
+        let counted = across && options.len() > 1;
+        let count_of = |option: &Option<Vec<String>>| {
+            matching
+                .as_ref()
+                .and_then(|m| option.as_ref().and_then(|o| m.iter().find(|(c, _)| c == o)))
+                .map(|(_, n)| *n)
+        };
+        // As wide as the counts: "decks" above them may reach into the names' room.
+        let count_w = options.iter().filter_map(count_of).map(|n| n.to_string().len()).max().unwrap_or(1);
+        if counted {
+            let pad = inner_w.saturating_sub(width_of("Commander") + width_of("decks"));
+            lines.push(Line::from(vec![
+                Span::styled("Commander", head),
+                Span::styled(format!("{}decks", " ".repeat(pad)), Style::new().fg(DIM)),
+            ]));
+            lines.push(Line::styled("◂ = the selected deck's", Style::new().fg(DIM).italic()));
+        } else {
+            lines.push(Line::styled("Commander", head));
+        }
+        let deck_commanders = self.selected().map(|(_, r)| &self.pool.decks[r.index].deck.commanders);
+        for option in &options {
+            let on = *option == chosen;
+            let (mark, style) = if on { ("(•) ", Style::new().bold()) } else { ("( ) ", Style::new()) };
+            // Under "Commander", a name alone says "only": the room goes to the name.
+            let label = match option {
+                Some(c) => c.iter().map(|n| front_face(n)).collect::<Vec<_>>().join(" + "),
+                None => commander_label(option),
+            };
+            if !counted {
+                let room = inner_w.saturating_sub(4);
+                let label = if width_of(&label) > room {
+                    format!("{}…", cut_to(&label, room.saturating_sub(1)))
+                } else {
+                    label
+                };
+                item(&mut lines, vec![Span::styled(format!("{mark}{label}"), style)]);
                 continue;
             }
-            let label = commander_label(&option);
-            item(&mut lines, vec![Span::styled(format!("{mark}{}", cut_to(&label, inner_w.saturating_sub(4))), style)]);
+            let this_deck = option.is_some() && option.as_ref() == deck_commanders;
+            let count = count_of(option).map_or(String::new(), |n| n.to_string());
+            let name_w = inner_w.saturating_sub(4 + 2 + count_w);
+            let label = if width_of(&label) > name_w {
+                format!("{}…", cut_to(&label, name_w.saturating_sub(1)))
+            } else {
+                label
+            };
+            let pad = " ".repeat(name_w.saturating_sub(width_of(&label)));
+            item(
+                &mut lines,
+                vec![
+                    Span::styled(format!("{mark}{label}{pad}"), style),
+                    // Styled only with the mark in it: the cursor's row is drawn reversed, and a
+                    // colour on blanks would show as a block of it.
+                    if this_deck { Span::styled(" ◂", Style::new().fg(ACCENT)) } else { Span::raw("  ") },
+                    Span::styled(format!("{count:>count_w$}"), style),
+                ],
+            );
+        }
+        if across && matching.as_ref().is_some_and(|m| m.is_empty()) && n > 0 {
+            lines.push(Line::styled("no deck on show plays them", Style::new().fg(DIM).italic()));
         }
         let hint = match picking {
             Some(p) if p.focus != Focus::Picked && n >= 2 => " tab: edit · ⏎ how many, search ",
             Some(p) if p.focus != Focus::Picked && n == 1 => " tab: edit · ⏎ search ",
             Some(_) if n >= 2 => " ⏎ how many, search ",
             Some(_) => " ⏎ search ",
-            None => " c edit ",
+            None => " c: cards, commander ",
         };
         let style =
             if picking.is_some_and(|p| p.focus == Focus::Picked) { Style::new().fg(ACCENT) } else { Style::new() };
@@ -697,11 +815,18 @@ impl App<'_> {
         }
         lines.push(Line::default());
         let who = if commanders.is_empty() { "any commander".to_string() } else { commanders.join(" + ") };
-        let mut line = vec![Span::styled("for ", Style::new().fg(DIM)), Span::styled(who, Style::new().bold())];
-        if let Some(other) = self.other_commanders() {
-            line.push(Span::styled(format!("   space: {}", commander_label(&other)), Style::new().fg(DIM)));
-        }
+        // How many of the decks on show that is, across commanders.
+        let decks_label = |choice: &Option<Vec<String>>| match self.decks_on_show(choice) {
+            Some(n) => format!(" ({n} deck{} in the list)", if n == 1 { "" } else { "s" }),
+            None => String::new(),
+        };
+        let who = format!("{who}{}", decks_label(&self.chosen_commanders()));
+        let line = vec![Span::styled("for ", Style::new().fg(DIM)), Span::styled(who, Style::new().bold())];
         lines.push(Line::from(line));
+        if let Some(other) = self.other_commanders() {
+            let next = format!("space: next, {}{}", commander_label(&other), decks_label(&other));
+            lines.push(Line::styled(next, Style::new().fg(DIM)));
+        }
         if !self.settings.kept_filters.is_empty() {
             lines.push(Line::from(vec![
                 Span::styled("with ", Style::new().fg(DIM)),

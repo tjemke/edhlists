@@ -51,12 +51,16 @@ enum Said {
     Short,
 }
 
+/// The most the Commander column takes before Themes gets the rest.
+const COMMANDER_MOST: u16 = 32;
+/// The narrowest Themes column shown: narrower, it's left out and Commander gets its room.
+const THEMES_LEAST: u16 = 8;
 /// Columns the body needs to show the picks beside the list of decks and the details.
 const PICKS_ROOM: u16 = 100;
 /// The narrowest the column of picks gets.
 const PICKS_LEAST: u16 = 22;
 /// The narrowest the list of decks gets beside the column of picks before the column takes its
-/// room from the whole width instead.
+/// room from the whole width (split as without it) instead.
 const PICKS_LIST_LEAST: u16 = 50;
 
 /// A filter cut short shows at least this many columns more than its column's name, which would
@@ -147,6 +151,14 @@ pub struct App<'a> {
     last_card: Option<String>,
     /// The status message on show, and since when, to clear it after [`STATUS_FOR`].
     status_seen: Option<(String, Instant)>,
+    /// Whether the status message on show is the notice the browser opened with.
+    notice_on_show: bool,
+    /// What to say once that notice has had its time (see [`App::say`]).
+    status_next: Option<(String, bool)>,
+    /// Bumped whenever `visible` is rebuilt, for what's worked out from it (see [`App::matching`]).
+    visible_gen: u64,
+    /// The commanders with decks that play the picks, as last worked out (see [`App::matching`]).
+    matching_memo: std::cell::RefCell<Option<pick::MatchingMemo>>,
 }
 
 const SPINNER: [&str; 8] = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧"];
@@ -158,6 +170,7 @@ const TICK: Duration = Duration::from_millis(120);
 impl<'a> App<'a> {
     pub fn new(settings: Settings, pool: Pool<'a>, feed: Option<Feed>, http: Option<&'a Http>) -> Self {
         let status = settings.notice.clone().map(|n| (n, true));
+        let notice_on_show = status.is_some();
         let mana = mana::Background::start(settings.goldfish.clone());
         let picks =
             Picks { cards: settings.package.as_ref().map_or_else(Vec::new, |p| p.cards.clone()), commander: None };
@@ -185,6 +198,10 @@ impl<'a> App<'a> {
             list_hidden: false,
             last_card: None,
             status_seen: None,
+            visible_gen: 0,
+            notice_on_show,
+            status_next: None,
+            matching_memo: std::cell::RefCell::new(None),
         };
         app.rerank(false);
         app
@@ -221,6 +238,17 @@ impl<'a> App<'a> {
         self.settings.show_commander && self.settings.mix
     }
 
+    /// Show what the search, the HTTP client or the goldfish has to say: at once, unless the
+    /// notice the browser opened with (why the search asked for couldn't start, say) is still on
+    /// show; then once it has had its time, the latest only.
+    fn say(&mut self, status: (String, bool)) {
+        if self.notice_on_show {
+            self.status_next = Some(status);
+        } else {
+            self.status = Some(status);
+        }
+    }
+
     /// Clear a status message once it has shown long enough, so the key hints come back.
     /// Returns whether it did.
     fn expire_status(&mut self) -> bool {
@@ -228,7 +256,8 @@ impl<'a> App<'a> {
         match (now, &self.status_seen) {
             (Some(m), Some((seen, at))) if m == *seen => {
                 if at.elapsed() >= STATUS_FOR {
-                    self.status = None;
+                    self.status = self.status_next.take();
+                    self.notice_on_show = false;
                     self.status_seen = None;
                     return true;
                 }
@@ -273,17 +302,21 @@ impl<'a> App<'a> {
         let mut arrived = false;
         let mut finished = false;
         let mut changed = false;
+        let mut said = Vec::new();
         if let Some(f) = &self.feed {
             while let Some(event) = f.try_next() {
                 changed = true;
                 finished |= matches!(event, FeedEvent::Fetch(FetchEvent::Done | FetchEvent::Stopped(_)));
                 arrived |= matches!(event, FeedEvent::Scored { .. });
                 // A search's first line is news, not trouble.
-                let trouble = !matches!(event, FeedEvent::Fetch(FetchEvent::Searching { .. }));
+                let news = matches!(event, FeedEvent::Fetch(FetchEvent::Searching { .. }));
                 if let Some(msg) = self.pool.apply(event) {
-                    self.status = Some((msg, trouble));
+                    said.push((msg, !news));
                 }
             }
+        }
+        for status in said {
+            self.say(status);
         }
         if finished {
             self.feed = None;
@@ -296,13 +329,13 @@ impl<'a> App<'a> {
             self.rerank(true);
         }
         if let Some(n) = self.http.and_then(|h| h.take_notices().pop()) {
-            self.status = Some((n, true));
+            self.say((n, true));
             changed = true;
         }
         changed |= self.mana.as_mut().is_some_and(|m| m.poll());
         // As `check` says it on stderr: the Mana line can only say the cards were read without them.
         if let Some(why) = self.mana.as_mut().and_then(|m| m.take_missing_scripts()) {
-            self.status = Some((format!("note: {why}; the mana goldfish reads cards from their oracle text"), true));
+            self.say((format!("note: {why}; the mana goldfish reads cards from their oracle text"), true));
             changed = true;
         }
         changed
@@ -314,6 +347,7 @@ impl<'a> App<'a> {
     }
 
     fn refresh_visible(&mut self) {
+        self.visible_gen += 1;
         let (fits_only, favorites_only, pool) = (self.fits_only, self.favorites_only, &self.pool);
         self.visible = self
             .ranking
@@ -525,10 +559,11 @@ impl<'a> App<'a> {
             .areas(frame.area());
         self.draw_header(frame, header);
         let size = frame.area();
-        // The picks get a column on the far left, taken from the list of decks so the details and
-        // the decklist keep their width (and the decklist its columns) whether it shows or not.
-        // Short of room, from the whole width; shorter still, picking leaves out the list of decks,
-        // and browsing the column.
+        // The picks get a column on the far left, its room taken half from the list of decks, half
+        // from the details or decklist beside it: taken from the list alone, it left the
+        // Commander column 3 characters at 180 columns; from the decklist alone, a column of cards
+        // fewer to pick from. Short of room, from the whole width; shorter still, picking leaves
+        // out the list of decks, and browsing the column.
         self.list_hidden = false;
         let side_by_side = self.settings.layout.side_by_side(size.width, size.height);
         let split = |area: Rect| -> [Rect; 2] {
@@ -542,10 +577,15 @@ impl<'a> App<'a> {
         if self.shows_picks() {
             let roomy = body.width >= PICKS_ROOM;
             let w = (body.width / 6).clamp(PICKS_LEAST, 34);
-            if roomy && side_by_side && left.width >= w + PICKS_LIST_LEAST {
-                let [picks, list] = Layout::horizontal([Constraint::Length(w), Constraint::Fill(1)]).areas(left);
+            // Half its room from the list of decks, half from the details: the list keeps room for
+            // its commanders' names, the decklist its columns of cards to pick from.
+            let list_w = left.width.saturating_sub(w / 2);
+            if roomy && side_by_side && list_w >= PICKS_LIST_LEAST {
+                let [picks, list, rest] =
+                    Layout::horizontal([Constraint::Length(w), Constraint::Length(list_w), Constraint::Fill(1)])
+                        .areas(body);
                 self.draw_picks(frame, picks);
-                left = list;
+                (left, right) = (list, rest);
             } else if roomy || (self.picking.is_some() && body.width >= 2 * PICKS_LEAST) {
                 let w = if roomy { w } else { (body.width / 3).max(PICKS_LEAST) };
                 let [picks, rest] = Layout::horizontal([Constraint::Length(w), Constraint::Fill(1)]).areas(body);
@@ -595,8 +635,8 @@ impl<'a> App<'a> {
         if dropped.contains(&HeaderDrop::ExactFilters) && !main.is_empty() { main } else { (0..parts.len()).collect() }
     }
 
-    /// The header without `dropped`, `width` wide: the title and what it is after on the left, what's
-    /// going on and the counts against the right edge. `None` if it doesn't fit, unless `force`d:
+    /// The header without `dropped`, `width` wide: the title on the left; what's going on, the target,
+    /// the ranking and the counts against the right edge. `None` if it doesn't fit, unless `force`d:
     /// then the title is cut as short as it takes.
     fn header_line(&self, dropped: &[HeaderDrop], width: usize, force: bool) -> Option<Line<'static>> {
         let keeps = |piece| !dropped.contains(&piece);
@@ -634,13 +674,16 @@ impl<'a> App<'a> {
             };
             right.push(Span::styled(progress, Style::new().bold().fg(OK)));
         }
+        // What the decks are measured against, right of what's going on so it stays put when that
+        // comes and goes.
+        right.extend(after);
         let favorites = if self.favorite_count > 0 { format!(", {} ★", self.favorite_count) } else { String::new() };
         let mut counts = format!(" {} decks, {fits} fit{favorites}", self.pool.decks.len());
         if keeps(HeaderDrop::Source) {
             counts += &format!(" · {}", self.settings.source.clone().unwrap_or_else(|| st.summary()));
         }
         right.push(Span::styled(counts, Style::new().fg(DIM)));
-        let taken: usize = lead.iter().chain(&after).chain(&right).map(Span::width).sum();
+        let taken: usize = lead.iter().chain(&right).map(Span::width).sum();
         let room = width.saturating_sub(taken);
         let title = match self.fit_title(dropped, room) {
             Some(title) => title,
@@ -649,7 +692,6 @@ impl<'a> App<'a> {
         };
         let mut spans = lead;
         spans.extend(title);
-        spans.extend(after);
         let used: usize = spans.iter().chain(&right).map(Span::width).sum();
         if used > width && !force {
             return None;
@@ -771,7 +813,6 @@ impl<'a> App<'a> {
         }
         let first_count = headers.len();
         headers.extend(counts.iter().map(|c| c.label.clone()));
-        headers.push("Themes".into());
         // Only the rows that fit are built: formatting every deck's row each frame cost 15 ms for
         // 11k decks. The table then renders that window, at our own scroll offset.
         let height = usize::from(area.height.saturating_sub(3)).max(1);
@@ -786,6 +827,15 @@ impl<'a> App<'a> {
         // so the list keeps fitting narrow terminals otherwise.
         let moved = self.visible[offset..end].iter().any(|(_, r)| self.pool.decks[r.index].score.saved_under.is_some());
         let bracket_w: u16 = if moved { 3 } else { 2 };
+        // Across commanders, whose deck it is matters more than its themes: the Commander column
+        // gets its longest name on screen (up to `COMMANDER_MOST`), Themes what's left, and is left
+        // out when that wouldn't show a word.
+        let commander_w =
+            show_commander.then(|| self.commander_width(area, counts, show_price, num_w as u16 + bracket_w));
+        let themes = commander_w.is_none_or(|(_, themes)| themes);
+        if themes {
+            headers.push("Themes".into());
+        }
         // Each count column's header in its filter's colour, as in the details and the decklist.
         let header = Row::new(headers.into_iter().enumerate().map(|(i, h)| {
             let count = i.checked_sub(first_count).and_then(|c| counts.get(c));
@@ -797,7 +847,8 @@ impl<'a> App<'a> {
             .map(|(pos, r)| {
                 let Entry { deck, score: s, matches } = &self.pool.decks[r.index];
                 let base = if r.fits { Style::new() } else { Style::new().fg(DIM) };
-                let themes = if deck.meta.tags.is_empty() { "–".to_string() } else { deck.meta.tags.join(", ") };
+                let theme_text =
+                    themes.then(|| if deck.meta.tags.is_empty() { "–".to_string() } else { deck.meta.tags.join(", ") });
                 // Styled only with a star in it: the selected row is drawn reversed, so a colour
                 // on an empty cell would show as a block of it.
                 let star = if self.pool.is_favorite(r.index) {
@@ -828,13 +879,23 @@ impl<'a> App<'a> {
                 if show_commander {
                     cells.push(Cell::from(identity_line(deck_identity(deck, self.pool.cards()))));
                     let names: Vec<&str> = deck.commanders.iter().map(|c| front_face(c)).collect();
-                    cells.push(Cell::from(names.join(" + ")).style(Style::new().fg(ACCENT)));
+                    // A name cut short ends in "…", so it doesn't pass for a whole one.
+                    let name = names.join(" + ");
+                    let room = commander_w.map_or(usize::MAX, |(w, _)| usize::from(w));
+                    let name = if crate::view::width(&name) > room {
+                        format!("{}…", cut_to(&name, room.saturating_sub(1)))
+                    } else {
+                        name
+                    };
+                    cells.push(Cell::from(name).style(Style::new().fg(ACCENT)));
                 }
                 for c in counts {
                     let n = c.cell(matches);
                     cells.push(Cell::from(format!("{n:>w$}", w = c.label.chars().count().max(3))));
                 }
-                cells.push(Cell::from(themes));
+                if let Some(t) = theme_text {
+                    cells.push(Cell::from(t));
+                }
                 Row::new(cells).style(base)
             })
             .collect();
@@ -851,13 +912,14 @@ impl<'a> App<'a> {
         if show_price {
             widths.push(Constraint::Length(6));
         }
-        if show_commander {
+        if let Some((w, themes)) = commander_w {
             widths.push(Constraint::Length(5));
-            // Whose deck it is matters more than its themes, which get the rest.
-            widths.push(Constraint::Fill(3));
+            widths.push(if themes { Constraint::Length(w) } else { Constraint::Fill(1) });
         }
         widths.extend(counts.iter().map(|c| Constraint::Length(c.label.chars().count().max(3) as u16)));
-        widths.push(Constraint::Fill(1));
+        if themes {
+            widths.push(Constraint::Fill(1));
+        }
         let title = match (self.fits_only, self.favorites_only) {
             (false, false) => " Decks ",
             (true, false) => " Decks in target ",
@@ -879,6 +941,36 @@ impl<'a> App<'a> {
             .highlight_symbol("▶ ");
         let mut window = TableState::default().with_selected(selected.map(|s| s - offset));
         frame.render_stateful_widget(table, area, &mut window);
+    }
+
+    /// The Commander column's width in a list of decks `area` wide, and whether Themes still gets a
+    /// column (at least [`THEMES_LEAST`] wide) beside it: the longest commander name on screen, up
+    /// to [`COMMANDER_MOST`], out of what the other columns leave.
+    /// `lead`: the widths of the `#` and bracket columns, which vary.
+    fn commander_width(&self, area: Rect, counts: &[CountColumn], show_price: bool, lead: u16) -> (u16, bool) {
+        let height = usize::from(area.height.saturating_sub(3)).max(1);
+        let offset = self.state.offset().min(self.visible.len());
+        let end = (offset + height).min(self.visible.len());
+        let longest = self.visible[offset..end]
+            .iter()
+            .map(|(_, r)| {
+                let names: Vec<&str> = self.pool.decks[r.index].deck.commanders.iter().map(|c| front_face(c)).collect();
+                crate::view::width(&names.join(" + "))
+            })
+            .max()
+            .unwrap_or(9) as u16;
+        // The star, Power, Power*, Salt, Struct, Syn, (Price,) Color, the counts, and `lead`; a
+        // space between each two columns (Commander and Themes among them); the borders and the
+        // cursor's arrow.
+        let count_ws: Vec<u16> = counts.iter().map(|c| c.label.chars().count().max(3) as u16).collect();
+        let fixed: u16 = [1, 5, 6, 4, 6, 5, 5].iter().sum::<u16>()
+            + lead
+            + if show_price { 6 } else { 0 }
+            + count_ws.iter().sum::<u16>();
+        let gaps = 9 + u16::from(show_price) + count_ws.len() as u16;
+        let room = area.width.saturating_sub(fixed + gaps + 2 + 2);
+        let want = longest.clamp(9, COMMANDER_MOST);
+        if room >= want + 1 + THEMES_LEAST { (want, true) } else { (room, false) }
     }
 
     fn pane_title(&self) -> Option<(String, &Deck)> {
@@ -1062,7 +1154,7 @@ fn footer_keys(width: usize, favorites: bool, mix: bool) -> Vec<(&'static str, &
     // (key, what, how readily it's left out: lowest first, 0 never)
     let mut keys: Vec<(&str, &str, u8)> = vec![
         ("⏎", "list/details", 2),
-        ("c", "pick cards", 3),
+        ("c", "new search", 3),
         ("J/K", "scroll", 14),
         ("r", "rank", 5),
         ("f", "fits only", 6),

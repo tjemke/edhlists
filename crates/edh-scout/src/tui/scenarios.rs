@@ -197,6 +197,13 @@ impl<'a> Browser<'a> {
         Self::build(world, decks, true, true, &[])
     }
 
+    /// A search across commanders: `(id, power, commander, cards)`.
+    fn open_search_with(world: &'a World, decks: &[(&str, f64, &str, &[&str])]) -> Self {
+        let decks =
+            decks.iter().map(|(id, power, commander, cards)| scored_with(id, *power, commander, cards)).collect();
+        Self::build(world, decks, true, true, &[])
+    }
+
     /// A local list, as `check` shows it: no deck database, nothing arriving.
     fn open_local(world: &'a World, decks: &[(&str, f64)]) -> Self {
         let decks = decks.iter().map(|(id, power)| scored(id, *power, "Alpha One")).collect();
@@ -277,6 +284,14 @@ impl<'a> Browser<'a> {
         Self { app: App::new(settings, pool, feed, None), arrivals, counts }
     }
 
+    /// The browser opens saying what went wrong before it (a search that couldn't start, say), as
+    /// the settings' notice does.
+    fn told(mut self, notice: &str) -> Self {
+        self.app.status = Some((notice.to_string(), true));
+        self.app.notice_on_show = true;
+        self
+    }
+
     /// The browser shows the decks of a search for some of these cards (`-T '!"A" or !"B"=2+'`).
     fn searched_for(mut self, cards: &[&str], min: u32) -> Self {
         let cards: Vec<String> = cards.iter().map(|c| c.to_string()).collect();
@@ -329,6 +344,13 @@ impl<'a> Browser<'a> {
                     if label.ends_with(':') {
                         let below = text[y + 1].split_once("    ").map_or(String::new(), |(_, n)| cell(n));
                         label = format!("{label} {below}");
+                    }
+                    // Counts sit in a column of their own, the selected deck's mark before them:
+                    // read as "Name count ◂".
+                    let marked = label.contains('◂');
+                    let mut label = label.replace('◂', " ").split_whitespace().collect::<Vec<_>>().join(" ");
+                    if marked {
+                        label.push_str(" ◂");
                     }
                     out.push((label, chosen));
                 }
@@ -1160,7 +1182,7 @@ fn a_single_picked_card_searches_at_once_and_any_commander_searches_across_comma
     let w = World::new();
     let mut b = picking_decks(&w);
     b.press("c space tab");
-    let choices = |any: bool| vec![("any commander".to_string(), any), ("only Alpha One".to_string(), !any)];
+    let choices = |any: bool| vec![("any commander".to_string(), any), ("Alpha One".to_string(), !any)];
     assert_eq!(b.commanders(), choices(false), "the decks' own commander, chosen to start with");
     // The column lists the cards first, then whose decks.
     b.press("down space");
@@ -1249,37 +1271,128 @@ fn a_package_searchs_column_shows_from_the_start_and_dropping_its_cards_searches
 }
 
 #[test]
-fn across_commanders_any_is_chosen_and_the_selected_decks_commander_can_be() {
+fn across_commanders_every_commander_with_decks_that_play_the_picks_is_a_choice() {
+    let w = World::new();
+    let both: &[&str] = &["Grizzly Bears", "Sol Ring"];
+    let mut b = Browser::open_search_with(
+        &w,
+        &[
+            ("a", 6.2, "Alpha One", both),
+            ("b", 6.0, "Beta Two", both),
+            ("c", 6.1, "Beta Two", both),
+            ("d", 5.9, "Gamma Three", &["Grizzly Bears"]),
+        ],
+    )
+    .searched_for(&["Sol Ring"], 1);
+    b.press("c");
+    let selected = if b.selected().as_deref() == Some("a") { "Alpha One 1" } else { "Beta Two 2" };
+    let other = if selected == "Alpha One 1" { "Beta Two 2" } else { "Alpha One 1" };
+    let shown = b.commanders();
+    let unmarked: Vec<(String, bool)> =
+        shown.iter().map(|(label, on)| (label.trim_end_matches(" ◂").to_string(), *on)).collect();
+    let choice = |label: &str, chosen: bool| (label.to_string(), chosen);
+    assert_eq!(
+        unmarked,
+        [choice("any commander", true), choice(selected, false), choice(other, false)],
+        "any commander is chosen to start with, then the selected deck's commander, then every other \
+         commander whose decks on show play the picks, with how many; Gamma Three's deck doesn't play \
+         Sol Ring"
+    );
+    assert!(
+        shown[1].0.ends_with('◂') && !shown[2].0.ends_with('◂'),
+        "the selected deck's commander should be marked, and only it: {shown:?}"
+    );
+    // The column starts on the search's card; the commanders come after it.
+    b.press("down down down space");
+    assert_eq!(b.commanders()[2], choice(other, true), "space should choose the commander under the cursor");
+    let search = b.press_to_search("enter");
+    let name = other.rsplit_once(' ').unwrap().0;
+    assert_eq!(search.commanders, [name], "only the chosen commander should be searched");
+}
+
+#[test]
+fn space_while_asking_how_many_goes_through_the_commanders_with_their_decks_in_the_list() {
+    let w = World::new();
+    let both: &[&str] = &["Grizzly Bears", "Sol Ring"];
+    let mut b = Browser::open_search_with(
+        &w,
+        &[("a", 6.2, "Alpha One", both), ("b", 6.0, "Beta Two", both), ("c", 6.1, "Beta Two", both)],
+    )
+    .searched_for(&["Grizzly Bears", "Sol Ring"], 2);
+    b.press("c enter");
+    let text = b.text(240, 40);
+    assert!(shows(&text, "for any commander"), "the count list starts with any commander");
+    let mut seen = Vec::new();
+    for _ in 0..3 {
+        b.press("space");
+        let text = b.text(240, 40);
+        let line = text.iter().find(|l| l.contains("for ")).cloned().unwrap_or_default();
+        seen.push(line);
+    }
+    assert!(
+        seen[0].contains("in the list)"),
+        "a commander's line should say how many of its decks are in the list: {:?}",
+        seen[0]
+    );
+    let alpha = seen.iter().any(|l| l.contains("for Alpha One (1 deck in the list)"));
+    let beta = seen.iter().any(|l| l.contains("for Beta Two (2 decks in the list)"));
+    assert!(alpha && beta, "space should go through every commander in the column: {seen:#?}");
+    assert!(seen[2].contains("for any commander"), "and back round to any: {:?}", seen[2]);
+}
+
+#[test]
+fn why_a_search_couldnt_start_stays_on_show_as_the_one_before_starts_again() {
+    let w = World::new();
+    let mut b = Browser::open_search(&w, &[("a", 6.2, "Alpha One")])
+        .without_scripts("no Forge card scripts yet")
+        .told("couldn't start that search: no decks");
+    b.hear(FetchEvent::Searching { note: "searching 30 commanders for decks".into(), commanders: 30 });
+    assert!(
+        b.status().contains("couldn't start that search"),
+        "the search starting again shouldn't cover why the one asked for didn't: {}",
+        b.status()
+    );
+    b.mana();
+    assert!(
+        b.status().contains("couldn't start that search"),
+        "nor should the note that there are no Forge scripts: {}",
+        b.status()
+    );
+}
+
+#[test]
+fn the_picks_column_leaves_the_list_room_for_its_commanders_names() {
+    let w = World::new();
+    let both: &[&str] = &["Grizzly Bears", "Sol Ring"];
+    let mut b = Browser::open_search_with(&w, &[("a", 6.2, "Alpha One", both), ("b", 6.0, "Beta Two", both)])
+        .searched_for(&["Sol Ring"], 1);
+    b.press("c");
+    let selected = if b.selected().as_deref() == Some("a") { "Alpha One" } else { "Beta Two" };
+    for width in [160, 180, 230] {
+        let text = b.text(width, 40);
+        let row = text.iter().find(|l| l.contains('▶')).expect("the selected deck's row");
+        let in_list = row.split('▶').nth(1).and_then(|r| r.split('│').next()).unwrap_or_default();
+        assert!(
+            in_list.contains(&selected[..8]),
+            "at {width} columns, picking, the list should still show enough of the selected deck's \
+             commander to tell it from the others (its first 8 characters): {row:?}"
+        );
+    }
+}
+
+#[test]
+fn the_target_and_ranking_sit_on_the_right_of_the_header() {
     let w = World::new();
     let mut b = Browser::open_search(&w, &[("a", 6.2, "Alpha One"), ("b", 6.0, "Beta Two")]);
-    let choice = |label: &str, chosen: bool| (label.to_string(), chosen);
-    b.press("c");
-    assert_eq!(
-        b.commanders(),
-        [choice("any commander", true), choice("only the selected deck's: Alpha One", false)],
-        "across commanders, any commander is chosen to start with"
-    );
-    b.press("left down");
-    assert_eq!(
-        b.commanders(),
-        [choice("any commander", true), choice("only the selected deck's: Beta Two", false)],
-        "the other choice follows the selected deck, and says so"
-    );
-    b.press("left down space");
-    assert_eq!(b.commanders(), [choice("any commander", false), choice("only Beta Two", true)]);
-    b.press("right up");
-    assert_eq!(
-        b.commanders(),
-        [
-            choice("any commander", false),
-            choice("only Beta Two", true),
-            choice("only the selected deck's: Alpha One", false)
-        ],
-        "the chosen commander should stay when another deck is selected"
-    );
-    b.press("right space");
-    let search = b.press_to_search("enter");
-    assert_eq!(search.commanders, ["Beta Two"], "only the ticked commander should be searched");
+    for width in [120, 180, 240] {
+        let header = b.header(width);
+        let gap =
+            header.find("   ").unwrap_or_else(|| panic!("a gap between the title and the rest at {width}: {header:?}"));
+        for part in ["target", "rank:"] {
+            let at = header.find(part).unwrap_or_else(|| panic!("{part} should show at {width}: {header:?}"));
+            assert!(at > gap, "at {width} columns, {part} should be right of the gap after the title: {header:?}");
+        }
+    }
 }
 
 #[test]

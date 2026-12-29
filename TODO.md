@@ -120,6 +120,12 @@ The mana goldfish keeps its own list: `crates/edh-goldfish/TODO.md`.
 
 ## Maybe
 
+- [ ] **Offline, a one-commander search whose deck table isn't cached could still start** with the
+  commander's stored decks, rather than going back to the search before (`couldn't start that
+  search: EDHREC deck table … offline and not cached`). Picking a commander from the Package column
+  offline hits it for any commander never searched online. `crates/edh-scout/src/main.rs`
+  (start_search), `scout.rs`; small to medium.
+
 - [ ] **Keep the browser quick with 100,000 decks and more.** With the 130,000 decks a staples
   package finds in a 207,000-deck database (`StoredLookup`, `scout.rs`), a key takes ~140-170 ms to
   show while decks stream in, and the process holds ~1.7 GB. Likely rebuilding `visible` and the

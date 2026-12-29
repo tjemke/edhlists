@@ -220,15 +220,17 @@ off in the config file; plain output always stops at the budget.
 
 `c` in the browser picks cards from the decklists to search for decks that play them (in `scout`,
 `favorites` and `check` alike). A **Package** column opens on the left: the cards picked so far,
-then whose decks to search (*any
-commander*, or *only* the decks' commander, chosen to start with when they're one commander's; with
-partners, each of them alone too). The arrow keys move the cursor
+then whose decks to search: *any commander*, or only the decks' commander, chosen to start with
+when they're one commander's (with partners, each of them alone too). Across commanders, every
+commander whose decks on show play the picks is a choice, with how many such decks it has: the
+selected deck's first (marked `◂`), then the most first. The column takes its room half from the
+list of decks and half from the details, so both stay readable. The arrow keys move the cursor
 over the selected deck's cards (`←→` to the top of the section beside, and on to the next pane;
 `PgUp`/`PgDn` to the section before or after),
 `space` picks the card under it or drops it again, and `↑↓` on the list of decks picks from
 another deck. In the column, `space` chooses a commander option or drops a card. `⏎` asks how many
-of the cards a deck must play, all of them or at least some (`↑↓`; `space` there switches between
-the commander and any), and `⏎` again starts the search, on the same screen: the other `-T` filters
+of the cards a deck must play, all of them or at least some (`↑↓`; `space` there goes through the
+commander choices, round to any), and `⏎` again starts the search, on the same screen: the other `-T` filters
 and options stay, and the cards become one more, `-T '!"Card A" or !"Card B" or …=2+'`, searched as
 a package (see above). `esc` goes back a step; the picks stay.
 

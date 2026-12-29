@@ -7,10 +7,12 @@ What changed in each version, newest first. How versions are numbered: see *Vers
 
 - Search from cards picked in the browser: `c` opens a **Package** column on the left and a cursor
   in the decklist. Arrows move (`←→` to the top of the section beside, and on to the next pane;
-  `PgUp`/`PgDn` between sections), `space` picks a card or drops it, and the column chooses whose decks to search: any commander,
-  or only the decks' (or the selected deck's) commander, a partner alone too. `⏎` asks how many of
-  the cards a deck must play (all of them, or at least some; `space` there switches the
-  commander) and starts the search on the same screen, keeping the other filters and options; the
+  `PgUp`/`PgDn` between sections), `space` picks a card or drops it, and the column chooses whose
+  decks to search: any commander, or only the decks' commander, a partner alone too; across
+  commanders, any commander whose decks on show play the picks, with how many (the selected deck's
+  first, marked `◂`). The column takes its room half from the list of decks, half from the details
+  or decklist. `⏎` asks how many of the cards a deck must play (all of them, or at least some;
+  `space` there goes through the commanders) and starts the search on the same screen, keeping the other filters and options; the
   cards become one more `-T`, searched as a package. The new search's browser keeps the column, to
   pick again from its decks: add a card, drop one, change the count, or drop them all to search
   without them. Each new search starts with the decks already loaded that it would find, on the
@@ -39,8 +41,12 @@ What changed in each version, newest first. How versions are numbered: see *Vers
   listed under both its names no longer count as several of the cards.
 - A status message in the browser shows on a line of its own above the key hints, which no longer
   give way to it, and clears after 8 seconds; a note (no Forge scripts yet) shows in yellow rather
-  than an error's red. Searching across commanders, the Commander column gets more room than
-  Themes.
+  than an error's red. Why a search couldn't start stays on show its 8 seconds, what the search
+  before says as it starts again waiting its turn. Searching across commanders, the Commander
+  column gets its longest name on screen (up to 32 columns), and Themes what's left, left out when
+  that wouldn't show a word; a name cut short ends in `…`. The footer calls `c` "new search". The
+  target and the ranking move to the right of the header, beside what's going on and the counts,
+  leaving the left to the title.
 
 ## 0.4.3
 
