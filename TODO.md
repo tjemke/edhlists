@@ -120,6 +120,22 @@ The mana goldfish keeps its own list: `crates/edh-goldfish/TODO.md`.
 
 ## Maybe
 
+- [ ] **Keep the browser quick with 100,000 decks and more.** With the 130,000 decks a staples
+  package finds in a 207,000-deck database (`StoredLookup`, `scout.rs`), a key takes ~140-170 ms to
+  show while decks stream in, and the process holds ~1.7 GB. Likely rebuilding `visible` and the
+  ranking on every batch (`App::rerank`, `tui.rs`); rank less often while a stream is heavy, or
+  keep the ranking incremental. *Medium.*
+- [ ] **The cursor drifts while decks stream in.** It stays on its deck while the ranking changes,
+  so after `Home` with a stream under way it sits at #915 a moment later; two blind testers noticed
+  it moving. Maybe keep the top row selected while the cursor hasn't moved since the list opened.
+  `tui.rs` (`rerank`, `reselect`). *Small.*
+- [ ] **Look up a single commander's stored decks for a package too.** `StoredLookup` only runs
+  across commanders; one commander's search shows the stored decks its EDHREC deck table still
+  lists, not those it has dropped. `main.rs` (`start_single`), `scout.rs`. *Small.*
+- [ ] **Keep EDHREC's table bracket with each stored deck**, so the stored-deck lookup can apply a
+  search's bracket limits as the table does (it can't now; the ranking marks fits instead). A new
+  column in `edh-store`'s `deck` table: a `SCHEMA` bump, so 0.MINOR. *Small-medium.*
+
 - [ ] **Keep the commander a card search started from among the picker's choices.** Across
   commanders, the Package column offers only the selected deck's commander (`commander_options` in
   `tui/pick.rs`), so after searching Jodah's cards for any commander, "only Jodah" is gone. Pass

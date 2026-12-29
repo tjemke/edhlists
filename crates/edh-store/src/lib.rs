@@ -25,7 +25,7 @@ use std::time::{Duration, Instant};
 use anyhow::{Context, Result, bail};
 use edh_data::deck::{Deck, DeckMeta};
 use edh_data::edhrec::deck_url;
-use edh_data::text::commander_slug;
+use edh_data::text::{commander_slug, front_face};
 use flate2::Compression;
 use flate2::read::GzDecoder;
 use flate2::write::GzEncoder;
@@ -317,6 +317,40 @@ impl DeckDb {
         Ok(out)
     }
 
+    /// The stored decks that play at least `min` of these cards, as (id, commander slug), newest
+    /// first. Read from every stored decklist, without an index: ~0.2 s for 25,000 decks, ~1.2 s
+    /// for 200,000. A card counts by its name as the deck lists it, or by its front face (a deck may
+    /// list only the front, or both faces).
+    pub fn with_cards(&self, names: &[String], min: u32) -> Result<Vec<(String, String)>> {
+        if names.is_empty() {
+            return Ok(Vec::new());
+        }
+        // The decklist is a JSON object by card name: look for `"Name":`, and for `"Front":` or
+        // `"Front //` by the front face.
+        let mut patterns: Vec<String> = Vec::new();
+        let mut terms = Vec::new();
+        for name in names {
+            let front = front_face(name);
+            let key = |n: &str| serde_json::to_string(n).expect("a string serializes");
+            let open = |n: &str| key(n).trim_end_matches('"').to_string();
+            let start = patterns.len() + 1;
+            patterns.extend([format!("{}:", key(name)), format!("{}:", key(front)), format!("{} //", open(front))]);
+            terms.push(format!(
+                "(instr(cards, ?{start}) > 0 OR instr(cards, ?{}) > 0 OR instr(cards, ?{}) > 0)",
+                start + 1,
+                start + 2
+            ));
+        }
+        let sql = format!(
+            "SELECT id, slug FROM deck WHERE {} >= {min} ORDER BY savedate IS NULL, savedate DESC, id",
+            terms.join(" + ")
+        );
+        let conn = lock(&self.conn);
+        let mut q = conn.prepare(&sql)?;
+        let rows = q.query_map(rusqlite::params_from_iter(&patterns), |r| Ok((r.get(0)?, r.get(1)?)))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
     /// One stored deck.
     pub fn get(&self, id: &str) -> Result<Option<Deck>> {
         let conn = lock(&self.conn);
@@ -470,6 +504,34 @@ mod tests {
                 edhrec_bracket: None,
             },
         }
+    }
+
+    #[test]
+    fn decks_with_enough_of_some_cards_are_found_by_name_or_front_face_newest_first() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = DeckDb::open(&dir.path().join("decks.sqlite")).unwrap();
+        let deck = |id: &str, date: &str, cards: &[&str]| Deck {
+            id: id.into(),
+            commanders: vec!["Alpha One".into()],
+            cards: cards.iter().map(|c| (c.to_string(), 1)).collect(),
+            meta: DeckMeta { savedate: Some(date.into()), ..Default::default() },
+        };
+        let decks = [
+            deck("both", "2026-01-01", &["Sol Ring", "Brightclimb Pathway // Grimclimb Pathway"]),
+            deck("newer", "2026-05-01", &["Sol Ring", "Brightclimb Pathway"]),
+            deck("one", "2026-03-01", &["Sol Ring"]),
+            deck("lookalike", "2026-04-01", &["Sol Ring Of Doom", "Brightclimb Pathways"]),
+        ];
+        db.put_many(&decks.iter().map(|d| (d, "{}")).collect::<Vec<_>>(), 1).unwrap();
+        let found = |names: &[&str], min| -> Vec<String> {
+            let names: Vec<String> = names.iter().map(|n| n.to_string()).collect();
+            db.with_cards(&names, min).unwrap().into_iter().map(|(id, _)| id).collect()
+        };
+        let pair = ["Sol Ring", "Brightclimb Pathway // Grimclimb Pathway"];
+        assert_eq!(found(&pair, 2), ["newer", "both"], "both cards, a face listed either way, newest first");
+        assert_eq!(found(&pair, 1), ["newer", "one", "both"], "a card's name must match whole");
+        assert_eq!(found(&["Brightclimb Pathway"], 1), ["newer", "both"], "a front face finds both ways of listing");
+        assert!(found(&[], 1).is_empty(), "no cards, no decks");
     }
 
     #[test]

@@ -239,6 +239,16 @@ called `cards`, and the header says it in words (`at least 2 of Arcane Signet; C
 Sun; Chromatic Lantern`). A search that can't start (no decks at all) goes back to the one before,
 saying why.
 
+A new search starts from what's on hand. The decks the browser had that it would find show at once,
+on the deck the cursor was on. Across commanders, a list of named cards like this (from the picks or
+typed) is first looked up in the deck database: every stored deck that plays enough of the cards,
+whoever its commander, within the search's price, salt, date and theme limits (not its brackets,
+which only EDHREC's deck table has; the ranking still marks which decks fit). The header says
+`reading stored decks` meanwhile: about a second for 25,000 stored decks, a minute for the
+130,000 of 200,000 that play Sol Ring, Arcane Signet and Command Tower. A commander's decks show
+once its synergy and combo data is in; those whose data isn't cached yet wait their turn between
+the search's requests to EDHREC, which goes on as before for decks not stored yet.
+
 ### Favorites
 
 `*` in the browser marks a deck as a favorite (★); it's kept in the deck database, so it lasts

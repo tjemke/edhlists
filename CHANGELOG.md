@@ -17,6 +17,13 @@ What changed in each version, newest first. How versions are numbered: see *Vers
   deck the cursor was on, and reuses the loaded databases; the rest arrive as it searches. Works in
   `scout`, `favorites` and `check`; a search that can't start goes back to the one before, saying
   why.
+- A search across commanders for a list of named cards (picked, or a `-T` like
+  `'!"Sol Ring" or !"Arcane Signet"=2'`) first looks in the deck database for every stored deck
+  that plays enough of them, whoever its commander, within the search's price, salt, date and theme
+  limits (not its brackets, which aren't stored). They show commander by commander as each one's
+  data loads, and the header says `reading stored decks` meanwhile: ~1 s for 25,000 stored decks,
+  ~1 minute for 130,000 matches out of 200,000. Commanders whose data isn't cached wait their turn
+  between the search's own requests rather than holding it up.
 - A `-T` that lists card names (`'!"Sol Ring" or !"Arcane Signet"=2'`) is said in words in the
   header and reports (`both Sol Ring and Arcane Signet`, `at least 2 of A; B; C`), and its count
   column is called `cards` instead of `Q1`.

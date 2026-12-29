@@ -28,7 +28,7 @@ use edh_scout::plan::FetchRule;
 use edh_scout::rank::{RankMode, Target, Weights, hoist, mix, parse_range, rank};
 use edh_scout::scout::{
     self as scout, Feed, Fetcher, Pool, PoolStats, Prepared, ScoutOptions, SearchCandidates, SearchOptions,
-    load_commander_sources, load_salt, prepare,
+    StoredLookup, load_commander_sources, load_salt, prepare,
 };
 use edh_scout::select::{self, SelectOptions};
 use edh_scout::status::Status;
@@ -583,6 +583,9 @@ fn run_scout(
                 },
                 &lands,
                 &tagger,
+                // A package of named cards is looked up in the deck database first, every stored
+                // deck that plays enough of it, whoever its commander.
+                picked.as_ref().map(|(_, p)| StoredLookup::new(p.cards.clone(), p.min, &cards)),
                 &status,
             ),
         };
@@ -864,6 +867,7 @@ fn start_search<'a>(
     how: SearchOptions,
     lands: &Lands,
     tagger: &'a Tags,
+    stored: Option<StoredLookup>,
     status: &Status,
 ) -> Result<Session<'a>> {
     if select.types.is_empty() && !card_filters.iter().any(|f| f.filter.has_range()) {
@@ -980,8 +984,14 @@ fn start_search<'a>(
         .with_store(store.clone())
         .with_lands(lands.choice, lands.precons.as_ref())
         .with_favorites(store.db().favorites().context("reading the favorites")?);
-    let fetcher =
-        Fetcher::spawn_search(Arc::clone(http), store.clone(), search, select, SearchOptions { scan, rule, ..how });
+    let fetcher = Fetcher::spawn_search(
+        Arc::clone(http),
+        store.clone(),
+        search,
+        select,
+        SearchOptions { scan, rule, ..how },
+        stored,
+    );
     Ok(Session {
         heading,
         name: format!("search-{}", slugify(&wanted)),

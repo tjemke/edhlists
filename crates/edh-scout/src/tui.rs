@@ -617,7 +617,9 @@ impl<'a> App<'a> {
         let mut right = Vec::new();
         if self.feed.is_some() {
             let spin = SPINNER[self.spinner_frame() % SPINNER.len()];
-            let progress = if st.scoring > 0 {
+            let progress = if let Some((done, of)) = st.stored_lookup {
+                format!(" {spin} reading stored decks: {done}/{of} commanders ")
+            } else if st.scoring > 0 {
                 format!(" {spin} scoring {} more stored decks ", st.scoring)
             } else if st.scanning() {
                 // Without deck tables (the favorites), what loads is each commander's own data.

@@ -390,8 +390,13 @@ pub struct CommanderPage {
     pub cards: HashMap<String, CardStat>,
 }
 
+/// Where [`commander_page`] reads a commander's page from.
+pub fn commander_page_url(slug: &str) -> String {
+    format!("{EDHREC_JSON}/commanders/{slug}.json")
+}
+
 pub fn commander_page(http: &Http, slug: &str) -> Result<CommanderPage> {
-    let url = format!("{EDHREC_JSON}/commanders/{slug}.json");
+    let url = commander_page_url(slug);
     let v: Value = http.cached_json(&url, None, Ttl::For(TTL_COMMANDER_PAGE))?;
     Ok(parse_commander_page(&v))
 }
@@ -423,8 +428,13 @@ pub fn parse_commander_page(v: &Value) -> CommanderPage {
 /// EDHREC's average deck for a commander (`average-decks/<slug>[/<kind>].json`, the kind being
 /// `expensive`, `budget`, `bracket-3`, a theme, ...): the cards most of its decks (of that kind)
 /// run, with how many of each, the commander left out. Cached like the commander page.
+/// Where [`average_deck`] reads the average deck at `path` from.
+pub fn average_deck_url(path: &str) -> String {
+    format!("{EDHREC_JSON}/average-decks/{path}.json")
+}
+
 pub fn average_deck(http: &Http, path: &str) -> Result<Vec<(String, u32)>> {
-    let url = format!("{EDHREC_JSON}/average-decks/{path}.json");
+    let url = average_deck_url(path);
     let v: Value = http.cached_json(&url, None, Ttl::For(TTL_COMMANDER_PAGE))?;
     Ok(parse_average_deck(&v))
 }
@@ -459,8 +469,13 @@ pub struct EdhrecCombo {
     pub controversial: bool,
 }
 
+/// Where [`combos_page`] reads a commander's combos from.
+pub fn combos_page_url(slug: &str) -> String {
+    format!("{EDHREC_JSON}/combos/{slug}.json")
+}
+
 pub fn combos_page(http: &Http, slug: &str) -> Result<Vec<EdhrecCombo>> {
-    let url = format!("{EDHREC_JSON}/combos/{slug}.json");
+    let url = combos_page_url(slug);
     let v: Value = http.cached_json(&url, None, Ttl::For(TTL_COMMANDER_PAGE))?;
     Ok(parse_combos_page(&v))
 }

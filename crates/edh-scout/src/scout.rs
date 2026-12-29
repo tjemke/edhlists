@@ -81,6 +81,19 @@ fn watched_deck_table(http: &Http, slug: &str) -> Result<edhrec::DeckTable> {
     Ok(table)
 }
 
+/// Are a commander's side data in the disk cache, so [`load_commander_sources`] makes no request?
+/// (Unless they've grown stale, after a week.)
+fn sources_cached(http: &Http, slug: &str, store: &DeckStore, lands: LandChoice) -> bool {
+    let average = || {
+        let stored = store.db().count_for(slug).unwrap_or(0);
+        !lands.wants_average_deck(stored) || http.is_cached(&edhrec::average_deck_url(&lands.average_deck_path(slug)))
+    };
+    http.offline()
+        || (http.is_cached(&edhrec::commander_page_url(slug))
+            && http.is_cached(&edhrec::combos_page_url(slug))
+            && average())
+}
+
 /// Synergy and combo votes for one commander (2 requests, cached for a week), and EDHREC's average
 /// deck when `lands` needs it (1 more; see [`LandChoice::wants_average_deck`]).
 pub fn load_commander_sources(
@@ -142,6 +155,8 @@ pub struct PoolStats {
     /// Searching across commanders: deck tables to scan, and scanned so far.
     pub commanders_total: usize,
     pub commanders_scanned: usize,
+    /// Looking in the deck database for a package's decks: commanders done, of how many.
+    pub stored_lookup: Option<(usize, usize)>,
     pub ceiling: Option<Ceiling>,
     /// Why fetching stopped before the budget was used up, if it did.
     pub stopped: Option<String>,
@@ -308,6 +323,12 @@ pub enum FetchEvent {
     },
     /// This many decks are now queued for fetching.
     Queued(usize),
+    /// The deck database's decks for a package: this many commanders' passed on, of how many (see
+    /// [`StoredLookup`]).
+    Looked {
+        done: usize,
+        of: usize,
+    },
     /// Searching across commanders, too few had matching decks: this many more tables to scan.
     Expanded(usize),
     Failed {
@@ -398,8 +419,9 @@ impl Fetcher {
         candidates: SearchCandidates,
         opts: SelectOptions,
         how: SearchOptions,
+        stored: Option<StoredLookup>,
     ) -> Self {
-        Self::start(move |w| search(w, &http, &store, candidates, &opts, how))
+        Self::start(move |w| search(w, &http, &store, candidates, &opts, how, stored))
     }
 
     /// Pass on decks already in the deck store, grouped by commander (its slug first): each
@@ -441,6 +463,155 @@ impl Drop for Fetcher {
     }
 }
 
+/// The kind a card counts as in a deck's type counts, as EDHREC's deck table counts them: each
+/// card once, a creature before anything else it is, then a land (an artifact land is a land), and
+/// so on. Close to the table's, not checked against it card by card.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Kind {
+    Creature,
+    Land,
+    Planeswalker,
+    Battle,
+    Instant,
+    Sorcery,
+    Artifact,
+    Enchantment,
+}
+
+/// A search's look in the deck database for the decks that play enough of a package of named
+/// cards (see [`edh_store::DeckDb::with_cards`]), before any deck table loads: they show at once,
+/// commander by commander.
+pub struct StoredLookup {
+    cards: Vec<String>,
+    min: u32,
+    /// Every card's kind by name (and front face), for the decks' type counts.
+    kinds: HashMap<String, Kind>,
+}
+
+impl StoredLookup {
+    pub fn new(cards: Vec<String>, min: u32, db: &CardDb) -> Self {
+        let mut kinds = HashMap::new();
+        for card in &db.cards {
+            let t = card.type_line.split(" // ").next().unwrap_or(&card.type_line);
+            let kind = [
+                ("Creature", Kind::Creature),
+                ("Land", Kind::Land),
+                ("Planeswalker", Kind::Planeswalker),
+                ("Battle", Kind::Battle),
+                ("Instant", Kind::Instant),
+                ("Sorcery", Kind::Sorcery),
+                ("Artifact", Kind::Artifact),
+                ("Enchantment", Kind::Enchantment),
+            ]
+            .into_iter()
+            .find(|(word, _)| t.contains(word))
+            .map(|(_, k)| k);
+            if let Some(kind) = kind {
+                kinds.insert(card.name.clone(), kind);
+                kinds.entry(edh_data::text::front_face(&card.name).to_string()).or_insert(kind);
+            }
+        }
+        Self { cards, min, kinds }
+    }
+
+    /// A stored deck as a row of its commander's deck table would describe it, for the search's
+    /// limits ([`select`]): its type counts from the card database, the price, salt, date and
+    /// tags it was stored with. Not its bracket, which only the table has.
+    fn row(&self, deck: &Deck) -> TableRow {
+        let mut row = TableRow {
+            urlhash: deck.id.clone(),
+            savedate: deck.meta.savedate.clone().unwrap_or_default(),
+            price: deck.meta.price.unwrap_or(0.0),
+            salt: deck.meta.salt.unwrap_or(0.0),
+            tags: deck.meta.tags.clone(),
+            ..Default::default()
+        };
+        for (name, qty, _) in deck.entries() {
+            let kind = self.kinds.get(name).or_else(|| self.kinds.get(edh_data::text::front_face(name)));
+            let count = match kind {
+                Some(Kind::Creature) => &mut row.creature,
+                Some(Kind::Land) => &mut row.land,
+                Some(Kind::Planeswalker) => &mut row.planeswalker,
+                Some(Kind::Battle) => &mut row.battle,
+                Some(Kind::Instant) => &mut row.instant,
+                Some(Kind::Sorcery) => &mut row.sorcery,
+                Some(Kind::Artifact) => &mut row.artifact,
+                Some(Kind::Enchantment) => &mut row.enchantment,
+                None => continue,
+            };
+            *count += qty;
+        }
+        row
+    }
+}
+
+/// A commander's stored decks, for the search to pass on once its side data is in.
+type Waiting = VecDeque<(String, Vec<Deck>)>;
+
+/// Pass on the stored decks `lookup` finds that pass the search's limits, commander by commander,
+/// those with the most first, each commander's side data first. Commanders whose side data isn't
+/// cached (`cached` says) would hold up the rest a few seconds each: they're returned, to be
+/// passed on between the search's own requests. `send` passes one commander's decks on, false
+/// once the worker should stop; then so is the result `None`.
+fn look_up_stored(
+    w: &Worker,
+    store: &DeckStore,
+    lookup: &StoredLookup,
+    opts: &SelectOptions,
+    cached: &dyn Fn(&str) -> bool,
+    send: &mut dyn FnMut(&str, Vec<Deck>) -> bool,
+) -> Option<Waiting> {
+    let mut waiting = Waiting::new();
+    let found = match store.db().with_cards(&lookup.cards, lookup.min) {
+        Ok(found) => found,
+        Err(e) => {
+            let sent = w.send(FetchEvent::Failed { what: "the deck database's decks".into(), error: format!("{e:#}") });
+            return sent.then_some(waiting);
+        }
+    };
+    // By commander, newest first within each; the commanders with the most decks first.
+    let mut by_slug: Vec<(String, Vec<String>)> = Vec::new();
+    let mut at: HashMap<String, usize> = HashMap::new();
+    for (id, slug) in found {
+        let i = *at.entry(slug.clone()).or_insert_with(|| {
+            by_slug.push((slug, Vec::new()));
+            by_slug.len() - 1
+        });
+        by_slug[i].1.push(id);
+    }
+    by_slug.sort_by_key(|(_, ids)| std::cmp::Reverse(ids.len()));
+    let of = by_slug.len();
+    for (done, (slug, ids)) in by_slug.into_iter().enumerate() {
+        if !w.send(FetchEvent::Looked { done, of }) {
+            return None;
+        }
+        let refs: Vec<&str> = ids.iter().map(String::as_str).collect();
+        let decks: Vec<Deck> = match store.get_many(&refs) {
+            Ok(decks) => decks.into_iter().flatten().collect(),
+            Err(e) => {
+                if !w.send(FetchEvent::Failed { what: format!("{slug}'s stored decks"), error: format!("{e:#}") }) {
+                    return None;
+                }
+                continue;
+            }
+        };
+        // Every row counts as stored, so all that pass the limits come back as `cached`.
+        let rows: Vec<TableRow> = decks.iter().map(|d| lookup.row(d)).collect();
+        let passed: HashSet<&str> = select(&rows, opts, |_| true).cached.iter().map(|r| r.urlhash.as_str()).collect();
+        let decks: Vec<Deck> = decks.into_iter().filter(|d| passed.contains(d.id.as_str())).collect();
+        if decks.is_empty() {
+            continue;
+        }
+        if !cached(&slug) {
+            waiting.push_back((slug, decks));
+        } else if !send(&slug, decks) {
+            return None;
+        }
+    }
+    w.send(FetchEvent::Looked { done: of, of }).then_some(waiting)
+}
+
+#[allow(clippy::too_many_arguments)]
 fn search(
     w: &Worker,
     http: &Http,
@@ -448,14 +619,9 @@ fn search(
     candidates: SearchCandidates,
     opts: &SelectOptions,
     how: SearchOptions,
+    stored: Option<StoredLookup>,
 ) {
     let SearchOptions { scan, miss_after, widen_every, keep_going, lands, rule } = how;
-    let candidates = candidates.ordered(|c| {
-        if w.stop.load(Ordering::Relaxed) {
-            return None;
-        }
-        edhrec::commander_page(http, &c.slug).ok()
-    });
     let mut with_sources: HashSet<String> = HashSet::new();
     let ensure_sources = |slug: &str, with_sources: &mut HashSet<String>| -> bool {
         if with_sources.insert(slug.to_string()) {
@@ -464,6 +630,39 @@ fn search(
         }
         true
     };
+    // The decks already stored first, before a request is made for the search: those of the
+    // commanders whose side data is cached show at once, the others' between the search's
+    // requests (one commander's for each deck fetched), and all that are left once it's done.
+    let mut sent: HashSet<String> = HashSet::new();
+    let send_stored = |slug: &str, decks: Vec<Deck>, with_sources: &mut HashSet<String>, sent: &mut HashSet<String>| {
+        if !ensure_sources(slug, with_sources) {
+            return false;
+        }
+        for d in decks {
+            if !sent.insert(d.id.clone()) {
+                continue;
+            }
+            if !w.send(FetchEvent::StoredDeck(Box::new(d))) {
+                return false;
+            }
+        }
+        true
+    };
+    let mut waiting = Waiting::new();
+    if let Some(lookup) = &stored {
+        let cached = |slug: &str| sources_cached(http, slug, store, lands);
+        let mut send = |slug: &str, decks: Vec<Deck>| send_stored(slug, decks, &mut with_sources, &mut sent);
+        match look_up_stored(w, store, lookup, opts, &cached, &mut send) {
+            Some(rest) => waiting = rest,
+            None => return,
+        }
+    }
+    let candidates = candidates.ordered(|c| {
+        if w.stop.load(Ordering::Relaxed) {
+            return None;
+        }
+        edhrec::commander_page(http, &c.slug).ok()
+    });
     let mut reserve: VecDeque<Candidate> = candidates.into();
     let first: Vec<Candidate> = reserve.drain(..scan.min(reserve.len())).collect();
     let mut plan = SearchPlan::new(miss_after, widen_every).with_rule(rule);
@@ -478,7 +677,8 @@ fn search(
                        plan: &mut SearchPlan,
                        queues: &mut Vec<(String, VecDeque<TableRow>)>,
                        owner: &mut HashMap<String, usize>,
-                       with_sources: &mut HashSet<String>|
+                       with_sources: &mut HashSet<String>,
+                       sent: &mut HashSet<String>|
      -> bool {
         for Candidate { commander: c, prior } in batch {
             if w.stop.load(Ordering::Relaxed) {
@@ -524,7 +724,11 @@ fn search(
                         Vec::new()
                     }
                 };
+                // Those the deck database's look sent already aren't sent again.
                 for d in stored {
+                    if !sent.insert(d.id.clone()) {
+                        continue;
+                    }
                     owner.insert(d.id.clone(), i);
                     if !w.send(FetchEvent::StoredDeck(Box::new(d))) {
                         return false;
@@ -534,7 +738,7 @@ fn search(
         }
         true
     };
-    if !scan_tables(first, &mut plan, &mut queues, &mut owner, &mut with_sources) {
+    if !scan_tables(first, &mut plan, &mut queues, &mut owner, &mut with_sources, &mut sent) {
         return;
     }
 
@@ -554,27 +758,39 @@ fn search(
                 plan.judge(i, passed);
             }
         }
-        if !keep_going && fetched >= opts.budget {
+        // A commander's stored decks waiting for its side data, for each deck fetched.
+        if let Some((slug, decks)) = waiting.pop_front()
+            && !send_stored(&slug, decks, &mut with_sources, &mut sent)
+        {
             return;
+        }
+        if !keep_going && fetched >= opts.budget {
+            break;
         }
         if !http.offline() && plan.should_expand(reserve.len()) {
             let batch: Vec<Candidate> = reserve.drain(..EXPAND_BY.min(reserve.len())).collect();
             plan.expanded();
             if !w.send(FetchEvent::Expanded(batch.len()))
-                || !scan_tables(batch, &mut plan, &mut queues, &mut owner, &mut with_sources)
+                || !scan_tables(batch, &mut plan, &mut queues, &mut owner, &mut with_sources, &mut sent)
                 || !w.send(FetchEvent::Queued(queued(&plan, fetched)))
             {
                 return;
             }
             continue;
         }
-        let Some(i) = plan.next() else { return };
+        let Some(i) = plan.next() else { break };
         let (slug, rows) = &mut queues[i];
         let row = rows.pop_front().expect("the plan only picks commanders with decks queued");
         plan.took(i);
         owner.insert(row.urlhash.clone(), i);
         fetched += 1;
         if !ensure_sources(slug, &mut with_sources) || !w.fetch(http, store, &row, &[]) {
+            return;
+        }
+    }
+    // Nothing more to fetch: the stored decks still waiting.
+    for (slug, decks) in waiting {
+        if !send_stored(&slug, decks, &mut with_sources, &mut sent) {
             return;
         }
     }
@@ -1147,6 +1363,10 @@ impl<'a> Pool<'a> {
             }
             FetchEvent::Queued(n) => {
                 self.stats.queued = n;
+                None
+            }
+            FetchEvent::Looked { done, of } => {
+                self.stats.stored_lookup = (done < of).then_some((done, of));
                 None
             }
             FetchEvent::Expanded(n) => {
@@ -1859,6 +2079,102 @@ mod tests {
             pool.drain(feed);
         });
         assert_eq!((pool.decks.len(), pool.stats.cached, pool.stats.listed), (2, 2, 0));
+    }
+
+    #[test]
+    fn a_search_for_named_cards_first_passes_on_the_stored_decks_that_play_them_within_its_limits() {
+        let land =
+            |name: &str| Card { name: name.into(), type_line: "Basic Land — Forest".into(), ..Default::default() };
+        let artifact = |name: &str| Card { name: name.into(), type_line: "Artifact".into(), ..Default::default() };
+        let db = CardDb::new(vec![
+            creature("Alpha One"),
+            creature("Beta Two"),
+            creature("Grizzly Bears"),
+            land("Forest"),
+            artifact("Sol Ring"),
+            artifact("Arcane Signet"),
+        ]);
+        let dir = tempfile::tempdir().unwrap();
+        let store = DeckStore::open(&dir.path().join("decks.sqlite"), dir.path().join("pages")).unwrap();
+        // A whole deck: its commander, the cards named, creatures and 36 lands, 100 cards.
+        let deck = |id: &str, commander: &str, named: &[&str], price: f64| {
+            let mut cards: std::collections::BTreeMap<String, u32> = named.iter().map(|c| (c.to_string(), 1)).collect();
+            cards.insert("Grizzly Bears".into(), 63 - named.len() as u32);
+            cards.insert("Forest".into(), 36);
+            Deck {
+                id: id.into(),
+                commanders: vec![commander.into()],
+                cards,
+                meta: edh_data::deck::DeckMeta {
+                    savedate: Some(format!("2026-0{}-01", id.len())),
+                    price: Some(price),
+                    ..Default::default()
+                },
+            }
+        };
+        let both = ["Sol Ring", "Arcane Signet"];
+        let decks = [
+            deck("b1", "Beta Two", &both, 100.0),
+            deck("a1", "Alpha One", &both, 100.0),
+            deck("a22", "Alpha One", &both, 200.0),
+            deck("a333", "Alpha One", &both, 9000.0),
+            deck("a4", "Alpha One", &["Sol Ring"], 100.0),
+        ];
+        store.db().put_many(&decks.iter().map(|d| (d, "{}")).collect::<Vec<_>>(), 1).unwrap();
+        let opts = SelectOptions {
+            brackets: edh_data::deck::BracketRange::new(2, 3),
+            system: edhrec::TABLE_BRACKETS,
+            declared_only: false,
+            max_price: Some(1000.0),
+            price_ceiling: false,
+            max_salt: None,
+            tags: vec![],
+            since: None,
+            types: vec![],
+            priors: vec![],
+            budget: 10,
+        };
+        let how = SearchOptions {
+            scan: 0,
+            miss_after: 1,
+            widen_every: 0,
+            keep_going: false,
+            lands: LandChoice::Stored,
+            rule: FetchRule::Spread,
+        };
+        let lookup = StoredLookup::new(both.iter().map(|c| c.to_string()).collect(), 2, &db);
+
+        // A commander whose side data would take a request waits, so it doesn't hold up the rest.
+        let (tx, _rx) = mpsc::channel();
+        let (_outcomes, outcomes_rx) = mpsc::channel();
+        let w = Worker { tx, stop: Arc::new(AtomicBool::new(false)), outcomes: outcomes_rx };
+        let mut now = Vec::new();
+        let waiting = look_up_stored(&w, &store, &lookup, &opts, &|slug| slug != "beta-two", &mut |slug, decks| {
+            now.push((slug.to_string(), decks.len()));
+            true
+        })
+        .expect("the worker goes on");
+        assert_eq!(now, [("alpha-one".to_string(), 2)], "a commander with its data cached goes on at once");
+        let waiting: Vec<(String, usize)> = waiting.into_iter().map(|(slug, d)| (slug, d.len())).collect();
+        assert_eq!(waiting, [("beta-two".to_string(), 1)], "one whose data isn't cached should wait");
+
+        let http = Arc::new(Http::new(dir.path().join("http"), true));
+        let fetcher = Fetcher::spawn_search(http, store, SearchCandidates::default(), opts, how, Some(lookup));
+        let mut seen = Vec::new();
+        while let Some(e) = fetcher.next() {
+            match e {
+                FetchEvent::Commander { slug, .. } => seen.push(format!("data {slug}")),
+                FetchEvent::StoredDeck(d) => seen.push(d.id),
+                FetchEvent::Done => break,
+                _ => {}
+            }
+        }
+        assert_eq!(
+            seen,
+            ["data alpha-one", "a22", "a1", "data beta-two", "b1"],
+            "the commander with the most matching decks first, its data before its decks, newest first; \
+             a deck over the price limit or with one of the two cards stays out"
+        );
     }
 
     #[test]
