@@ -6,6 +6,36 @@ The mana goldfish keeps its own list: `crates/edh-goldfish/TODO.md`.
 
 ## Worth doing
 
+- [ ] **Make scrolling the decklist findable where it shows.** J/K and Ctrl-d/u scroll it
+  (`tui.rs` ~440), but "J/K scroll" has the lowest priority in `footer_keys` and is the first
+  hint dropped below 180 columns; the decklist's border hint ("c pick cards · ⏎ details") doesn't
+  mention it, and PageDown moves the deck selection instead. Put "J/K scroll" in the decklist's
+  border hint, let PageUp/PageDown scroll the decklist while it's open, and at narrow widths repeat
+  a section's heading where a column starts mid-section (the newspaper layout, `tui.rs` ~1100).
+  In the blind rating baseline of 0.4.4 (`.claude/workflows/tui-blind-rating/reports/2026-12-29-baseline-0.4.4.md`), 3 testers in 3 scenarios (one commander at 120×40, the favorites view, portrait 90×50)
+  rated the decklist 3–4 and task ease 5–6 over it; the portrait tester gave up. `tui.rs`;
+  *small.*
+- [ ] **Open on the top deck: the cursor follows row 1 until the user moves it.** `rerank` keeps
+  the cursor on the deck it was on (`tui.rs` ~212), so while stored decks arrive one by one
+  (`Fetcher::spawn_stored`) the favorites view opens on whichever was scored first (reproduced 3
+  times: "▶ ★ 4 … Teval", fit 69%), and a new search from picks keeps the deck it was on, deep in
+  the list (#1111, #5032, #7074). Starring counts as moving it. the blind rating baseline of 0.4.4 (`.claude/workflows/tui-blind-rating/reports/2026-12-29-baseline-0.4.4.md`): favorites view (task ease
+  6) and both package-across testers (deck list 6). `tui.rs`, `main.rs` (Handover); *small.*
+- [ ] **A ranking by strength alone, and say "fits first".** Every ranking puts decks in the
+  target first (`rank.rs` ~238), so under `rank: power` row 2975 is power 1.8 and row 2976 is
+  10+; nothing on screen says so, and there is no divider between the groups. Add a step to the
+  `r` cycle (or to `f`) that ignores the target, label the others "fits first", and mark where
+  the fitting decks end. Mind the header at 90 columns (`rank: combined` already pushes the title
+  out there). The ranking tester in the blind rating baseline of 0.4.4 (`.claude/workflows/tui-blind-rating/reports/2026-12-29-baseline-0.4.4.md`) (task ease 5). `rank.rs`, `tui.rs`; *small to medium.*
+- [ ] **Esc on the details doesn't quit.** It quits without asking (`tui.rs` ~433); one tester
+  lost their session. Make esc go back (decklist → details → nothing) and leave quitting to `q`.
+  the blind rating baseline of 0.4.4 (`.claude/workflows/tui-blind-rating/reports/2026-12-29-baseline-0.4.4.md`), one commander 120×40. `tui.rs`; *small.*
+- [ ] **Say why a deck ranks above an equal one, and fix Power\*'s sign.** Ties on fit are broken
+  by salt, friendlier first (`rank.rs` ~238), and the details never say so ("fit 100%" on both
+  #1 and #2). The Power\* line prints Power − Power\* ("Power\* 6.7 its own mana base -0.5",
+  `view.rs` ~236), which reads as if Power\* were lowered. Both one-commander testers in the blind rating baseline of 0.4.4 (`.claude/workflows/tui-blind-rating/reports/2026-12-29-baseline-0.4.4.md`).
+  `view.rs`; *small.*
+
 - [ ] **Go back to the search before, from a search started by picking cards.** `⏎` in picking
   (`tui/pick.rs`) closes the browser and `run_scout` (`main.rs`) starts the next search; quitting
   that one ends the program, and the search before it is gone (only a failed search goes back). Keep
@@ -119,6 +149,28 @@ The mana goldfish keeps its own list: `crates/edh-goldfish/TODO.md`.
   and are scanned once the search widens.
 
 ## Maybe
+
+- [ ] **Smaller findings of the blind rating baseline of 0.4.4 (`.claude/workflows/tui-blind-rating/reports/2026-12-29-baseline-0.4.4.md`)**, one tester each unless said:
+  - the Package column caps at 34 columns (`(body.width/6).clamp(22, 34)`, `tui.rs` ~578), so
+    names are cut even at 230 ("Thorin, King of Duri… ◂ 4343") while the details have room: let
+    it grow towards its longest name above some width, in picking only;
+  - its counts and order shift while a search scans, with only the spinner to say they're
+    partial: say "so far" until the search is done (`tui/pick.rs` `matching`);
+  - a dropped pick vanishes without a way back: say how to add it again in the status line
+    (`tui/pick.rs` ~505);
+  - "tab picks more from the deck" lands on the list of decks first (both package-across
+    testers): land on the decklist (`tui/pick.rs` `pick_panes`);
+  - "Decks play" in the column looks like a field the cursor can't reach;
+  - the export path is shown relative to the working directory (both one-commander testers):
+    show it absolute (`tui.rs` ~499);
+  - favorites renumber `#`; the footer keeps saying "F ★ only" while it's on; a favorite pinned
+    at #1 under `rank: power` isn't explained (say "★ first" in the header's rank);
+  - the header's counts are jargon ("8943 on EDHREC, 7811 eligible, 5479 reused, 4544 didn't
+    match"); "mixed" never says commanders are spread out; "⏎ list/details" is ambiguous;
+  - no legend for the list's columns (a `?` key): already asked for by earlier testers;
+  - decks far below the power band count as fitting (`Target::fits` checks the bracket only,
+    `rank.rs` ~153): decide whether that's meant.
+  `tui.rs`, `tui/pick.rs`, `view.rs`, `rank.rs`; each *small*.
 
 - [ ] **Offline, a one-commander search whose deck table isn't cached could still start** with the
   commander's stored decks, rather than going back to the search before (`couldn't start that
@@ -383,6 +435,23 @@ The mana goldfish keeps its own list: `crates/edh-goldfish/TODO.md`.
   now loses them. A plain `favorites.txt` of ids in the state dir would survive that and is easy
   to back up, at the cost of a second file to keep in step (two runs at once). Touches
   `edh-store/src/lib.rs` and the README's table. *Small.*
+
+## The blind rating workflow
+
+Its runs end with suggestions for the workflow and harness themselves (`workflow_suggestions`):
+file the ones worth doing here, and tick them off once done. `.claude/workflows/tui-blind-rating.js`
+and the harness beside it, `.claude/workflows/tui-blind-rating/`.
+
+- [ ] **A scenario offline needs its pages cached.** The search across commanders by card type
+  (`-T planeswalkers=10+`) can't start offline: EDHREC's most-built commanders aren't cached
+  ("searching 0 commanders … no decks matched"). Fetch the pages its scenarios need once, online,
+  into the cache the harness reads (a `prepare --online` step), or add a scenario for it that
+  says it needs that. *Small.*
+- [ ] **Two testers per scenario for the ones a change touches.** The baseline rests on one
+  tester per scenario and size, so a score can be one tester's luck: how far two testers of the
+  same build disagree isn't measured yet (the earlier package rounds each changed the build).
+  `testers: 2` with `scenarios` for the touched ones; the report already says how many testers a
+  claim rests on. *Small.*
 
 ## Considered, probably not
 
