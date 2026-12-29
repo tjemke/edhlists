@@ -3,6 +3,18 @@
 What changed in each version, newest first. How versions are numbered: see *Versioning* in
 `AGENTS.md`.
 
+## 0.4.5
+
+- An exact card name in `-T` (`!"Swords to Plowshares"`, and so the browser's picks) is the card
+  of that name, as when a decklist is read, not also a card with that name on one of its faces.
+  Cards with the prepare layout carry classic spells there (Emeritus of Truce // Swords to
+  Plowshares, Emeritus of Woe // Demonic Tutor, Grave Researcher // Reanimate, … 20 of them), and
+  so do a few split cards (Bind // Liberate): picking one of those spells put the other card in
+  the package too, as one more card to play some of, and counted decks that ran it. A face name no
+  card has as its own (`!"Fire"`) names the one card a decklist would read it as. Across
+  commanders, the Package column no longer counts a deck that runs Bind for one that plays a
+  picked Bind // Liberate.
+
 ## 0.4.4
 
 - Search from cards picked in the browser: `c` opens a **Package** column on the left and a cursor

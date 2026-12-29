@@ -209,7 +209,19 @@ impl App<'_> {
         {
             return Rc::clone(&memo.commanders);
         }
-        let picks: Vec<(&str, &str)> = self.picks.cards.iter().map(|c| (c.as_str(), front_face(c))).collect();
+        // A pick by its name, or by its front face where a deck lists it so; not where the front
+        // face is a card of its own (Bind // Liberate's "Bind"), as a decklist would read it.
+        let cards = self.pool.cards();
+        let picks: Vec<(&str, &str)> = self
+            .picks
+            .cards
+            .iter()
+            .map(|c| {
+                let front = front_face(c);
+                let own = cards.get(front).is_some_and(|f| f.name == *c);
+                (c.as_str(), if own { front } else { c.as_str() })
+            })
+            .collect();
         let mut counts: HashMap<&Vec<String>, usize> = HashMap::new();
         for (_, r) in &self.visible {
             let deck = &self.pool.decks[r.index].deck;

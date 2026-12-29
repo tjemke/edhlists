@@ -340,6 +340,10 @@ struct Symbols {
 enum Term {
     Name(Text),
     ExactName(String),
+    /// An exact name resolved to the one card the card database gives it ([`Query::resolve`]):
+    /// full names win over faces and flavor names, as when a decklist is read, so
+    /// `!"Swords to Plowshares"` isn't also "Emeritus of Truce // Swords to Plowshares".
+    ExactCard(String),
     Type(Text),
     Oracle {
         text: Text,
@@ -540,9 +544,11 @@ impl Query {
         self.expr.resolve_sets(&Sets(sets))
     }
 
-    /// Ready it to match `cards`: [`Query::resolve_tags`] if it needs them (reading `tags` only
-    /// then) and [`Query::resolve_sets`] if it names sets.
+    /// Ready it to match `cards`: exact names to the cards they name (see [`Term::ExactCard`]),
+    /// [`Query::resolve_tags`] if it needs them (reading `tags` only then) and
+    /// [`Query::resolve_sets`] if it names sets.
     pub fn resolve(&mut self, cards: &CardDb, tags: &Tags) -> Result<()> {
+        self.expr.resolve_names(cards);
         if self.needs_tags() {
             self.resolve_tags(tags.index()?)?;
         }
@@ -612,7 +618,7 @@ impl Query {
         fn go(e: &Expr) -> bool {
             match e {
                 Expr::Or(v) => v.iter().all(go),
-                Expr::Term(Term::ExactName(_)) => true,
+                Expr::Term(Term::ExactName(_) | Term::ExactCard(_)) => true,
                 _ => false,
             }
         }
@@ -678,6 +684,20 @@ impl Expr {
                 Ok(())
             }
             Expr::Term(_) => Ok(()),
+        }
+    }
+
+    /// Each exact name to the card the card database gives it, if any (see [`Term::ExactCard`]).
+    fn resolve_names(&mut self, cards: &CardDb) {
+        match self {
+            Expr::And(v) | Expr::Or(v) => v.iter_mut().for_each(|e| e.resolve_names(cards)),
+            Expr::Not(e) => e.resolve_names(cards),
+            Expr::Term(Term::ExactName(name)) => {
+                if let Some(card) = cards.get(name) {
+                    *self = Expr::Term(Term::ExactCard(card.name.clone()));
+                }
+            }
+            Expr::Term(_) => {}
         }
     }
 
@@ -1171,6 +1191,7 @@ impl Term {
             }
             Term::Name(Text::Contains(needle)) => search_key(&card.name).contains(needle.as_str()),
             Term::Name(text) => text.is_match(&card.name),
+            Term::ExactCard(name) => card.name == *name,
             Term::ExactName(name) => {
                 fold(&card.name) == *name
                     || card.faces.iter().any(|f| fold(f) == *name)

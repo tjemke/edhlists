@@ -1197,6 +1197,40 @@ mod tests {
     }
 
     #[test]
+    fn an_exact_name_is_the_card_of_that_name_not_another_cards_face() {
+        // Prepare cards carry a classic spell as their second face: picking Swords to
+        // Plowshares put "Emeritus of Truce // Swords to Plowshares" in the package too.
+        let faced = |name: &str, faces: [&str; 2]| {
+            let mut c = card(name, "Creature — Cat Cleric // Instant", "");
+            c.faces = faces.map(String::from).to_vec();
+            c
+        };
+        let db = CardDb::new(vec![
+            faced("Emeritus of Truce // Swords to Plowshares", ["Emeritus of Truce", "Swords to Plowshares"]),
+            faced("Fire // Ice", ["Fire", "Ice"]),
+            card("Smothering Tithe", "Enchantment", ""),
+            faced("Start // Fire", ["Start", "Fire"]),
+            card("Swords to Plowshares", "Instant", "Exile target creature."),
+        ]);
+        let compiled = |q: &str| cards_filter(q).compile(&db, &NO_TAGS).unwrap();
+        let package = compiled(r#"!"Swords to Plowshares" or !"Smothering Tithe"=2"#).package(&db).unwrap();
+        assert_eq!(
+            package.cards,
+            ["Smothering Tithe", "Swords to Plowshares"],
+            "the package is the cards picked, not a card with one of their names on a face"
+        );
+        let with_emeritus = deck(&[("Emeritus of Truce // Swords to Plowshares", 1), ("Smothering Tithe", 1)]);
+        let m = compiled(r#"!"Swords to Plowshares" or !"Smothering Tithe"=2"#).count(&with_emeritus, &db);
+        assert_eq!(m.count, 1, "Emeritus of Truce isn't Swords to Plowshares");
+        // A face name no card has as its own still finds its card, and only the one a decklist
+        // line would be read as.
+        let emeritus = compiled(r#"!"Emeritus of Truce"=1"#).package(&db).unwrap();
+        assert_eq!(emeritus.cards, ["Emeritus of Truce // Swords to Plowshares"]);
+        let fire = compiled(r#"!"Fire"=1"#).package(&db).unwrap();
+        assert_eq!(fire.cards.len(), 1, "a face two cards share names one of them, as in a decklist: {:?}", fire.cards);
+    }
+
+    #[test]
     fn a_list_of_names_counts_each_card_once_however_many_copies() {
         let db = db();
         let d = deck(&[("Mountain", 30), ("Arcane Signet", 1)]);
