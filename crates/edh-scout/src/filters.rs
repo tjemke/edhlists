@@ -654,6 +654,16 @@ impl CompiledFilter {
         (names.len() <= PACKAGE_MAX).then_some(Package { cards: names, min })
     }
 
+    /// The cards it names, if it asks for some of a list of exact card names (`!"Bribery"=1`,
+    /// `'!"Bribery" or !"Acquire"=2+'`): the browser's picks, from which it can be picked again.
+    pub fn named_cards(&self, cards: &CardDb) -> Option<Vec<String>> {
+        let names_only = matches!(&self.filter.counted, Counted::Query(q) if q.names_only());
+        if !names_only || self.filter.min.is_none_or(|m| m == 0) {
+            return None;
+        }
+        self.package(cards).map(|p| p.cards)
+    }
+
     /// What the deck table can say about this filter before fetching; `None` without a minimum.
     pub fn prior(&self, cards: &CardDb) -> Option<Prior> {
         let min = self.filter.min.filter(|m| *m > 0)?;
@@ -705,6 +715,13 @@ fn columns(r: &TableRow) -> [u32; 8] {
 fn edhrec_column(card: &Card) -> Option<usize> {
     let t = card.primary_type()?;
     COLUMNS.iter().position(|c| *c == t)
+}
+
+/// A `-T` for decks playing `min`+ of these cards, by their exact names: what picking cards in the
+/// browser searches for. Quotes in a name are left out: exact names ignore punctuation.
+pub fn names_filter(cards: &[String], min: u32) -> String {
+    let names: Vec<String> = cards.iter().map(|c| format!("!\"{}\"", c.replace('"', ""))).collect();
+    format!("{}={min}+", names.join(" or "))
 }
 
 /// The most cards a filter can match and still be searched as a package: a card page each.
@@ -864,6 +881,31 @@ fn ranged(min: Option<u32>, max: Option<u32>, name: &str) -> String {
     range_text(min, max).map_or_else(|| format!("any {name}"), |r| format!("{r} {name}"))
 }
 
+/// The card names in a list of them (`!"Sol Ring" or !"Arcane Signet"`), if that's all it is.
+fn listed_names(label: &str) -> Option<Vec<&str>> {
+    label.split(" or ").map(|n| n.strip_prefix("!\"")?.strip_suffix('"')).collect()
+}
+
+/// A list of card names with a range, in words: `Sol Ring`, `both Sol Ring and Arcane Signet`,
+/// `all of A; B; C`, `at least 2 of A; B; C`; `None` for another filter or range.
+fn names_phrase(label: &str, min: Option<u32>, max: Option<u32>) -> Option<String> {
+    let names = listed_names(label)?;
+    let n = names.len() as u32;
+    let min = min.filter(|m| *m > 0)?;
+    if max.is_some_and(|m| m != min && m < n) {
+        return None;
+    }
+    // Names can hold commas (Chimil, the Inner Sun): semicolons keep them apart.
+    let list = names.join("; ");
+    Some(match (min, n) {
+        (_, 1) => names[0].to_string(),
+        (2, 2) => format!("both {} and {}", names[0], names[1]),
+        (m, n) if m >= n => format!("all of {list}"),
+        (m, _) if max == Some(m) => format!("exactly {m} of {list}"),
+        (m, _) => format!("at least {m} of {list}"),
+    })
+}
+
 /// The filters as the title says them, EDHREC's counts first. A filter has a column, and so a short
 /// form, unless it's exact or quiet (see [`count_columns`]).
 fn title_parts(table: &[TypeFilter], cards: &[CompiledFilter]) -> Vec<TitlePart> {
@@ -883,7 +925,8 @@ fn title_parts(table: &[TypeFilter], cards: &[CompiledFilter]) -> Vec<TitlePart>
     let decklist =
         cards.iter().enumerate().filter(|(_, c)| !matches!(c.filter.counted, Counted::Table(_))).map(|(i, c)| {
             let f = &c.filter;
-            part(f.to_string(), f.min, f.max, Some(i), f.exact().is_some() || f.quiet)
+            let full = names_phrase(&f.label, f.min, f.max).unwrap_or_else(|| f.to_string());
+            part(full, f.min, f.max, Some(i), f.exact().is_some() || f.quiet)
         });
     tables.chain(decklist).collect()
 }
@@ -917,9 +960,13 @@ pub fn count_columns(filters: &[CompiledFilter]) -> Vec<CountColumn> {
 
 /// A column header / detail label for the `i`th card filter: a short name for EDHREC's counts
 /// (`walkers`) and for a few common words (`equip`), else the label itself if it is short, else the
-/// value of a single `key:value` term (shortened the same way), else `Q1`, `Q2`, ...
+/// value of a single `key:value` term (shortened the same way), `cards` for a list of card names
+/// (`!"Bribery" or !"Acquire"`, as the browser's picks make), else `Q1`, `Q2`, ...
 pub fn short_label(label: &str, i: usize) -> String {
     const MAX: usize = 9;
+    if listed_names(label).is_some() {
+        return "cards".into();
+    }
     if let Ok(field) = label.parse::<TypeField>() {
         return field.short_name().to_string();
     }
@@ -1241,6 +1288,35 @@ mod tests {
     }
 
     #[test]
+    fn picked_cards_make_a_filter_that_names_them_again() {
+        let db = db();
+        let named = |s: &str| {
+            let f = cards_filter(s).compile(&db, &NO_TAGS).unwrap();
+            f.named_cards(&db).map(|c| (c, f.filter.min))
+        };
+        let picked = vec!["Bonesplitter".to_string(), "Smothering Tithe".to_string()];
+        assert_eq!(named(&names_filter(&picked, 1)), Some((picked.clone(), Some(1))), "{}", names_filter(&picked, 1));
+        assert_eq!(named(&names_filter(&picked[..1], 1)), Some((picked[..1].to_vec(), Some(1))), "one card");
+        assert_eq!(named("equipment=2+"), None, "a type isn't a list of cards, however few it matches");
+        assert_eq!(named("!bonesplitter"), None, "only counted, not asked for");
+    }
+
+    #[test]
+    fn a_list_of_card_names_is_titled_in_words() {
+        let say = |label: &str, min, max| names_phrase(label, min, max);
+        let two = r#"!"Sol Ring" or !"Arcane Signet""#;
+        let three = r#"!"A" or !"B" or !"C""#;
+        assert_eq!(say(r#"!"Sol Ring""#, Some(1), None).as_deref(), Some("Sol Ring"));
+        assert_eq!(say(two, Some(2), None).as_deref(), Some("both Sol Ring and Arcane Signet"));
+        assert_eq!(say(two, Some(2), Some(2)).as_deref(), Some("both Sol Ring and Arcane Signet"));
+        assert_eq!(say(three, Some(3), None).as_deref(), Some("all of A; B; C"));
+        assert_eq!(say(three, Some(2), None).as_deref(), Some("at least 2 of A; B; C"));
+        assert_eq!(say(three, Some(2), Some(2)).as_deref(), Some("exactly 2 of A; B; C"));
+        assert_eq!(say(three, None, Some(1)), None, "a cap isn't said in words");
+        assert_eq!(say("t:equipment", Some(2), None), None, "not a list of names");
+    }
+
+    #[test]
     fn commanders_playing_a_required_card_share_the_search_with_the_themes() {
         let c = |slug: &str, n: u64| ListedCommander {
             name: slug.into(),
@@ -1406,6 +1482,9 @@ mod tests {
         assert_eq!(short_label(r#"o:"treasure""#, 0), "treasure");
         assert_eq!(short_label(r#"o:"create a treasure""#, 1), "Q2");
         assert_eq!(short_label("t:equipment mv<=2", 2), "Q3");
+        assert_eq!(short_label(r#"!"Sol Ring" or !"Arcane Signet""#, 0), "cards", "a list of card names");
+        assert_eq!(short_label(r#"!"Sol Ring""#, 0), "cards", "one card's name");
+        assert_eq!(short_label(r#"!"Sol Ring" or t:equipment"#, 4), "Q5", "a name and more");
         assert_eq!(short_label("planeswalkers", 3), "walkers");
         assert_eq!(short_label("enchantments", 3), "enchants");
         assert_eq!(short_label("creatures", 3), "creats");

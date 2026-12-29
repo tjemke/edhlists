@@ -3,6 +3,12 @@
 What changed in each version, newest first. How versions are numbered: see *Versioning* in
 `AGENTS.md`.
 
+## 0.4.4
+
+- A `-T` that lists card names (`'!"Sol Ring" or !"Arcane Signet"=2'`) is said in words in the
+  header and reports (`both Sol Ring and Arcane Signet`, `at least 2 of A; B; C`), and its count
+  column is called `cards` instead of `Q1`.
+
 ## 0.4.3
 
 - `--lands expensive` (`[search] lands = "expensive"`) prices `Power*` against the lands of

@@ -744,10 +744,15 @@ fn a_header_short_of_room_names_filters_by_their_columns_and_keeps_every_range()
     let deck: &[&str] = &["Sol Ring", "Mana Vault", "Bonesplitter", "Lizard Blades"];
     let mut b = Browser::open_counting(&w, &[required, optional], &[("a", deck)]);
     let column = b.count_columns();
-    assert_eq!(column, ["Q2"], "the required pair lets a single count through, so only the package gets a column");
+    assert_eq!(
+        column,
+        ["cards"],
+        "the required pair lets a single count through, so only the package gets a column, named for its cards"
+    );
     let wide = b.header(400);
     assert!(
-        wide.contains(r#"2 !"Sol Ring""#) && wide.contains(&optional.replace("=2+", "")),
+        wide.contains("both Sol Ring and Mana Vault")
+            && wide.contains("at least 2 of Bonesplitter; Lizard Blades; Grizzly Bears; Jace Beleren"),
         "with room, both filters in full: {wide:?}"
     );
     for width in 20..400 {
@@ -762,7 +767,7 @@ fn a_header_short_of_room_names_filters_by_their_columns_and_keeps_every_range()
         }
         if width >= 60 {
             assert!(
-                header.contains("2+ !") || header.contains("2+ Q2"),
+                header.contains("at least 2 of") || header.contains("2+ cards"),
                 "at {width} columns the package should keep its range, in full, cut short or by its column: {header:?}"
             );
         }
@@ -772,31 +777,31 @@ fn a_header_short_of_room_names_filters_by_their_columns_and_keeps_every_range()
                 "a wide header keeps its name, however long the title: {header:?}"
             );
             assert!(
-                header.contains(r#"2+ !"Bones"#),
-                "at {width} columns there's room to start saying what the package is, not just Q2: {header:?}"
+                header.contains("at least 2 of Bones"),
+                "at {width} columns there's room to start saying what the package is, not just its column: {header:?}"
             );
         }
-        let shortened = header.contains("Q2") || header.contains('…');
+        let shortened = header.contains("2+ cards") || header.contains('…');
         let gap = header.split(|c| c != ' ').map(str::len).max().unwrap_or(0);
         if shortened {
             assert!(gap <= 16, "at {width} columns the title is shortened, yet {gap} columns go unused: {header:?}");
         }
-        if header.contains("Q2")
-            || header.contains(r#"2+ !"Bonesplitter" or !"Lizard Blades" or !"Grizzly Bears" or !"J…"#)
-        {
+        if header.contains("2+ cards") || (header.contains("at least 2 of") && header.contains('…')) {
             assert!(
                 !header.contains("Sol Ring"),
                 "at {width} columns the filter every deck passes should go before the package is shortened: {header:?}"
             );
         }
-        if header.contains("Q2") {
+        if header.contains("2+ cards") {
             // Named by its column, in the column's colour.
             let buf = b.screen(width, 20);
-            let x = lines(&buf)[0].chars().collect::<Vec<_>>().windows(2).position(|c| c == ['Q', '2']).unwrap();
+            let chars: Vec<char> = lines(&buf)[0].chars().collect();
+            let x = chars.windows(5).position(|c| c.iter().collect::<String>() == "cards").unwrap();
             assert_eq!(
                 buf[(x as u16, 0)].fg,
                 crate::view::counted_color(1),
-                "at {width} columns Q2 in the header should be coloured like its column: {header:?}"
+                "at {width} columns the package's column name in the header should be coloured like its column: \
+                 {header:?}"
             );
         }
     }
