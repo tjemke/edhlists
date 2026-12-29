@@ -34,7 +34,9 @@ What changed in each version, newest first. How versions are numbered: see *Vers
   once it's ready (in plain output, on stderr as before).
 - A `-T` that lists card names (`'!"Sol Ring" or !"Arcane Signet"=2'`) is said in words in the
   header and reports (`both Sol Ring and Arcane Signet`, `at least 2 of A; B; C`), and its count
-  column is called `cards` instead of `Q1`.
+  column is called `cards` instead of `Q1`. It counts each card it names once: 30 Forests, the
+  copies of a card a deck may run any number of (Relentless Rats, Seven Dwarves, …) or a card
+  listed under both its names no longer count as several of the cards.
 - A status message in the browser shows on a line of its own above the key hints, which no longer
   give way to it, and clears after 8 seconds; a note (no Forge scripts yet) shows in yellow rather
   than an error's red. Searching across commanders, the Commander column gets more room than

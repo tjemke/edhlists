@@ -612,6 +612,10 @@ impl CompiledFilter {
             }
         }
         if let Some(listed) = &self.name_list {
+            // A list of names counts the cards it names a deck has, each once: three Forests
+            // aren't three of `Forest, Sol Ring, Arcane Signet`, nor are seven Seven Dwarves, or
+            // a card listed under both its names.
+            m.count = present.len() as u32;
             m.of = Some(listed.len() as u32);
             m.lacks = listed.iter().filter(|i| !present.contains(*i)).map(|&i| cards.cards[i].name.clone()).collect();
         }
@@ -1190,6 +1194,19 @@ mod tests {
         assert_eq!(count("(t:saga or t:equipment) -t:creature=1+").count, 2);
         let f = cards_filter("equipment=2-3");
         assert!(f.passes(2) && f.passes(3) && !f.passes(1) && !f.passes(4));
+    }
+
+    #[test]
+    fn a_list_of_names_counts_each_card_once_however_many_copies() {
+        let db = db();
+        let d = deck(&[("Mountain", 30), ("Arcane Signet", 1)]);
+        let all_three = cards_filter(r#"!"Mountain" or !"Arcane Signet" or !"Smothering Tithe"=3"#);
+        let m = all_three.compile(&db, &NO_TAGS).unwrap().count(&d, &db);
+        assert_eq!(m.count, 2, "30 Mountains are one of the three cards");
+        assert!(!m.passes, "a deck without Smothering Tithe doesn't play all three");
+        assert_eq!(m.lacks, ["Smothering Tithe"]);
+        let one = cards_filter(r#"!"Mountain"=30"#).compile(&db, &NO_TAGS).unwrap().count(&d, &db);
+        assert_eq!(one.count, 30, "a single name still counts its copies (Relentless Rats=10+)");
     }
 
     #[test]

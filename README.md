@@ -236,8 +236,9 @@ The new search's browser keeps the column, with how many of the cards its decks 
 from its decks in turn, to add a card, drop one or change the count; dropping them all searches
 without them. A scout started with such a `-T` shows its cards there too. Its count column is
 called `cards`, and the header says it in words (`at least 2 of Arcane Signet; Chimil, the Inner
-Sun; Chromatic Lantern`). A search that can't start (no decks at all) goes back to the one before,
-saying why.
+Sun; Chromatic Lantern`). It counts each card it names once, however many copies a deck runs: 30
+Forests, seven Seven Dwarves or a card listed under both its names are one of the cards. A search
+that can't start (no decks at all) goes back to the one before, saying why.
 
 A new search starts from what's on hand. The decks the browser had that it would find show at once,
 on the deck the cursor was on. Across commanders, a list of named cards like this (from the picks or
