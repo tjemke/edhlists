@@ -22,8 +22,16 @@ What changed in each version, newest first. How versions are numbered: see *Vers
   that plays enough of them, whoever its commander, within the search's price, salt, date and theme
   limits (not its brackets, which aren't stored). They show commander by commander as each one's
   data loads, and the header says `reading stored decks` meanwhile: ~1 s for 25,000 stored decks,
-  ~1 minute for 130,000 matches out of 200,000. Commanders whose data isn't cached wait their turn
-  between the search's own requests rather than holding it up.
+  ~1 minute for 130,000 matches out of 200,000. The look runs on a thread and a database
+  connection of its own from the moment the search starts, beside EDHREC's pages rather than
+  before them. Commanders whose data isn't cached wait their turn between the search's own
+  requests (any of them, not only deck fetches) rather than holding it up. The commanders it finds
+  compete for the search's `--commanders` slots with the rest, by EDHREC's estimate of how likely
+  their decks are to play the cards (from their own page, if no card page lists them), each taking
+  a less likely one's place as it's found.
+- A search across commanders opens the browser at once: EDHREC's theme lists and card pages load
+  in the background, the header saying which, and the search's first line shows in the status line
+  once it's ready (in plain output, on stderr as before).
 - A `-T` that lists card names (`'!"Sol Ring" or !"Arcane Signet"=2'`) is said in words in the
   header and reports (`both Sol Ring and Arcane Signet`, `at least 2 of A; B; C`), and its count
   column is called `cards` instead of `Q1`.

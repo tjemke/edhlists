@@ -11,7 +11,7 @@ use edh_data::cards::CardDb;
 use edh_data::combos::ComboDb;
 use edh_data::config::Paths;
 use edh_data::deck::{BracketRange, Deck, parse_decklist};
-use edh_data::edhrec::{self, ListedCommander};
+use edh_data::edhrec;
 use edh_data::forge::ForgeSource;
 use edh_data::http::{Http, OfflineMiss};
 use edh_data::precons::PreconDb;
@@ -27,8 +27,8 @@ use edh_scout::package::PackageSeed;
 use edh_scout::plan::FetchRule;
 use edh_scout::rank::{RankMode, Target, Weights, hoist, mix, parse_range, rank};
 use edh_scout::scout::{
-    self as scout, Feed, Fetcher, Pool, PoolStats, Prepared, ScoutOptions, SearchCandidates, SearchOptions,
-    StoredLookup, load_commander_sources, load_salt, prepare,
+    self as scout, Feed, Fetcher, Pool, PoolStats, Prepared, ScoutOptions, SearchOptions, SearchPrep, StoredLookup,
+    load_commander_sources, load_salt, prepare,
 };
 use edh_scout::select::{self, SelectOptions};
 use edh_scout::status::Status;
@@ -583,10 +583,9 @@ fn run_scout(
                 },
                 &lands,
                 &tagger,
-                // A package of named cards is looked up in the deck database first, every stored
-                // deck that plays enough of it, whoever its commander.
+                // A package of named cards is looked up in the deck database too, from the start:
+                // every stored deck that plays enough of it, whoever its commander.
                 picked.as_ref().map(|(_, p)| StoredLookup::new(p.cards.clone(), p.min, &cards)),
-                &status,
             ),
         };
         let mut session = match (started, previous.take()) {
@@ -868,130 +867,40 @@ fn start_search<'a>(
     lands: &Lands,
     tagger: &'a Tags,
     stored: Option<StoredLookup>,
-    status: &Status,
 ) -> Result<Session<'a>> {
     if select.types.is_empty() && !card_filters.iter().any(|f| f.filter.has_range()) {
         bail!("searching across commanders needs a -T with a range, like equipment=10+ (or name a commander)");
     }
-    let mut themes: Vec<String> = filters::themes(&select.types).into_iter().map(String::from).collect();
-    if card_filters.iter().any(|f| f.filter.wants_many()) {
-        // Card filters name themes by their words (equipment, sagas, legends, ramp): one request
-        // for EDHREC's theme list, cached for a week.
-        status.step("loading EDHREC's theme list");
-        match edhrec::themes(http) {
-            Ok(known) => {
-                for t in filters::card_themes(&card_filters, &known) {
-                    if !themes.contains(&t) {
-                        themes.push(t);
-                    }
-                }
-            }
-            Err(e) => status.note(&format!("  note: couldn't load EDHREC's theme list ({e:#})")),
-        }
-    }
-    let mut suggested: Vec<ListedCommander> = Vec::new();
-    for theme in &themes {
-        status.step(&format!("loading EDHREC's '{theme}' theme"));
-        match edhrec::theme_commanders(http, theme) {
-            Ok(list) => suggested.extend(list),
-            Err(e) => status.note(&format!("  note: couldn't load EDHREC's '{theme}' theme ({e:#})")),
-        }
-    }
+    // EDHREC's themes and the package cards' pages load on the search's own thread (see
+    // scout::SearchPrep), so the browser opens at once, on the decks the deck database has.
     let limit = how.scan;
-    let mut seen = std::collections::HashSet::new();
-    suggested.retain(|c| seen.insert(c.slug.clone()));
-    suggested.sort_by_key(|c| std::cmp::Reverse(c.num_decks));
-    let themed_slugs: std::collections::HashSet<String> = seen.clone();
-    // Then commanders whose own text mentions what the card filters count (free, from the card
-    // database): they fill the slots the themes leave, and stand in for the most-built fallback.
+    let themes: Vec<String> = filters::themes(&select.types).into_iter().map(String::from).collect();
+    let theme_words: Vec<CardFilter> =
+        card_filters.iter().filter(|f| f.filter.wants_many()).map(|f| f.filter.clone()).collect();
+    // Commanders whose own text mentions what the card filters count (free, from the card
+    // database). More than `limit`: the ones past it wait in reserve, in case the search widens.
     let mentions = filters::mention_texts(&card_filters);
-    // More than `limit`: the ones past it wait in reserve, in case the search needs to widen.
     let mentioning = filters::mentioning_commanders(&mentions, cards, 3 * limit);
-    suggested.extend(mentioning.into_iter().filter(|c| seen.insert(c.slug.clone())));
-    // Filters that ask for some of a handful of cards (`name:aetherspark=1`, a package of ten):
-    // EDHREC's page for each card lists the commanders that play it (a request each, cached for a
-    // week). The likeliest commanders' own pages, which say how often, are read by the search in
-    // the background (see edh_scout::package).
-    let mut seed = PackageSeed::new(card_filters.iter().filter_map(|f| f.package(cards)).collect());
-    let package_cards = seed.cards();
-    let mut paged_cards = Vec::new();
-    for name in &package_cards {
-        status.step(&format!("loading EDHREC's page for {name}"));
-        match edhrec::card_page(http, name) {
-            Ok(page) => {
-                seed.add_page(name, &page);
-                paged_cards.push(name.as_str());
-            }
-            Err(e) => status.note(&format!("  note: couldn't load EDHREC's page for {name} ({e:#})")),
-        }
-    }
-    let rule = if seed.is_empty() { how.rule } else { FetchRule::PerMatch };
-    let mut search = SearchCandidates { seed, suggested };
-    // In order: the first `limit` are scanned, the rest kept in reserve. Here by the card pages
-    // alone, as the search reads the commanders' own pages: those reorder the card pages'
-    // commanders, but how many of the first `limit` come from the card pages (those with a prior),
-    // and how many from the themes, stays the same.
-    let mut candidates = search.ordered(|_| None);
-    let first = &candidates[..limit.min(candidates.len())];
-    let from_cards = first.iter().filter(|c| c.prior.is_some()).count();
-    let from_themes = first.iter().filter(|c| c.prior.is_none() && themed_slugs.contains(&c.commander.slug)).count();
-    let from_text = first.len() - from_cards - from_themes;
-    let mentioned = mentions.iter().map(|t| format!("\"{t}\"")).collect::<Vec<_>>().join(" or ");
-    let parts: Vec<(usize, String)> = [
-        (from_cards, format!("that EDHREC lists as playing {}", playing_what(&paged_cards))),
-        (from_themes, format!("from EDHREC theme{} {}", if themes.len() > 1 { "s" } else { "" }, themes.join(", "))),
-        (from_text, format!("whose text mentions {mentioned}")),
-    ]
-    .into_iter()
-    .filter(|(n, _)| *n > 0)
-    .collect();
-    let source = match parts.as_slice() {
-        [] => {
-            status.step("loading EDHREC's most-built commanders");
-            let mut top = edhrec::top_commanders(http).context("EDHREC's top commanders")?;
-            top.retain(|c| seen.insert(c.slug.clone()));
-            top.sort_by_key(|c| std::cmp::Reverse(c.num_decks));
-            search.suggested = top;
-            candidates = search.ordered(|_| None);
-            "from EDHREC's most-built commanders".to_string()
-        }
-        [(_, only)] => only.clone(),
-        // "from EDHREC theme equipment, plus 1 whose text mentions "equipment","; the card page's
-        // part gets its count too, so it doesn't read as all of them: "— 24 that EDHREC lists ..."
-        [(n, first), rest @ ..] => {
-            let rest = rest.iter().map(|(n, what)| format!(", plus {n} {what}")).collect::<String>();
-            if from_cards > 0 { format!("— {n} {first}{rest},") } else { format!("{first}{rest},") }
-        }
-    };
+    let seed = PackageSeed::new(card_filters.iter().filter_map(|f| f.package(cards)).collect());
     let wanted = filters::describe(&select.types, &card_filters);
     let heading = filters::heading("decks with", " ", &select.types, &card_filters);
     let count_columns = filters::count_columns(&card_filters);
-    let scan = limit.min(candidates.len());
-    let reserve = candidates.len() - scan;
-    let reserve = if reserve > 0 && how.widen_every > 0 {
-        format!("; {reserve} more in reserve, if too few have matching decks")
-    } else {
-        String::new()
+    let prep = SearchPrep {
+        themes,
+        theme_words,
+        mentions,
+        mentioning,
+        seed,
+        wanted: format!("decks with {wanted}, {}", target.describe()),
     };
-    status.note(&format!(
-        "searching {scan} commanders {source} for decks with {wanted}, {}{reserve} ...",
-        target.describe()
-    ));
-    let stats = PoolStats { commanders_total: scan, ..Default::default() };
+    let stats = PoolStats { preparing: Some("getting the search ready".to_string()), ..Default::default() };
     let pool = Pool::new(cards, combos, tagger, salt, stats)
         .with_system(target.system)
         .with_filters(card_filters)
         .with_store(store.clone())
         .with_lands(lands.choice, lands.precons.as_ref())
         .with_favorites(store.db().favorites().context("reading the favorites")?);
-    let fetcher = Fetcher::spawn_search(
-        Arc::clone(http),
-        store.clone(),
-        search,
-        select,
-        SearchOptions { scan, rule, ..how },
-        stored,
-    );
+    let fetcher = Fetcher::spawn_search(Arc::clone(http), store.clone(), prep, select, how, stored);
     Ok(Session {
         heading,
         name: format!("search-{}", slugify(&wanted)),
@@ -1005,17 +914,6 @@ fn start_search<'a>(
         package: None,
         kept_filters: Vec::new(),
     })
-}
-
-/// The cards whose pages gave candidates, as the search's first line names them: all of a few,
-/// or how many.
-fn playing_what(cards: &[&str]) -> String {
-    match cards {
-        [] => String::new(),
-        [one] => one.to_string(),
-        [rest @ .., last] if cards.len() <= 3 => format!("{} or {last}", rest.join(", ")),
-        _ => format!("some of the {} cards", cards.len()),
-    }
 }
 
 /// The favorites, whatever their commander: stored decks only, no deck tables and no fetching.

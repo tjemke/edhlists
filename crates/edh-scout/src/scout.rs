@@ -32,8 +32,7 @@ use crate::analysis::{
     self, Analysis, Context, LAND_BASE_MAX_DECKS, LAND_BASE_MIN_DECKS, LandBase, LandChoice, LandSource, Score,
     analyze, synergy_source,
 };
-use crate::filters::merge_candidates;
-use crate::filters::{CompiledFilter, Matched};
+use crate::filters::{self, CardFilter, CompiledFilter, Matched, merge_candidates};
 use crate::package::{Candidate, PackageSeed};
 use crate::plan::{EXPAND_BY, FetchRule, Scanned, SearchPlan};
 use crate::rank::Ranked;
@@ -157,6 +156,8 @@ pub struct PoolStats {
     pub commanders_scanned: usize,
     /// Looking in the deck database for a package's decks: commanders done, of how many.
     pub stored_lookup: Option<(usize, usize)>,
+    /// Getting a search across commanders ready, until it is: what it's doing.
+    pub preparing: Option<String>,
     pub ceiling: Option<Ceiling>,
     /// Why fetching stopped before the budget was used up, if it did.
     pub stopped: Option<String>,
@@ -329,8 +330,18 @@ pub enum FetchEvent {
         done: usize,
         of: usize,
     },
-    /// Searching across commanders, too few had matching decks: this many more tables to scan.
+    /// Searching across commanders: this many more tables to scan (too few had matching decks,
+    /// or the deck database found more commanders).
     Expanded(usize),
+    /// Getting a search across commanders ready: what it's doing.
+    Step(String),
+    /// Something worth saying that isn't a deck failing (a theme that wouldn't load).
+    Note(String),
+    /// A search across commanders is ready: its first line, and how many tables it scans first.
+    Searching {
+        note: String,
+        commanders: usize,
+    },
     Failed {
         what: String,
         error: String,
@@ -408,20 +419,25 @@ impl Fetcher {
         })
     }
 
-    /// Search across the first `how.scan` of `candidates`, once the card pages' commanders are
-    /// ordered (see [`SearchCandidates`]): scan each one's deck table (stored
-    /// decks show up right away), then spend the fetch budget across the commanders with
-    /// matching decks, by how their decks do (see [`crate::plan`]). When too few have matching
-    /// decks, scan more of the rest, a few at a time.
+    /// Search across commanders: get the candidates ready ([`SearchPrep`]), then scan the first
+    /// `how.scan` one's deck tables (stored decks show up right away) and spend the fetch budget
+    /// across the commanders with matching decks, by how their decks do (see [`crate::plan`]).
+    /// When too few have matching decks, scan more of the rest, a few at a time.
+    ///
+    /// With a package of named cards (`stored`), the deck database is searched from the start, on
+    /// a thread of its own: its decks show up as soon as their commander's side data is in (at
+    /// once when that's cached, else one commander's between each two of the search's requests),
+    /// and its commanders compete for the scan with the others, by EDHREC's estimate (see
+    /// [`Queue`]).
     pub fn spawn_search(
         http: Arc<Http>,
         store: DeckStore,
-        candidates: SearchCandidates,
+        prep: SearchPrep,
         opts: SelectOptions,
         how: SearchOptions,
         stored: Option<StoredLookup>,
     ) -> Self {
-        Self::start(move |w| search(w, &http, &store, candidates, &opts, how, stored))
+        Self::start(move |w| search(w, &http, &store, prep, &opts, how, stored))
     }
 
     /// Pass on decks already in the deck store, grouped by commander (its slug first): each
@@ -479,8 +495,8 @@ enum Kind {
 }
 
 /// A search's look in the deck database for the decks that play enough of a package of named
-/// cards (see [`edh_store::DeckDb::with_cards`]), before any deck table loads: they show at once,
-/// commander by commander.
+/// cards (see [`edh_store::DeckDb::with_cards`]), on a thread of its own beside the search's
+/// requests (see [`Fetcher::spawn_search`]): they show commander by commander.
 pub struct StoredLookup {
     cards: Vec<String>,
     min: u32,
@@ -545,34 +561,50 @@ impl StoredLookup {
     }
 }
 
-/// A commander's stored decks, for the search to pass on once its side data is in.
-type Waiting = VecDeque<(String, Vec<Deck>)>;
+/// Where a worker's events go, and whether to stop: what a thread helping it needs.
+#[derive(Clone)]
+struct Sink {
+    tx: Sender<FetchEvent>,
+    stop: Arc<AtomicBool>,
+}
 
-/// Pass on the stored decks `lookup` finds that pass the search's limits, commander by commander,
-/// those with the most first, each commander's side data first. Commanders whose side data isn't
-/// cached (`cached` says) would hold up the rest a few seconds each: they're returned, to be
-/// passed on between the search's own requests. `send` passes one commander's decks on, false
-/// once the worker should stop; then so is the result `None`.
+impl Sink {
+    /// Send an event; false once the receiver is gone or we were asked to stop.
+    fn send(&self, e: FetchEvent) -> bool {
+        !self.stop.load(Ordering::Relaxed) && self.tx.send(e).is_ok()
+    }
+}
+
+/// One commander's stored decks, as the deck database's look found them.
+struct Found {
+    /// Named as its decks name it; `num_decks` is how many it found.
+    commander: ListedCommander,
+    decks: Vec<Deck>,
+    /// Its side data, when that was cached (so loading it took no request).
+    sources: Option<CommanderSources>,
+}
+
+/// Look in the deck database for the decks that play enough of a package (see [`StoredLookup`])
+/// and pass the search's limits, and hand them to `found` commander by commander, those with the
+/// most first, newest first within each. Progress and failures go straight to `sink`. False once
+/// the worker should stop.
 fn look_up_stored(
-    w: &Worker,
+    sink: &Sink,
     store: &DeckStore,
     lookup: &StoredLookup,
     opts: &SelectOptions,
-    cached: &dyn Fn(&str) -> bool,
-    send: &mut dyn FnMut(&str, Vec<Deck>) -> bool,
-) -> Option<Waiting> {
-    let mut waiting = Waiting::new();
-    let found = match store.db().with_cards(&lookup.cards, lookup.min) {
-        Ok(found) => found,
+    found: &mut dyn FnMut(String, Vec<Deck>) -> bool,
+) -> bool {
+    let ids = match store.db().with_cards(&lookup.cards, lookup.min) {
+        Ok(ids) => ids,
         Err(e) => {
-            let sent = w.send(FetchEvent::Failed { what: "the deck database's decks".into(), error: format!("{e:#}") });
-            return sent.then_some(waiting);
+            return sink.send(FetchEvent::Failed { what: "the deck database's decks".into(), error: format!("{e:#}") });
         }
     };
     // By commander, newest first within each; the commanders with the most decks first.
     let mut by_slug: Vec<(String, Vec<String>)> = Vec::new();
     let mut at: HashMap<String, usize> = HashMap::new();
-    for (id, slug) in found {
+    for (id, slug) in ids {
         let i = *at.entry(slug.clone()).or_insert_with(|| {
             by_slug.push((slug, Vec::new()));
             by_slug.len() - 1
@@ -582,15 +614,15 @@ fn look_up_stored(
     by_slug.sort_by_key(|(_, ids)| std::cmp::Reverse(ids.len()));
     let of = by_slug.len();
     for (done, (slug, ids)) in by_slug.into_iter().enumerate() {
-        if !w.send(FetchEvent::Looked { done, of }) {
-            return None;
+        if !sink.send(FetchEvent::Looked { done, of }) {
+            return false;
         }
         let refs: Vec<&str> = ids.iter().map(String::as_str).collect();
         let decks: Vec<Deck> = match store.get_many(&refs) {
             Ok(decks) => decks.into_iter().flatten().collect(),
             Err(e) => {
-                if !w.send(FetchEvent::Failed { what: format!("{slug}'s stored decks"), error: format!("{e:#}") }) {
-                    return None;
+                if !sink.send(FetchEvent::Failed { what: format!("{slug}'s stored decks"), error: format!("{e:#}") }) {
+                    return false;
                 }
                 continue;
             }
@@ -599,146 +631,535 @@ fn look_up_stored(
         let rows: Vec<TableRow> = decks.iter().map(|d| lookup.row(d)).collect();
         let passed: HashSet<&str> = select(&rows, opts, |_| true).cached.iter().map(|r| r.urlhash.as_str()).collect();
         let decks: Vec<Deck> = decks.into_iter().filter(|d| passed.contains(d.id.as_str())).collect();
-        if decks.is_empty() {
-            continue;
-        }
-        if !cached(&slug) {
-            waiting.push_back((slug, decks));
-        } else if !send(&slug, decks) {
-            return None;
+        if !decks.is_empty() && !found(slug, decks) {
+            return false;
         }
     }
-    w.send(FetchEvent::Looked { done: of, of }).then_some(waiting)
+    sink.send(FetchEvent::Looked { done: of, of })
 }
 
-#[allow(clippy::too_many_arguments)]
-fn search(
-    w: &Worker,
-    http: &Http,
-    store: &DeckStore,
-    candidates: SearchCandidates,
-    opts: &SelectOptions,
-    how: SearchOptions,
-    stored: Option<StoredLookup>,
-) {
-    let SearchOptions { scan, miss_after, widen_every, keep_going, lands, rule } = how;
-    let mut with_sources: HashSet<String> = HashSet::new();
-    let ensure_sources = |slug: &str, with_sources: &mut HashSet<String>| -> bool {
-        if with_sources.insert(slug.to_string()) {
-            let sources = load_commander_sources(http, slug, Some(store), lands);
-            return w.send(FetchEvent::Commander { slug: slug.to_string(), sources: Box::new(sources) });
+/// Run [`look_up_stored`] on a thread of its own, from the moment the search starts: the SQL
+/// scan and reading the decks needn't wait for any request. Each commander comes with its side
+/// data when that's cached (reading the cache takes no turn at the network).
+fn spawn_lookup(
+    sink: Sink,
+    http: Arc<Http>,
+    store: DeckStore,
+    lookup: StoredLookup,
+    opts: SelectOptions,
+    lands: LandChoice,
+) -> Receiver<Found> {
+    let (tx, rx) = mpsc::channel();
+    std::thread::spawn(move || {
+        look_up_stored(&sink, &store, &lookup, &opts, &mut |slug, decks| {
+            let sources = sources_cached(&http, &slug, &store, lands)
+                .then(|| load_commander_sources(&http, &slug, Some(&store), lands));
+            let name = decks.first().map(|d| d.commanders.join(" + ")).unwrap_or_else(|| slug.clone());
+            let commander = ListedCommander { name, slug, num_decks: decks.len() as u64, potential_decks: 0 };
+            tx.send(Found { commander, decks, sources }).is_ok()
+        });
+    });
+    rx
+}
+
+/// The candidates not scanned yet, in the order to scan them, as [`merge_candidates`] orders
+/// them: those both on the card pages and suggested (themes, rules text) first, then the card
+/// pages' (likeliest first) and the suggested ones in turn. A commander the deck database's look
+/// finds joins the card pages' at the estimate EDHREC's pages give it, as they got theirs: it
+/// takes the place of a less likely one, and has no say from its stored decks.
+#[derive(Default)]
+struct Queue {
+    /// Each with its prior, likeliest first.
+    playing: Vec<Candidate>,
+    /// In their own order.
+    suggested: VecDeque<ListedCommander>,
+    /// Whether the suggested list has the next turn (the card pages' go first).
+    suggested_next: bool,
+}
+
+impl Queue {
+    fn new(playing: Vec<Candidate>, suggested: impl IntoIterator<Item = ListedCommander>) -> Self {
+        Self { playing, suggested: suggested.into_iter().collect(), suggested_next: false }
+    }
+
+    fn len(&self) -> usize {
+        let both = self.playing.iter().filter(|c| self.suggests(&c.commander.slug)).count();
+        self.playing.len() + self.suggested.len() - both
+    }
+
+    fn suggests(&self, slug: &str) -> bool {
+        self.suggested.iter().any(|s| s.slug == slug)
+    }
+
+    fn contains(&self, slug: &str) -> bool {
+        self.suggests(slug) || self.playing.iter().any(|c| c.commander.slug == slug)
+    }
+
+    /// One more with a prior, in its place among the card pages' (unless it's there already).
+    fn insert(&mut self, c: Candidate) {
+        if self.playing.iter().any(|p| p.commander.slug == c.commander.slug) {
+            return;
+        }
+        let prior = c.prior.unwrap_or(0.0);
+        let at = self.playing.iter().position(|p| p.prior.unwrap_or(0.0) < prior).unwrap_or(self.playing.len());
+        self.playing.insert(at, c);
+    }
+
+    /// The next to scan.
+    fn pop(&mut self) -> Option<Candidate> {
+        if let Some(i) = self.playing.iter().position(|c| self.suggests(&c.commander.slug)) {
+            let c = self.playing.remove(i);
+            self.suggested.retain(|s| s.slug != c.commander.slug);
+            return Some(c);
+        }
+        let suggested = (self.suggested_next && !self.suggested.is_empty()) || self.playing.is_empty();
+        self.suggested_next = !suggested;
+        if suggested {
+            self.suggested.pop_front().map(|commander| Candidate { commander, prior: None })
+        } else {
+            Some(self.playing.remove(0))
+        }
+    }
+}
+
+/// Which planned commander each deck passed on belongs to, for the outcomes the browser sends
+/// back. A commander's stored decks are judged as its deck table lists them, matching or not: the
+/// decks the deck database's look sends, which all play the package, would make it look likelier
+/// than it is. An outcome heard before its commander is scanned waits for it.
+#[derive(Default)]
+struct Owners {
+    /// Deck id: the commander's index in the plan.
+    of: HashMap<String, usize>,
+    /// Outcomes of decks no planned commander owns (yet).
+    early: HashMap<String, bool>,
+}
+
+impl Owners {
+    /// The deck is commander `i`'s; an outcome it had already is judged.
+    fn own(&mut self, id: &str, i: usize, plan: &mut SearchPlan) {
+        if let Some(passed) = self.early.remove(id) {
+            plan.judge(i, passed);
+        }
+        self.of.insert(id.to_string(), i);
+    }
+
+    fn outcome(&mut self, id: String, passed: bool, plan: &mut SearchPlan) {
+        match self.of.get(&id) {
+            Some(&i) => plan.judge(i, passed),
+            None => {
+                self.early.insert(id, passed);
+            }
+        }
+    }
+}
+
+/// What a search across commanders gets ready on its own thread before it scans, from EDHREC (a
+/// request each, cached for a week), so the browser opens at once, on the stored decks.
+pub struct SearchPrep {
+    /// EDHREC themes the deck-table filters stand for (`artifacts`, `spellslinger`).
+    pub themes: Vec<String>,
+    /// The card filters that want many of something: EDHREC's theme list is loaded for themes
+    /// named after their words (none: it isn't loaded).
+    pub theme_words: Vec<CardFilter>,
+    /// What the card filters count, as rules text, and the single commanders whose own text
+    /// mentions it, most popular first (free, from the card database).
+    pub mentions: Vec<String>,
+    pub mentioning: Vec<ListedCommander>,
+    /// The packages of named cards; their cards' pages load on the search's thread.
+    pub seed: PackageSeed,
+    /// What the search is after, as its first line says it: "decks with …, bracket 2-3".
+    pub wanted: String,
+}
+
+/// The cards whose pages gave candidates, as the search's first line names them: all of a few,
+/// or how many.
+fn playing_what(cards: &[&str]) -> String {
+    match cards {
+        [] => String::new(),
+        [one] => one.to_string(),
+        [rest @ .., last] if cards.len() <= 3 => format!("{} or {last}", rest.join(", ")),
+        _ => format!("some of the {} cards", cards.len()),
+    }
+}
+
+/// A search across commanders on its worker thread: what it has passed on, the plan, the
+/// candidates still to scan, and what the deck database's look has found so far.
+struct Search<'s> {
+    w: &'s Worker,
+    http: &'s Http,
+    store: &'s DeckStore,
+    opts: &'s SelectOptions,
+    lands: LandChoice,
+    /// Commanders whose side data went out.
+    with_sources: HashSet<String>,
+    /// Decks passed on.
+    sent: HashSet<String>,
+    /// What the deck database's look finds, as it finds it; `None` without one, or once it's done.
+    found: Option<Receiver<Found>>,
+    /// Commanders it found whose side data takes requests, and their decks: one commander's go
+    /// out between each two of the search's own requests.
+    waiting: VecDeque<(String, Vec<Deck>)>,
+    /// Commanders it found, most matching decks first, to estimate and queue.
+    unranked: VecDeque<ListedCommander>,
+    /// Own pages left to read for those no card page lists (see [`crate::package::REFINE`]).
+    pages_left: usize,
+    /// What EDHREC's card pages say, for their estimates; and the candidates still to scan, once
+    /// the search is ready.
+    seed: PackageSeed,
+    queue: Option<Queue>,
+    /// Commanders whose deck table was scanned.
+    scanned: HashSet<String>,
+    owners: Owners,
+    plan: SearchPlan,
+    /// Per planned commander: its slug and the decks still to fetch.
+    queues: Vec<(String, VecDeque<TableRow>)>,
+}
+
+impl Search<'_> {
+    fn stopped(&self) -> bool {
+        self.w.stop.load(Ordering::Relaxed)
+    }
+
+    /// Send `slug`'s side data, once, loading it first (2 requests unless cached). False once the
+    /// worker should stop.
+    fn ensure_sources(&mut self, slug: &str) -> bool {
+        if self.with_sources.insert(slug.to_string()) {
+            let sources = load_commander_sources(self.http, slug, Some(self.store), self.lands);
+            return self.w.send(FetchEvent::Commander { slug: slug.to_string(), sources: Box::new(sources) });
         }
         true
-    };
-    // The decks already stored first, before a request is made for the search: those of the
-    // commanders whose side data is cached show at once, the others' between the search's
-    // requests (one commander's for each deck fetched), and all that are left once it's done.
-    let mut sent: HashSet<String> = HashSet::new();
-    let send_stored = |slug: &str, decks: Vec<Deck>, with_sources: &mut HashSet<String>, sent: &mut HashSet<String>| {
-        if !ensure_sources(slug, with_sources) {
+    }
+
+    /// Pass on stored decks, each once, their commander's side data first.
+    fn send_stored(&mut self, slug: &str, decks: Vec<Deck>) -> bool {
+        if !self.ensure_sources(slug) {
             return false;
         }
         for d in decks {
-            if !sent.insert(d.id.clone()) {
-                continue;
-            }
-            if !w.send(FetchEvent::StoredDeck(Box::new(d))) {
+            if self.sent.insert(d.id.clone()) && !self.w.send(FetchEvent::StoredDeck(Box::new(d))) {
                 return false;
             }
         }
         true
-    };
-    let mut waiting = Waiting::new();
-    if let Some(lookup) = &stored {
-        let cached = |slug: &str| sources_cached(http, slug, store, lands);
-        let mut send = |slug: &str, decks: Vec<Deck>| send_stored(slug, decks, &mut with_sources, &mut sent);
-        match look_up_stored(w, store, lookup, opts, &cached, &mut send) {
-            Some(rest) => waiting = rest,
-            None => return,
+    }
+
+    fn take_outcomes(&mut self) {
+        while let Ok((id, passed)) = self.w.outcomes.try_recv() {
+            self.owners.outcome(id, passed, &mut self.plan);
         }
     }
-    let candidates = candidates.ordered(|c| {
-        if w.stop.load(Ordering::Relaxed) {
-            return None;
-        }
-        edhrec::commander_page(http, &c.slug).ok()
-    });
-    let mut reserve: VecDeque<Candidate> = candidates.into();
-    let first: Vec<Candidate> = reserve.drain(..scan.min(reserve.len())).collect();
-    let mut plan = SearchPlan::new(miss_after, widen_every).with_rule(rule);
-    // Per planned commander: its slug and the decks still to fetch.
-    let mut queues: Vec<(String, VecDeque<TableRow>)> = Vec::new();
-    // Which commander each deck sent on belongs to, for the outcomes that come back.
-    let mut owner: HashMap<String, usize> = HashMap::new();
 
-    // Scan these commanders' deck tables: stored matches appear immediately, the rest queue up.
-    // False once the worker should stop.
-    let scan_tables = |batch: Vec<Candidate>,
-                       plan: &mut SearchPlan,
-                       queues: &mut Vec<(String, VecDeque<TableRow>)>,
-                       owner: &mut HashMap<String, usize>,
-                       with_sources: &mut HashSet<String>,
-                       sent: &mut HashSet<String>|
-     -> bool {
-        for Candidate { commander: c, prior } in batch {
-            if w.stop.load(Ordering::Relaxed) {
+    /// Take in what the deck database's look found since last time (all it will find, with
+    /// `wait`): decks whose commander's side data is in or cached go out now, the others wait,
+    /// and the commanders wait to be estimated.
+    fn take_found(&mut self, wait: bool) -> bool {
+        while let Some(rx) = &self.found {
+            // Err(true): the look is done.
+            let next = if wait {
+                rx.recv().map_err(|_| true)
+            } else {
+                rx.try_recv().map_err(|e| e == mpsc::TryRecvError::Disconnected)
+            };
+            let Found { commander, decks, sources } = match next {
+                Ok(f) => f,
+                Err(done) => {
+                    if done {
+                        self.found = None;
+                    }
+                    break;
+                }
+            };
+            let slug = commander.slug.clone();
+            if let Some(sources) = sources
+                && self.with_sources.insert(slug.clone())
+                && !self.w.send(FetchEvent::Commander { slug: slug.clone(), sources: Box::new(sources) })
+            {
                 return false;
             }
-            let table = match watched_deck_table(http, &c.slug) {
+            if self.with_sources.contains(&slug) {
+                if !self.send_stored(&slug, decks) {
+                    return false;
+                }
+            } else {
+                self.waiting.push_back((slug, decks));
+            }
+            self.unranked.push_back(commander);
+        }
+        true
+    }
+
+    /// Estimate the commanders the look found as the card pages' commanders were, and queue
+    /// them: one the card pages list is queued already, one they don't is estimated from its own
+    /// page. At most one request (the cached pages cost none). False once the worker should stop.
+    fn rank_found(&mut self) -> bool {
+        let Some(queue) = &mut self.queue else { return true };
+        while let Some(c) = self.unranked.pop_front() {
+            if self.scanned.contains(&c.slug) || queue.contains(&c.slug) || self.seed.lists(&c.slug) {
+                continue;
+            }
+            let url = edhrec::commander_page_url(&c.slug);
+            let cached = self.http.is_cached(&url);
+            let page = if cached || self.pages_left > 0 {
+                if !cached {
+                    self.pages_left -= 1;
+                    if !self.w.send(FetchEvent::Step(format!("reading {}'s page", c.name))) {
+                        return false;
+                    }
+                }
+                edhrec::commander_page(self.http, &c.slug).ok()
+            } else {
+                None
+            };
+            queue.insert(self.seed.candidate_for(&c, page.as_ref()));
+            if !cached {
+                break;
+            }
+        }
+        !self.stopped()
+    }
+
+    /// Between two of the search's own requests: take in how decks did and what the deck
+    /// database's look found, pass on the stored decks whose commander's side data has come in
+    /// since, and one more commander's, loading its side data (a request of its own); and queue
+    /// what the look found. False once the worker should stop.
+    fn between(&mut self) -> bool {
+        self.take_outcomes();
+        if !self.take_found(false) {
+            return false;
+        }
+        let (ready, rest): (VecDeque<_>, VecDeque<_>) =
+            std::mem::take(&mut self.waiting).into_iter().partition(|(slug, _)| self.with_sources.contains(slug));
+        self.waiting = rest;
+        for (slug, decks) in ready {
+            if !self.send_stored(&slug, decks) {
+                return false;
+            }
+        }
+        if let Some((slug, decks)) = self.waiting.pop_front()
+            && !self.send_stored(&slug, decks)
+        {
+            return false;
+        }
+        self.rank_found()
+    }
+
+    /// Load something from EDHREC for getting ready, saying so; a failure is noted and leaves
+    /// `None`.
+    fn load<T>(&mut self, what: &str, get: impl FnOnce(&Http) -> Result<T>) -> Option<Option<T>> {
+        if !self.between() || !self.w.send(FetchEvent::Step(format!("loading {what}"))) {
+            return None;
+        }
+        match get(self.http) {
+            Ok(v) => Some(Some(v)),
+            Err(e) => self.w.send(FetchEvent::Note(format!("couldn't load {what} ({e:#})"))).then_some(None),
+        }
+    }
+
+    /// Get the search ready (see [`SearchPrep`]): the candidates, what the search's first line
+    /// says they are, and whether a package's card pages gave any. `None` once the worker should
+    /// stop.
+    fn ready(&mut self, prep: SearchPrep, how: &SearchOptions) -> Option<(SearchCandidates, String, bool)> {
+        let SearchPrep { mut themes, theme_words, mentions, mentioning, mut seed, wanted: _ } = prep;
+        if !theme_words.is_empty()
+            && let Some(known) = self.load("EDHREC's theme list", edhrec::themes)?
+        {
+            for t in filters::card_themes(&theme_words, &known) {
+                if !themes.contains(&t) {
+                    themes.push(t);
+                }
+            }
+        }
+        let mut suggested: Vec<ListedCommander> = Vec::new();
+        for theme in &themes {
+            if let Some(list) =
+                self.load(&format!("EDHREC's '{theme}' theme"), |h| edhrec::theme_commanders(h, theme))?
+            {
+                suggested.extend(list);
+            }
+        }
+        let mut seen = HashSet::new();
+        suggested.retain(|c| seen.insert(c.slug.clone()));
+        suggested.sort_by_key(|c| std::cmp::Reverse(c.num_decks));
+        let themed: HashSet<String> = seen.clone();
+        // Then commanders whose own text mentions what the card filters count: they fill the
+        // slots the themes leave, and stand in for the most-built fallback.
+        suggested.extend(mentioning.into_iter().filter(|c| seen.insert(c.slug.clone())));
+        // EDHREC's page for each package card lists the commanders that play it.
+        let mut paged = Vec::new();
+        for name in seed.cards() {
+            if let Some(page) = self.load(&format!("EDHREC's page for {name}"), |h| edhrec::card_page(h, &name))? {
+                seed.add_page(&name, &page);
+                paged.push(name);
+            }
+        }
+        let seeded = !seed.is_empty();
+        let mut search = SearchCandidates { seed, suggested };
+        // How many of the first `scan` come from the card pages (those with a prior), and how many
+        // from the themes, by the card pages alone: reading the commanders' own pages reorders the
+        // card pages' commanders, but leaves those counts as they are.
+        let by_cards = search.ordered(|_| None);
+        let first = &by_cards[..how.scan.min(by_cards.len())];
+        let from_cards = first.iter().filter(|c| c.prior.is_some()).count();
+        let from_themes = first.iter().filter(|c| c.prior.is_none() && themed.contains(&c.commander.slug)).count();
+        let from_text = first.len() - from_cards - from_themes;
+        let paged: Vec<&str> = paged.iter().map(String::as_str).collect();
+        let mentioned = mentions.iter().map(|t| format!("\"{t}\"")).collect::<Vec<_>>().join(" or ");
+        let parts: Vec<(usize, String)> = [
+            (from_cards, format!("that EDHREC lists as playing {}", playing_what(&paged))),
+            (
+                from_themes,
+                format!("from EDHREC theme{} {}", if themes.len() > 1 { "s" } else { "" }, themes.join(", ")),
+            ),
+            (from_text, format!("whose text mentions {mentioned}")),
+        ]
+        .into_iter()
+        .filter(|(n, _)| *n > 0)
+        .collect();
+        let source = match parts.as_slice() {
+            [] => {
+                if let Some(mut top) = self.load("EDHREC's most-built commanders", edhrec::top_commanders)? {
+                    top.retain(|c| seen.insert(c.slug.clone()));
+                    top.sort_by_key(|c| std::cmp::Reverse(c.num_decks));
+                    search.suggested = top;
+                }
+                "from EDHREC's most-built commanders".to_string()
+            }
+            [(_, only)] => only.clone(),
+            // "from EDHREC theme equipment, plus 1 whose text mentions "equipment","; the card
+            // page's part gets its count too, so it doesn't read as all of them: "— 24 that ..."
+            [(n, first), rest @ ..] => {
+                let rest = rest.iter().map(|(n, what)| format!(", plus {n} {what}")).collect::<String>();
+                if from_cards > 0 { format!("— {n} {first}{rest},") } else { format!("{first}{rest},") }
+            }
+        };
+        Some((search, source, seeded))
+    }
+
+    /// Scan the next `n` commanders' deck tables, each the likeliest left when its turn comes:
+    /// their stored decks go out at once, the rest queue up. False once the worker should stop.
+    fn scan_next(&mut self, n: usize) -> bool {
+        for _ in 0..n {
+            if !self.between() {
+                return false;
+            }
+            let Some(Candidate { commander: c, prior }) = self.queue.as_mut().and_then(Queue::pop) else {
+                return true;
+            };
+            self.scanned.insert(c.slug.clone());
+            let table = match watched_deck_table(self.http, &c.slug) {
                 Ok(t) => t,
                 Err(e) if e.downcast_ref::<HostBlocked>().is_some() => {
-                    w.send(FetchEvent::Stopped(e.to_string()));
+                    self.w.send(FetchEvent::Stopped(e.to_string()));
                     return false;
                 }
                 Err(e) => {
-                    if !w.send(FetchEvent::Failed { what: c.name.clone(), error: format!("{e:#}") })
-                        || !w.send(FetchEvent::Table { slug: String::new(), listed: 0, eligible: 0 })
+                    if !self.w.send(FetchEvent::Failed { what: c.name.clone(), error: format!("{e:#}") })
+                        || !self.w.send(FetchEvent::Table { slug: String::new(), listed: 0, eligible: 0 })
                     {
                         return false;
                     }
                     continue;
                 }
             };
-            let sel = select(&table.table, opts, |h| store.contains(h));
-            if !w.send(FetchEvent::Table { slug: c.slug.clone(), listed: sel.total, eligible: sel.eligible }) {
+            let sel = select(&table.table, self.opts, |h| self.store.contains(h));
+            if !self.w.send(FetchEvent::Table { slug: c.slug.clone(), listed: sel.total, eligible: sel.eligible }) {
                 return false;
             }
-            let rows: VecDeque<TableRow> = if http.offline() {
+            let rows: VecDeque<TableRow> = if self.http.offline() {
                 VecDeque::new()
             } else {
                 sel.to_fetch.iter().chain(&sel.more).map(|r| (*r).clone()).collect()
             };
-            let i = plan.add(Scanned { eligible: sel.eligible, stored: sel.cached.len(), queued: rows.len(), prior });
-            queues.push((c.slug.clone(), rows));
-            if !sel.cached.is_empty() {
-                if !ensure_sources(&c.slug, with_sources) {
-                    return false;
-                }
-                let stored = match stored_decks(store, &sel.cached, &[]) {
-                    Ok(decks) => decks,
-                    Err(e) => {
-                        w.send(FetchEvent::Failed {
-                            what: format!("{}'s stored decks", c.name),
-                            error: format!("{e:#}"),
-                        });
-                        Vec::new()
-                    }
-                };
-                // Those the deck database's look sent already aren't sent again.
-                for d in stored {
-                    if !sent.insert(d.id.clone()) {
-                        continue;
-                    }
-                    owner.insert(d.id.clone(), i);
-                    if !w.send(FetchEvent::StoredDeck(Box::new(d))) {
+            let i =
+                self.plan.add(Scanned { eligible: sel.eligible, stored: sel.cached.len(), queued: rows.len(), prior });
+            self.queues.push((c.slug.clone(), rows));
+            if sel.cached.is_empty() {
+                continue;
+            }
+            let decks = match stored_decks(self.store, &sel.cached, &[]) {
+                Ok(decks) => decks,
+                Err(e) => {
+                    let what = format!("{}'s stored decks", c.name);
+                    if !self.w.send(FetchEvent::Failed { what, error: format!("{e:#}") }) {
                         return false;
                     }
+                    Vec::new()
                 }
+            };
+            for d in &decks {
+                self.owners.own(&d.id, i, &mut self.plan);
+            }
+            // Those the deck database's look sent already aren't sent again.
+            if !self.send_stored(&c.slug, decks) {
+                return false;
             }
         }
         true
+    }
+}
+
+/// A search across commanders (see [`Fetcher::spawn_search`]).
+fn search(
+    w: &Worker,
+    http: &Arc<Http>,
+    store: &DeckStore,
+    prep: SearchPrep,
+    opts: &SelectOptions,
+    how: SearchOptions,
+    stored: Option<StoredLookup>,
+) {
+    let SearchOptions { scan, miss_after, widen_every, keep_going, lands, rule } = how;
+    // The deck database first, on a thread of its own, while this one makes requests.
+    let found = stored.map(|lookup| {
+        let sink = Sink { tx: w.tx.clone(), stop: w.stop.clone() };
+        spawn_lookup(sink, Arc::clone(http), store.clone(), lookup, opts.clone(), lands)
+    });
+    let mut s = Search {
+        w,
+        http,
+        store,
+        opts,
+        lands,
+        with_sources: HashSet::new(),
+        sent: HashSet::new(),
+        found,
+        waiting: VecDeque::new(),
+        unranked: VecDeque::new(),
+        pages_left: crate::package::REFINE,
+        seed: PackageSeed::default(),
+        queue: None,
+        scanned: HashSet::new(),
+        owners: Owners::default(),
+        plan: SearchPlan::new(miss_after, widen_every),
+        queues: Vec::new(),
     };
-    if !scan_tables(first, &mut plan, &mut queues, &mut owner, &mut with_sources, &mut sent) {
+    let wanted = prep.wanted.clone();
+    let Some((candidates, source, seeded)) = s.ready(prep, &how) else { return };
+    s.plan = SearchPlan::new(miss_after, widen_every).with_rule(if seeded { FetchRule::PerMatch } else { rule });
+    // The card pages' likeliest commanders, by their own pages.
+    let SearchCandidates { seed, suggested } = candidates;
+    let mut stop = false;
+    let playing = seed.candidates(|c| {
+        if stop || !s.between() || !s.w.send(FetchEvent::Step(format!("reading {}'s page", c.name))) {
+            stop = true;
+            return None;
+        }
+        edhrec::commander_page(s.http, &c.slug).ok()
+    });
+    if stop {
+        return;
+    }
+    s.seed = seed;
+    s.queue = Some(Queue::new(playing, suggested));
+    let waiting = s.queue.as_ref().map_or(0, Queue::len);
+    let first = scan.min(waiting);
+    let in_reserve = if waiting > first && widen_every > 0 {
+        format!("; {} more in reserve, if too few have matching decks", waiting - first)
+    } else {
+        String::new()
+    };
+    let note = format!("searching {first} commanders {source} for {wanted}{in_reserve} ...");
+    if !w.send(FetchEvent::Searching { note, commanders: first }) || !s.scan_next(first) {
         return;
     }
 
@@ -749,48 +1170,46 @@ fn search(
         let all = fetched + plan.queued();
         if keep_going { all } else { all.min(opts.budget) }
     };
-    if !w.send(FetchEvent::Queued(queued(&plan, fetched))) {
+    if !w.send(FetchEvent::Queued(queued(&s.plan, fetched))) {
         return;
     }
     loop {
-        while let Ok((id, passed)) = w.outcomes.try_recv() {
-            if let Some(&i) = owner.get(&id) {
-                plan.judge(i, passed);
-            }
-        }
-        // A commander's stored decks waiting for its side data, for each deck fetched.
-        if let Some((slug, decks)) = waiting.pop_front()
-            && !send_stored(&slug, decks, &mut with_sources, &mut sent)
-        {
+        if !s.between() {
             return;
         }
         if !keep_going && fetched >= opts.budget {
             break;
         }
-        if !http.offline() && plan.should_expand(reserve.len()) {
-            let batch: Vec<Candidate> = reserve.drain(..EXPAND_BY.min(reserve.len())).collect();
-            plan.expanded();
-            if !w.send(FetchEvent::Expanded(batch.len()))
-                || !scan_tables(batch, &mut plan, &mut queues, &mut owner, &mut with_sources, &mut sent)
-                || !w.send(FetchEvent::Queued(queued(&plan, fetched)))
+        let left = s.queue.as_ref().map_or(0, Queue::len);
+        if !http.offline() && s.plan.should_expand(left) {
+            let batch = EXPAND_BY.min(left);
+            s.plan.expanded();
+            if !w.send(FetchEvent::Expanded(batch))
+                || !s.scan_next(batch)
+                || !w.send(FetchEvent::Queued(queued(&s.plan, fetched)))
             {
                 return;
             }
             continue;
         }
-        let Some(i) = plan.next() else { break };
-        let (slug, rows) = &mut queues[i];
+        let Some(i) = s.plan.next() else { break };
+        let (slug, rows) = &mut s.queues[i];
         let row = rows.pop_front().expect("the plan only picks commanders with decks queued");
-        plan.took(i);
-        owner.insert(row.urlhash.clone(), i);
+        let slug = slug.clone();
+        s.plan.took(i);
+        s.owners.own(&row.urlhash, i, &mut s.plan);
         fetched += 1;
-        if !ensure_sources(slug, &mut with_sources) || !w.fetch(http, store, &row, &[]) {
+        if !s.ensure_sources(&slug) || !w.fetch(http, store, &row, &[]) {
             return;
         }
     }
-    // Nothing more to fetch: the stored decks still waiting.
-    for (slug, decks) in waiting {
-        if !send_stored(&slug, decks, &mut with_sources, &mut sent) {
+    // Nothing more to fetch: whatever else the deck database's look finds, and the stored decks
+    // still waiting for their commander's side data.
+    if !s.take_found(true) {
+        return;
+    }
+    while let Some((slug, decks)) = s.waiting.pop_front() {
+        if !s.send_stored(&slug, decks) {
             return;
         }
     }
@@ -1373,6 +1792,16 @@ impl<'a> Pool<'a> {
                 self.stats.commanders_total += n;
                 None
             }
+            FetchEvent::Step(what) => {
+                self.stats.preparing = Some(what);
+                None
+            }
+            FetchEvent::Note(note) => Some(note),
+            FetchEvent::Searching { note, commanders } => {
+                self.stats.preparing = None;
+                self.stats.commanders_total += commanders;
+                Some(note)
+            }
             FetchEvent::Failed { what, error } => {
                 self.stats.failed += 1;
                 Some(format!("skipped {what}: {error}"))
@@ -1393,10 +1822,17 @@ impl<'a> Pool<'a> {
                 break;
             }
             if let Some(msg) = self.apply(event) {
-                pb.println(format!("  {msg}"));
+                // A hidden bar (stderr isn't a terminal) prints nothing, not even its lines.
+                if pb.is_hidden() {
+                    eprintln!("  {msg}");
+                } else {
+                    pb.println(format!("  {msg}"));
+                }
             }
             let st = &self.stats;
-            if st.scanning() {
+            if let Some(what) = &st.preparing {
+                pb.set_message(what.clone());
+            } else if st.scanning() {
                 pb.set_length(st.commanders_total as u64);
                 pb.set_position(st.commanders_scanned as u64);
                 pb.set_message("scanning commanders");
@@ -2082,7 +2518,7 @@ mod tests {
     }
 
     #[test]
-    fn a_search_for_named_cards_first_passes_on_the_stored_decks_that_play_them_within_its_limits() {
+    fn a_search_for_named_cards_passes_on_the_stored_decks_that_play_them_within_its_limits() {
         let land =
             |name: &str| Card { name: name.into(), type_line: "Basic Land — Forest".into(), ..Default::default() };
         let artifact = |name: &str| Card { name: name.into(), type_line: "Artifact".into(), ..Default::default() };
@@ -2144,22 +2580,32 @@ mod tests {
         };
         let lookup = StoredLookup::new(both.iter().map(|c| c.to_string()).collect(), 2, &db);
 
-        // A commander whose side data would take a request waits, so it doesn't hold up the rest.
         let (tx, _rx) = mpsc::channel();
-        let (_outcomes, outcomes_rx) = mpsc::channel();
-        let w = Worker { tx, stop: Arc::new(AtomicBool::new(false)), outcomes: outcomes_rx };
-        let mut now = Vec::new();
-        let waiting = look_up_stored(&w, &store, &lookup, &opts, &|slug| slug != "beta-two", &mut |slug, decks| {
-            now.push((slug.to_string(), decks.len()));
+        let sink = Sink { tx, stop: Arc::new(AtomicBool::new(false)) };
+        let mut found = Vec::new();
+        let went_on = look_up_stored(&sink, &store, &lookup, &opts, &mut |slug, decks| {
+            found.push((slug, decks.into_iter().map(|d| d.id).collect::<Vec<_>>()));
             true
-        })
-        .expect("the worker goes on");
-        assert_eq!(now, [("alpha-one".to_string(), 2)], "a commander with its data cached goes on at once");
-        let waiting: Vec<(String, usize)> = waiting.into_iter().map(|(slug, d)| (slug, d.len())).collect();
-        assert_eq!(waiting, [("beta-two".to_string(), 1)], "one whose data isn't cached should wait");
+        });
+        assert!(went_on, "nothing asked the look to stop");
+        assert_eq!(
+            found,
+            [("alpha-one".to_string(), vec!["a22".to_string(), "a1".into()]), ("beta-two".into(), vec!["b1".into()])],
+            "the commander with the most matching decks first, newest first; a deck over the price limit or \
+             with one of the two cards stays out"
+        );
 
+        // Offline, nothing cached: each commander's side data is loaded (to nothing) before its decks.
         let http = Arc::new(Http::new(dir.path().join("http"), true));
-        let fetcher = Fetcher::spawn_search(http, store, SearchCandidates::default(), opts, how, Some(lookup));
+        let prep = SearchPrep {
+            themes: vec![],
+            theme_words: vec![],
+            mentions: vec![],
+            mentioning: vec![],
+            seed: PackageSeed::default(),
+            wanted: "decks with both".into(),
+        };
+        let fetcher = Fetcher::spawn_search(http, store, prep, opts, how, Some(lookup));
         let mut seen = Vec::new();
         while let Some(e) = fetcher.next() {
             match e {
@@ -2172,9 +2618,76 @@ mod tests {
         assert_eq!(
             seen,
             ["data alpha-one", "a22", "a1", "data beta-two", "b1"],
-            "the commander with the most matching decks first, its data before its decks, newest first; \
-             a deck over the price limit or with one of the two cards stays out"
+            "the search should pass on every stored deck the look found, its commander's data first"
         );
+    }
+
+    fn candidate(slug: &str, prior: Option<f64>) -> Candidate {
+        let commander = ListedCommander { name: slug.into(), slug: slug.into(), num_decks: 0, potential_decks: 0 };
+        Candidate { commander, prior }
+    }
+
+    #[test]
+    fn the_queue_scans_in_the_order_the_candidates_are_merged() {
+        let playing = vec![candidate("p1", Some(0.5)), candidate("both", Some(0.4)), candidate("p2", Some(0.3))];
+        let listed =
+            |slug: &str| ListedCommander { name: slug.into(), slug: slug.into(), num_decks: 0, potential_decks: 0 };
+        let suggested = vec![listed("s1"), listed("both"), listed("s2"), listed("s3")];
+        let merged = merge_candidates(&playing, &suggested, usize::MAX);
+        let mut queue = Queue::new(playing, suggested);
+        assert_eq!(queue.len(), merged.len(), "a commander on both lists is one candidate");
+        let popped: Vec<Candidate> = std::iter::from_fn(|| queue.pop()).collect();
+        assert_eq!(popped, merged, "the queue should scan in the order merge_candidates gives");
+    }
+
+    #[test]
+    fn a_commander_from_the_deck_database_takes_its_place_by_its_estimate() {
+        let mut queue = Queue::new(vec![candidate("likely", Some(0.5)), candidate("unlikely", Some(0.01))], []);
+        queue.insert(candidate("stored", Some(0.2)));
+        queue.insert(candidate("likely", Some(0.9)));
+        let order: Vec<String> = std::iter::from_fn(|| queue.pop()).map(|c| c.commander.slug).collect();
+        assert_eq!(
+            order,
+            ["likely", "stored", "unlikely"],
+            "it should go between the likelier and the less likely, and one queued already keeps its place"
+        );
+    }
+
+    #[test]
+    fn a_commander_no_card_page_lists_is_estimated_from_its_own_page_or_goes_last() {
+        use crate::package::Package;
+        use edh_data::edhrec::CardStat;
+        let seed = PackageSeed::new(vec![Package { cards: vec!["A".into(), "B".into()], min: 2 }]);
+        let stored =
+            ListedCommander { name: "Stored".into(), slug: "stored".into(), num_decks: 40, potential_decks: 0 };
+        let page = CommanderPage {
+            cards: [("A", 0.8), ("B", 0.7)]
+                .map(|(n, inclusion)| (n.to_string(), CardStat { inclusion, ..Default::default() }))
+                .into(),
+            ..Default::default()
+        };
+        let with_page = seed.candidate_for(&stored, Some(&page)).prior.unwrap();
+        let without = seed.candidate_for(&stored, None).prior.unwrap();
+        assert!(with_page > 0.4, "its own page says most of its decks play both: {with_page}");
+        assert!(without < 0.01, "unchecked, it should go last, however many stored decks it has: {without}");
+    }
+
+    #[test]
+    fn a_stored_deck_is_judged_for_its_commander_once_its_table_lists_it() {
+        let mut plan = SearchPlan::new(1, 0);
+        let mut owners = Owners::default();
+        owners.outcome("listed".into(), false, &mut plan);
+        owners.outcome("found only".into(), true, &mut plan);
+        let i = plan.add(Scanned { eligible: 5, stored: 1, queued: 4, prior: Some(0.5) });
+        let before = plan.pass_rate(i);
+        owners.own("listed", i, &mut plan);
+        assert!(plan.pass_rate(i) < before, "the failure heard before the table was scanned should count");
+        let after = plan.pass_rate(i);
+        owners.outcome("listed".into(), true, &mut plan);
+        assert!(plan.pass_rate(i) > after, "later outcomes of its decks count for it too");
+        let judged = plan.pass_rate(i);
+        owners.outcome("other".into(), true, &mut plan);
+        assert_eq!(plan.pass_rate(i), judged, "a deck its table doesn't list says nothing about it");
     }
 
     #[test]
@@ -2236,5 +2749,19 @@ mod tests {
         assert!(!pool.stats.scanning());
         assert_eq!((pool.stats.listed, pool.stats.eligible, pool.stats.queued), (150, 15, 7));
         assert!(pool.stats.summary().starts_with("2 commanders, 150 on EDHREC, 15 eligible"));
+    }
+
+    #[test]
+    fn a_search_says_what_it_is_getting_ready_until_it_starts() {
+        let cards = CardDb::new(vec![]);
+        let combos = ComboDb::empty();
+        let mut pool = Pool::new(&cards, &combos, &NO_TAGS, HashMap::new(), PoolStats::default());
+        pool.apply(FeedEvent::Fetch(FetchEvent::Step("loading EDHREC's theme list".into())));
+        assert_eq!(pool.stats.preparing.as_deref(), Some("loading EDHREC's theme list"));
+        assert!(!pool.stats.scanning(), "nothing to scan until the search is ready");
+        let note = pool.apply(FeedEvent::Fetch(FetchEvent::Searching { note: "searching 4".into(), commanders: 4 }));
+        assert_eq!(note.as_deref(), Some("searching 4"), "the search's first line should be shown");
+        assert_eq!(pool.stats.preparing, None, "ready: nothing more to say about getting ready");
+        assert!(pool.stats.scanning() && pool.stats.commanders_total == 4, "its 4 tables are to scan");
     }
 }

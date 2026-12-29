@@ -27,7 +27,7 @@ use crate::config::PaneLayout;
 use crate::export::ExportFormat;
 use crate::filters::{self, CompiledFilter, Filter};
 use crate::rank::{RankMode, Target, Weights};
-use crate::scout::{CommanderSources, Entry, Feed, FeedEvent, Origin, Pool, PoolStats};
+use crate::scout::{CommanderSources, Entry, Feed, FeedEvent, FetchEvent, Origin, Pool, PoolStats};
 
 /// What the browsers in a test share: the card and combo databases, and a deck database that
 /// outlives any one browser (favorites are kept there).
@@ -349,6 +349,15 @@ impl<'a> Browser<'a> {
         let matches = self.counts.iter().map(|f| f.count(&deck, self.app.pool.cards())).collect();
         let event = FeedEvent::Scored { deck: Box::new(deck), scored: Some((score, matches)), from: Origin::Fetched };
         self.arrivals.as_ref().expect("a local list has nothing arriving").send(event).unwrap();
+        self.app.pump();
+        self
+    }
+
+    /// The search in the background says something (`Step`, `Searching`, …), and the browser takes
+    /// it in.
+    fn hear(&mut self, event: FetchEvent) -> &mut Self {
+        let arrivals = self.arrivals.as_ref().expect("a local list hears nothing from a search");
+        arrivals.send(FeedEvent::Fetch(event)).unwrap();
         self.app.pump();
         self
     }
@@ -1096,6 +1105,31 @@ fn power_star_is_left_blank_for_a_commander_without_an_average() {
     let star: HashMap<String, String> = b.ids().into_iter().zip(b.power_star()).collect();
     assert_eq!(star["a"], "6.0", "Alpha One has EDHREC's average deck to go by");
     assert_eq!(star["b"], "–", "Beta Two has neither stored decks nor an average deck");
+}
+
+#[test]
+fn a_search_getting_ready_shows_its_stored_decks_and_says_what_it_is_loading() {
+    let w = World::new();
+    let mut b = Browser::open_search(&w, &[]);
+    b.hear(FetchEvent::Step("loading EDHREC's page for Sol Ring".into()));
+    b.arrive("stored", 6.0);
+    let header = b.header(240);
+    assert!(
+        header.contains("loading EDHREC's page for Sol Ring"),
+        "while the search gets ready, the header should say what it's loading: {header:?}"
+    );
+    assert_eq!(b.ids(), ["stored"], "a stored deck should show while the search is still getting ready");
+    b.hear(FetchEvent::Searching { note: "searching 3 commanders ...".into(), commanders: 3 });
+    let header = b.header(240);
+    assert!(
+        header.contains("scanning commanders 0/3") && !header.contains("loading EDHREC"),
+        "once ready, the header should count the commanders to scan instead: {header:?}"
+    );
+    assert_eq!(b.status(), "searching 3 commanders ...", "the search's first line should show in the status line");
+    assert!(
+        !b.app.status.as_ref().is_some_and(|(_, trouble)| *trouble),
+        "the search's first line is news, not trouble"
+    );
 }
 
 /// The cards of [`picking_decks`]' first deck, as its decklist lists them: by type, the creature

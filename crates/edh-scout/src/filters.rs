@@ -1025,9 +1025,9 @@ pub fn themes(filters: &[TypeFilter]) -> Vec<&'static str> {
 
 /// The EDHREC themes (from `known`, EDHREC's theme list) named after what these card filters ask
 /// for many of: `equipment` -> equipment, `saga` -> sagas, `legendary` -> legends, `ramp` -> ramp.
-pub fn card_themes(filters: &[CompiledFilter], known: &[Theme]) -> Vec<String> {
+pub fn card_themes(filters: &[CardFilter], known: &[Theme]) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
-    for f in filters.iter().map(|c| &c.filter).filter(|f| f.wants_many()) {
+    for f in filters.iter().filter(|f| f.wants_many()) {
         for word in f.words() {
             let w = word.to_lowercase();
             let mut names = vec![w.clone(), format!("{w}s"), format!("{w}es")];
@@ -1501,7 +1501,8 @@ mod tests {
         let pick = |s: &[&str]| {
             let compiled: Vec<CompiledFilter> =
                 s.iter().map(|x| cards_filter(x).compile(&db, &NO_TAGS).unwrap()).collect();
-            card_themes(&compiled, &known)
+            let filters: Vec<CardFilter> = compiled.into_iter().map(|c| c.filter).collect();
+            card_themes(&filters, &known)
         };
         assert_eq!(pick(&["equipment=10+"]), vec!["equipment"]);
         assert_eq!(pick(&["saga=4+", "legendary=20+"]), vec!["sagas", "legends"]);

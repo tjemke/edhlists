@@ -132,6 +132,14 @@ The mana goldfish keeps its own list: `crates/edh-goldfish/TODO.md`.
 - [ ] **Look up a single commander's stored decks for a package too.** `StoredLookup` only runs
   across commanders; one commander's search shows the stored decks its EDHREC deck table still
   lists, not those it has dropped. `main.rs` (`start_single`), `scout.rs`. *Small.*
+- [ ] **Index the deck database by card, for the stored-deck lookup.** `DeckDb::with_cards`
+  (`edh-store/src/lib.rs`) runs `instr()` over every stored decklist: 1.4 s for three cards in the
+  207,000-deck `all.sqlite` (warm), three patterns per card, so a ten-card package takes a few
+  seconds. Measured when the lookup was built: an index of cards answered in 35-100 ms, but took
+  25 s to build and added 578 MB (+59%), and loading the matching decks costs as much as the scan
+  (0.77 s for 31,937), so the index alone halves the wait at best. Since the lookup runs on its own
+  thread and read connection beside the search, it holds nothing up; only how soon the stored
+  decks show. A `SCHEMA` bump (a migration that reads every deck once), so 0.MINOR. *Medium.*
 - [ ] **Keep EDHREC's table bracket with each stored deck**, so the stored-deck lookup can apply a
   search's bracket limits as the table does (it can't now; the ranking marks fits instead). A new
   column in `edh-store`'s `deck` table: a `SCHEMA` bump, so 0.MINOR. *Small-medium.*

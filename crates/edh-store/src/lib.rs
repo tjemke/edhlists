@@ -18,7 +18,7 @@
 
 use std::collections::{BTreeMap, HashSet};
 use std::io::{Read, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
@@ -345,10 +345,34 @@ impl DeckDb {
             "SELECT id, slug FROM deck WHERE {} >= {min} ORDER BY savedate IS NULL, savedate DESC, id",
             terms.join(" + ")
         );
-        let conn = lock(&self.conn);
+        // It reads every decklist (seconds, on a big database): on a connection of its own, so
+        // that the rest of the program can go on using the database meanwhile.
+        let own = self.reader()?;
+        let shared;
+        let conn = match &own {
+            Some(c) => c,
+            None => {
+                shared = lock(&self.conn);
+                &*shared
+            }
+        };
         let mut q = conn.prepare(&sql)?;
         let rows = q.query_map(rusqlite::params_from_iter(&patterns), |r| Ok((r.get(0)?, r.get(1)?)))?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// A read-only connection to the same file, for a long read that shouldn't hold up the
+    /// others (the database is in WAL mode, so readers don't wait for each other or a writer);
+    /// `None` for a database in memory.
+    fn reader(&self) -> Result<Option<Connection>> {
+        let path = match lock(&self.conn).path() {
+            Some(p) if !p.is_empty() => PathBuf::from(p),
+            _ => return Ok(None),
+        };
+        let conn = Connection::open_with_flags(&path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
+            .with_context(|| format!("opening {} to read", path.display()))?;
+        conn.busy_timeout(BUSY)?;
+        Ok(Some(conn))
     }
 
     /// One stored deck.

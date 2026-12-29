@@ -278,8 +278,10 @@ impl<'a> App<'a> {
                 changed = true;
                 finished |= matches!(event, FeedEvent::Fetch(FetchEvent::Done | FetchEvent::Stopped(_)));
                 arrived |= matches!(event, FeedEvent::Scored { .. });
+                // A search's first line is news, not trouble.
+                let trouble = !matches!(event, FeedEvent::Fetch(FetchEvent::Searching { .. }));
                 if let Some(msg) = self.pool.apply(event) {
-                    self.status = Some((msg, true));
+                    self.status = Some((msg, trouble));
                 }
             }
         }
@@ -619,6 +621,8 @@ impl<'a> App<'a> {
             let spin = SPINNER[self.spinner_frame() % SPINNER.len()];
             let progress = if let Some((done, of)) = st.stored_lookup {
                 format!(" {spin} reading stored decks: {done}/{of} commanders ")
+            } else if let Some(what) = &st.preparing {
+                format!(" {spin} {what} ")
             } else if st.scoring > 0 {
                 format!(" {spin} scoring {} more stored decks ", st.scoring)
             } else if st.scanning() {

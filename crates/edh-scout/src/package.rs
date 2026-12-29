@@ -136,6 +136,29 @@ impl PackageSeed {
         self.packages.iter().map(|p| at_least(&self.inclusions(l, p, own), p.min as usize)).product()
     }
 
+    /// Does a card page list this commander?
+    pub fn lists(&self, slug: &str) -> bool {
+        self.listed.iter().any(|l| l.commander.slug == slug)
+    }
+
+    /// A commander as a candidate, with the prior [`PackageSeed::candidates`] would give it: one
+    /// the card pages list by what they say and its own page, one they don't (found some other
+    /// way, such as the deck database) by its own page alone, the cards it leaves out counting as
+    /// on neither. Without its page, every card counts as on neither: it goes last.
+    pub fn candidate_for(&self, commander: &ListedCommander, own: Option<&CommanderPage>) -> Candidate {
+        let unlisted;
+        let l = match self.listed.iter().find(|l| l.commander.slug == commander.slug) {
+            Some(l) => l,
+            None => {
+                unlisted = Listed { commander: commander.clone(), inclusion: HashMap::new() };
+                &unlisted
+            }
+        };
+        let none = CommanderPage::default();
+        let est = self.estimate(l, Some(own.unwrap_or(&none)));
+        Candidate { commander: l.commander.clone(), prior: Some(est.max(FLOOR).powf(POWER)) }
+    }
+
     /// Every commander the card pages list, likeliest to pass first, each with its prior. The
     /// first [`REFINE`] by the card pages alone are estimated again from their own page, which
     /// `own` loads (`None` when it can't), unless every card's page already lists them.
