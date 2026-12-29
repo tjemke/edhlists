@@ -386,6 +386,11 @@ struct Session<'a> {
     count_columns: Vec<CountColumn>,
     /// Where the decks came from, when that's not EDHREC's deck tables (see `tui::Settings`).
     source: Option<String>,
+    /// For picking cards in the browser (see `tui::Settings`): the decks' commanders when they're
+    /// one commander's, the package searched for, and the other `-T` filters as typed.
+    commanders: Vec<String>,
+    package: Option<tui::Package>,
+    kept_filters: Vec<String>,
 }
 
 /// How a session is ranked and shown: what `scout` and `favorites` share.
@@ -421,7 +426,58 @@ fn since_from(arg: Option<&str>, search: &SearchConfig) -> Result<Option<String>
     }
 }
 
-fn run_scout(http: &Arc<Http>, paths: &Paths, config: &Config, args: ScoutArgs) -> Result<()> {
+/// Gives the terminal back if the browser kept it for a search that won't open (an error).
+struct Release;
+
+impl Drop for Release {
+    fn drop(&mut self) {
+        tui::release();
+    }
+}
+
+/// Where a search's steps show: on stderr, or on the browser's screen while it's kept for the
+/// search (see `tui::Interlude`).
+fn status_on<'a>(http: &'a Http, interlude: &'a Option<tui::Interlude>) -> Status<'a> {
+    match interlude {
+        Some(screen) => Status::drawn(Some(http), Box::new(move |step, notes| screen.show(step, notes))),
+        None => Status::new(Some(http)),
+    }
+}
+
+/// What searches need loaded, once a run: a search the browser starts goes on with them.
+struct Loaded {
+    cards: CardDb,
+    combos: ComboDb,
+    tagger: Tags,
+    /// Not opened by `check` for a list that isn't EDHREC's.
+    store: Option<DeckStore>,
+    salt: std::collections::HashMap<String, f64>,
+}
+
+/// What a search the browser asked for starts from: the decks the browser had (those that fit
+/// show at once, rather than when the search finds them again) and the one it was on.
+struct Handover {
+    carried: scout::Carried,
+    selected: Option<String>,
+}
+
+/// A search the browser closed for, and what it hands on.
+struct Next {
+    search: tui::NewSearch,
+    from: Handover,
+}
+
+/// `title`: what the search is for, in words, when the browser asked for it; `from`, what it
+/// starts from then.
+fn run_scout(
+    http: &Arc<Http>,
+    paths: &Paths,
+    config: &Config,
+    mut args: ScoutArgs,
+    mut title: Option<String>,
+    from: Option<(Loaded, Handover)>,
+) -> Result<()> {
+    let _release = Release;
     let search = &config.search;
     let target = target_from(&args.target, search)?;
     // Only the browser keeps fetching past the budget: plain output waits for the fetcher.
@@ -429,88 +485,176 @@ fn run_scout(http: &Arc<Http>, paths: &Paths, config: &Config, args: ScoutArgs) 
     let rank = args.rank.unwrap_or(search.rank);
     let weights = weights_from(args.weights.as_deref(), search)?;
     let since = since_from(args.since.as_deref(), search)?;
-    let parsed: Vec<Filter> = args.types.iter().map(|t| t.parse()).collect::<Result<_>>().context("-T")?;
-    let (types, card_filters) = filters::split(parsed);
-    let notice = filters::count_only_notice(&card_filters);
-    let status = Status::new(Some(http));
-    if let Some(n) = &notice {
-        status.note(&format!("note: {n}"));
-    }
-    let (cards, combos) = ensure_databases(http, paths, &status)?;
+    // Checked before the databases load, so a typo fails at once.
+    args.types.iter().map(|t| t.parse::<Filter>()).collect::<Result<Vec<_>>>().context("-T")?;
+    let interlude = tui::Interlude::new(title.clone().unwrap_or_default());
+    let status = status_on(http, &interlude);
+    let (loaded, mut handover) = match from {
+        Some((loaded, handover)) => (Some(loaded), Some(handover)),
+        None => (None, None),
+    };
+    // Loaded by the browser this search comes from, or now.
+    let (cards, combos, tagger, store, salt) = match loaded {
+        Some(Loaded { cards, combos, tagger, store, salt }) => (cards, combos, tagger, store, Some(salt)),
+        None => {
+            let (cards, combos) = ensure_databases(http, paths, &status)?;
+            (cards, combos, Tags::at(paths.scryfall_tags_raw()), None, None)
+        }
+    };
     let lands = lands_from(&args.lands, search, paths, &status);
-    let tagger = Tags::at(paths.scryfall_tags_raw());
-    let card_filters = compile_filters(card_filters, &cards, &tagger, &status)?;
     let tags = theme_tags(http, &args.tags, &status)?;
     http.set_min_gap("edhrec.com", std::time::Duration::from_secs_f64(args.deck_delay.max(2.0)));
-    let select = SelectOptions {
-        brackets: target.brackets,
-        system: target.system,
-        declared_only: args.declared_only || (search.declared_only && !args.no_declared_only),
-        max_price: args.max_price.or(search.max_price),
-        price_ceiling: args.output.price,
-        max_salt: args.max_salt.or(search.max_salt),
-        tags,
-        since,
-        types,
-        priors: card_filters.iter().filter_map(|f| f.prior(&cards)).collect(),
-        budget: args.fetch.unwrap_or(search.fetch),
+    let store = match store {
+        Some(store) => store,
+        None => open_store(paths, &status)?,
     };
-    let store = open_store(paths, &status)?;
-    status.step("loading EDHREC's salt scores");
-    let salt = load_salt(http);
-    let commander = (!args.commander.is_empty()).then(|| args.commander.join(" "));
-    let session = match &commander {
-        Some(name) => start_single(
-            http,
-            &store,
-            &cards,
-            &combos,
-            salt,
-            &args,
-            name,
-            &target,
-            rank,
-            &weights,
-            select,
-            card_filters,
-            keep_fetching,
-            &lands,
-            &tagger,
-            &status,
-        )?,
-        None => start_search(
-            http,
-            &store,
-            &cards,
-            &combos,
-            salt,
-            &target,
-            select,
-            card_filters,
-            SearchOptions {
-                scan: args.commanders.unwrap_or(search.commanders).max(1),
-                miss_after: args.miss_after.map_or(search.miss_after, |n| n as usize),
-                widen_every: args.widen_every.unwrap_or(search.widen_every),
-                keep_going: keep_fetching,
-                lands: lands.choice,
-                rule: FetchRule::Spread,
-            },
-            &lands,
-            &tagger,
-            &status,
-        )?,
+    let salt = match salt {
+        Some(salt) => salt,
+        None => {
+            status.step("loading EDHREC's salt scores");
+            load_salt(http)
+        }
     };
     drop(status);
-    let show = Show {
-        rank,
-        weights,
-        mix: !args.no_mix,
-        output: &args.output,
-        layout: config.tui.layout,
-        notice,
-        goldfish: goldfish(config, paths),
-    };
-    finish(http, session, &show, target)
+    // Each search in turn: the browser can close to start another, from cards picked in it (see
+    // `tui::NewSearch`). One that can't start goes back to the one before, saying why.
+    let mut previous: Option<(Vec<String>, Option<String>, Vec<String>)> = None;
+    let mut failed: Option<String> = None;
+    loop {
+        let interlude = tui::Interlude::new(title.take().unwrap_or_default());
+        let status = status_on(http, &interlude);
+        let parsed: Vec<Filter> = args.types.iter().map(|t| t.parse()).collect::<Result<_>>().context("-T")?;
+        let (types, card_filters) = filters::split(parsed);
+        let notice = failed.take().or_else(|| filters::count_only_notice(&card_filters));
+        if let Some(n) = &notice {
+            status.note(&format!("note: {n}"));
+        }
+        let picked = picked_package(&args.types, &cards, &tagger);
+        let card_filters = compile_filters(card_filters, &cards, &tagger, &status)?;
+        let select = SelectOptions {
+            brackets: target.brackets,
+            system: target.system,
+            declared_only: args.declared_only || (search.declared_only && !args.no_declared_only),
+            max_price: args.max_price.or(search.max_price),
+            price_ceiling: args.output.price,
+            max_salt: args.max_salt.or(search.max_salt),
+            tags: tags.clone(),
+            since: since.clone(),
+            types,
+            priors: card_filters.iter().filter_map(|f| f.prior(&cards)).collect(),
+            budget: args.fetch.unwrap_or(search.fetch),
+        };
+        let commander = (!args.commander.is_empty()).then(|| args.commander.join(" "));
+        let started = match &commander {
+            Some(name) => start_single(
+                http,
+                &store,
+                &cards,
+                &combos,
+                salt.clone(),
+                &args,
+                name,
+                &target,
+                rank,
+                &weights,
+                select,
+                card_filters,
+                keep_fetching,
+                &lands,
+                &tagger,
+                &status,
+            ),
+            None => start_search(
+                http,
+                &store,
+                &cards,
+                &combos,
+                salt.clone(),
+                &target,
+                select,
+                card_filters,
+                SearchOptions {
+                    scan: args.commanders.unwrap_or(search.commanders).max(1),
+                    miss_after: args.miss_after.map_or(search.miss_after, |n| n as usize),
+                    widen_every: args.widen_every.unwrap_or(search.widen_every),
+                    keep_going: keep_fetching,
+                    lands: lands.choice,
+                    rule: FetchRule::Spread,
+                },
+                &lands,
+                &tagger,
+                &status,
+            ),
+        };
+        let mut session = match (started, previous.take()) {
+            (Ok(session), _) => session,
+            (Err(e), None) => return Err(e),
+            (Err(e), Some((commander, partner, types))) => {
+                status.note(&format!("couldn't start that search: {e:#}; back to the one before"));
+                failed = Some(format!("couldn't start that search: {e:#}"));
+                (args.commander, args.partner, args.types) = (commander, partner, types);
+                args.slug = None;
+                continue;
+            }
+        };
+        // The decks the browser had that this search would find: on show at once, the cursor on
+        // the one it was on. Only decks from the deck database, which a search reads.
+        let mut select = None;
+        if let Some(Handover { carried, selected }) = handover.take() {
+            let slug = (!session.commanders.is_empty()).then(|| commander_slug(&session.commanders));
+            session.pool.take_in(carried, |d| {
+                store.contains(&d.id) && slug.as_ref().is_none_or(|s| commander_slug(&d.commanders) == *s)
+            });
+            select = selected;
+        }
+        drop(status);
+        session.package = picked.as_ref().map(|(_, p)| p.clone());
+        let at = picked.as_ref().map(|(i, _)| *i);
+        session.kept_filters =
+            args.types.iter().enumerate().filter(|(i, _)| Some(*i) != at).map(|(_, t)| t.clone()).collect();
+        let show = Show {
+            rank,
+            weights,
+            mix: !args.no_mix,
+            output: &args.output,
+            layout: config.tui.layout,
+            notice,
+            goldfish: goldfish(config, paths),
+        };
+        let Some(Next { search: next, from }) = finish(http, session, &show, target, select.as_deref())? else {
+            return Ok(());
+        };
+        handover = Some(from);
+        previous = Some((args.commander.clone(), args.partner.clone(), args.types.clone()));
+        title = Some(next.describe());
+        apply_new_search(&mut args, at, next);
+    }
+}
+
+/// The `-T` that asks for some of a list of named cards, if one does (the last, if several): the
+/// browser's picks, by its index in `types`.
+fn picked_package(types: &[String], cards: &CardDb, tagger: &Tags) -> Option<(usize, tui::Package)> {
+    types.iter().enumerate().rev().find_map(|(i, t)| {
+        let (_, card_filters) = filters::split(vec![t.parse().ok()?]);
+        let f = card_filters.into_iter().next()?.compile(cards, tagger).ok()?;
+        let named = f.named_cards(cards)?;
+        Some((i, tui::Package { cards: named, min: f.filter.min.unwrap_or(1) }))
+    })
+}
+
+/// Turn `args` into the search the browser asked for: its package in place of the one at `at`
+/// (if any), the other filters kept, and its commanders (none: across commanders).
+fn apply_new_search(args: &mut ScoutArgs, at: Option<usize>, next: tui::NewSearch) {
+    if let Some(i) = at {
+        args.types.remove(i);
+    }
+    if !next.cards.is_empty() {
+        args.types.push(filters::names_filter(&next.cards, next.min));
+    }
+    let mut commanders = next.commanders.into_iter();
+    args.commander = commanders.next().into_iter().collect();
+    args.partner = commanders.next();
+    args.slug = None;
 }
 
 /// The deck database. On the first run after upgrading, the deck pages kept in the state
@@ -689,7 +833,20 @@ fn start_single<'a>(
     }
     let fetcher = (!to_fetch.is_empty())
         .then(|| Fetcher::spawn(Arc::clone(http), store.clone(), to_fetch, opts.commanders.clone()));
-    Ok(Session { heading, name: slug, pool, fetcher, backlog, show_commander: false, count_columns, source: None })
+    let commanders = opts.commanders.clone();
+    Ok(Session {
+        heading,
+        name: slug,
+        pool,
+        fetcher,
+        backlog,
+        show_commander: false,
+        count_columns,
+        source: None,
+        commanders,
+        package: None,
+        kept_filters: Vec::new(),
+    })
 }
 
 /// No commander: find decks matching the `-T` filters across the commanders EDHREC lists for the
@@ -834,6 +991,9 @@ fn start_search<'a>(
         show_commander: true,
         count_columns,
         source: None,
+        commanders: Vec::new(),
+        package: None,
+        kept_filters: Vec::new(),
     })
 }
 
@@ -882,7 +1042,7 @@ fn run_favorites(http: &Arc<Http>, paths: &Paths, config: &Config, args: Favorit
     let salt = load_salt(http);
     let stats = PoolStats { commanders_total: groups.len(), ..Default::default() };
     let tagger = Tags::at(paths.scryfall_tags_raw());
-    let pool = Pool::new(&cards, &combos, &tagger, salt, stats)
+    let pool = Pool::new(&cards, &combos, &tagger, salt.clone(), stats)
         .with_system(target.system)
         .with_store(store.clone())
         .with_lands(lands.choice, lands.precons.as_ref())
@@ -897,6 +1057,9 @@ fn run_favorites(http: &Arc<Http>, paths: &Paths, config: &Config, args: Favorit
         show_commander: true,
         count_columns: Vec::new(),
         source: Some(format!("favorites across {commanders} commander{}", if commanders == 1 { "" } else { "s" })),
+        commanders: Vec::new(),
+        package: None,
+        kept_filters: Vec::new(),
     };
     drop(status);
     let show = Show {
@@ -908,19 +1071,89 @@ fn run_favorites(http: &Arc<Http>, paths: &Paths, config: &Config, args: Favorit
         notice: None,
         goldfish: goldfish(config, paths),
     };
-    finish(http, session, &show, target)
+    match finish(http, session, &show, target, None)? {
+        Some(mut next) => {
+            next.from.carried = carry_only(next.from.carried, next.from.selected.as_deref());
+            let loaded = Loaded { cards, combos, tagger, store: Some(store), salt };
+            scout_for(http, paths, config, next, (loaded, &args.target, &args.lands))
+        }
+        None => Ok(()),
+    }
 }
 
-/// Browse (or print) the session, then report what it cost.
-fn finish(http: &Arc<Http>, session: Session, show: &Show, target: Target) -> Result<()> {
-    let Session { heading, name, mut pool, fetcher, backlog, show_commander, count_columns, source } = session;
+/// Of the decks a browser of other decks (the favorites, `check`'s) hands a search, only the one
+/// it was on: the rest weren't chosen by the search's bracket, price, salt or date limits, as a
+/// search before's were.
+fn carry_only(mut carried: scout::Carried, selected: Option<&str>) -> scout::Carried {
+    carried.decks.retain(|d| Some(d.id.as_str()) == selected);
+    carried
+}
+
+/// The search a browser of other decks (the favorites, `check`'s) closed for: a scout with its
+/// target and land pricing, and the rest as configured.
+fn scout_for(
+    http: &Arc<Http>,
+    paths: &Paths,
+    config: &Config,
+    next: Next,
+    (loaded, target, lands): (Loaded, &TargetArgs, &LandArgs),
+) -> Result<()> {
+    #[derive(Parser)]
+    struct Scout {
+        #[command(flatten)]
+        args: ScoutArgs,
+    }
+    let mut argv: Vec<String> = vec!["scout".into()];
+    for (flag, value) in
+        [("--brackets", &target.brackets), ("--power", &target.power), ("--bracket-system", &target.bracket_system)]
+    {
+        if let Some(v) = value {
+            argv.extend([flag.to_string(), v.clone()]);
+        }
+    }
+    if let Some(name) = lands.lands.and_then(|l| clap::ValueEnum::to_possible_value(&l)) {
+        argv.extend(["--lands".to_string(), name.get_name().to_string()]);
+    }
+    // Something for the commander to be left out for; the search's own filters replace it.
+    argv.extend(["-T".to_string(), "creatures".to_string()]);
+    let mut args = Scout::try_parse_from(argv).context("starting the search")?.args;
+    args.types.clear();
+    let Next { search, from } = next;
+    let title = search.describe();
+    apply_new_search(&mut args, None, search);
+    run_scout(http, paths, config, args, Some(title), Some((loaded, from)))
+}
+
+/// Browse (or print) the session, then report what it cost. The browser can close for a new
+/// search, from cards picked in it: that's returned.
+/// `select`: the id of the deck to open on, if it's there.
+fn finish(
+    http: &Arc<Http>,
+    session: Session,
+    show: &Show,
+    target: Target,
+    select: Option<&str>,
+) -> Result<Option<Next>> {
+    let Session {
+        heading,
+        name,
+        mut pool,
+        fetcher,
+        backlog,
+        show_commander,
+        count_columns,
+        source,
+        commanders,
+        package,
+        kept_filters,
+    } = session;
     let title = heading.full();
     let output = show.output;
     let export_dir = output.export.clone().unwrap_or_else(|| PathBuf::from(format!("edh-scout-{name}")));
     let scorer = pool.scorer();
     // Decks are scored on a thread of their own (in this scope, so it can borrow the databases),
     // and the browser or the plain table only takes in finished results.
-    std::thread::scope(|scope| -> Result<()> {
+    std::thread::scope(|scope| -> Result<Option<Next>> {
         let feed = (fetcher.is_some() || !backlog.is_empty()).then(|| Feed::start(scope, scorer, backlog, fetcher));
         if interactive(output.plain) {
             let settings = tui::Settings {
@@ -939,22 +1172,35 @@ fn finish(http: &Arc<Http>, session: Session, show: &Show, target: Target) -> Re
                 source: source.clone(),
                 notice: show.notice.clone(),
                 goldfish: show.goldfish.clone(),
+                commanders,
+                package,
+                kept_filters,
             };
             let mut app = tui::App::new(settings, pool, feed, Some(http));
+            if let Some(id) = select {
+                app.select_deck(id);
+            }
             tui::run(&mut app)?;
+            // On to another search, on the same screen: nothing to say on stderr yet. It starts
+            // from the decks on hand.
+            if let Some(search) = app.take_request() {
+                let selected = app.selected_deck();
+                let carried = app.into_pool().carry();
+                return Ok(Some(Next { search, from: Handover { carried, selected } }));
+            }
             let stats = app.stats();
             if let Some(why) = &stats.stopped {
                 eprintln!("  stopped fetching early: {why}");
             }
             let summary = source.unwrap_or_else(|| stats.summary());
             eprintln!("  {summary}");
-            return Ok(());
+            return Ok(None);
         }
         if let Some(f) = feed {
             pool.drain(f);
         }
         let columns = plain::Columns { price: output.price, commander: show_commander, counts: count_columns };
-        print_plain(&pool, show, &title, &target, &columns, source.as_deref(), &export_dir)
+        print_plain(&pool, show, &title, &target, &columns, source.as_deref(), &export_dir).map(|()| None)
     })
 }
 
@@ -1085,7 +1331,7 @@ fn archidekt_deck(http: &Http, status: &Status, found: archidekt::Link) -> Resul
     archidekt::deck(http, &id).with_context(|| format!("Archidekt deck {id}"))
 }
 
-fn run_check(http: &Http, paths: &Paths, config: &Config, args: CheckArgs) -> Result<()> {
+fn run_check(http: &Arc<Http>, paths: &Paths, config: &Config, args: CheckArgs) -> Result<()> {
     let target = target_from(&args.target, &config.search)?;
     let goldfish = goldfish(config, paths);
     if goldfish.games > 0
@@ -1174,7 +1420,8 @@ fn run_check(http: &Http, paths: &Paths, config: &Config, args: CheckArgs) -> Re
     let title = format!("{} ({})", deck.id, deck.commanders.join(" + "));
     status.step("loading EDHREC's salt scores");
     let lands = lands_from(&args.lands, &config.search, paths, &status);
-    let mut pool = Pool::new(&cards, &combos, &tagger, load_salt(http), PoolStats::default())
+    let salt = load_salt(http);
+    let mut pool = Pool::new(&cards, &combos, &tagger, salt.clone(), PoolStats::default())
         .with_system(target.system)
         .with_lands(lands.choice, lands.precons.as_ref());
     if let Some(store) = &store {
@@ -1208,8 +1455,20 @@ fn run_check(http: &Http, paths: &Paths, config: &Config, args: CheckArgs) -> Re
             source: Some(if store.is_some() { "EDHREC deck" } else { "local decklist" }.into()),
             notice,
             goldfish,
+            commanders: canonical,
+            package: None,
+            kept_filters: Vec::new(),
         };
-        tui::run(&mut tui::App::new(settings, pool, None, None))?;
+        let mut app = tui::App::new(settings, pool, None, None);
+        tui::run(&mut app)?;
+        if let Some(search) = app.take_request() {
+            // The deck checked comes along if it's in the deck database (an EDHREC deck), selected.
+            let selected = app.selected_deck();
+            let carried = carry_only(app.into_pool().carry(), selected.as_deref());
+            let next = Next { search, from: Handover { carried, selected } };
+            let loaded = Loaded { cards, combos, tagger, store, salt };
+            return scout_for(http, paths, config, next, (loaded, &args.target, &args.lands));
+        }
     } else {
         let (deck, a) = (&pool.decks[0].deck, pool.details(0));
         let fits = target.fits(&pool.decks[0].score);
@@ -1244,7 +1503,7 @@ fn main() -> ExitCode {
         let paths = Paths::new(cli.cache_dir.clone(), cli.state_dir.clone())?;
         let http = Arc::new(Http::new(paths.http(), cli.offline));
         match cli.command {
-            Command::Scout(args) => run_scout(&http, &paths, &load_config(cli.config.clone())?, args),
+            Command::Scout(args) => run_scout(&http, &paths, &load_config(cli.config.clone())?, args, None, None),
             Command::Favorites(args) => run_favorites(&http, &paths, &load_config(cli.config.clone())?, args),
             Command::Check(args) => run_check(&http, &paths, &load_config(cli.config.clone())?, args),
             Command::Sync(args) => {

@@ -20,6 +20,19 @@ pub struct Status<'a> {
     /// Its notices (retries, back-offs) are held while the spinner runs and printed above it,
     /// since a stray line on stderr would break the spinner's redraw.
     http: Option<&'a Http>,
+    /// Instead of stderr: shown by this, with the step and the notes so far (the browser's screen
+    /// between one search and the next).
+    drawn: Option<Drawn<'a>>,
+}
+
+/// Shows the step under way and the notes so far: see [`Status::drawn`].
+pub type Show<'a> = Box<dyn Fn(&str, &[String]) + 'a>;
+
+/// Where [`Status::drawn`] shows what's going on.
+struct Drawn<'a> {
+    show: Show<'a>,
+    step: std::cell::RefCell<String>,
+    notes: std::cell::RefCell<Vec<String>>,
 }
 
 impl<'a> Status<'a> {
@@ -38,7 +51,24 @@ impl<'a> Status<'a> {
         } else {
             pb.set_draw_target(ProgressDrawTarget::hidden());
         }
-        Self { pb, visible, http: http.filter(|_| visible) }
+        Self { pb, visible, http: http.filter(|_| visible), drawn: None }
+    }
+
+    /// Steps and notes shown by `show` (the step, then the notes so far), not on stderr.
+    pub fn drawn(http: Option<&'a Http>, show: Show<'a>) -> Self {
+        let pb = ProgressBar::hidden();
+        if let Some(h) = http {
+            h.set_quiet(true);
+        }
+        let drawn = Drawn { show, step: Default::default(), notes: Default::default() };
+        Self { pb, visible: false, http, drawn: Some(drawn) }
+    }
+
+    fn redraw(&self, d: &Drawn) {
+        if let Some(h) = self.http {
+            d.notes.borrow_mut().extend(h.take_notices());
+        }
+        (d.show)(&d.step.borrow(), &d.notes.borrow());
     }
 
     /// Print held HTTP notices above the spinner.
@@ -58,12 +88,20 @@ impl<'a> Status<'a> {
 
 impl Progress for Status<'_> {
     fn step(&self, msg: &str) {
+        if let Some(d) = &self.drawn {
+            *d.step.borrow_mut() = msg.to_string();
+            return self.redraw(d);
+        }
         self.flush_notices();
         self.pb.set_message(msg.to_string());
         self.pb.reset_elapsed();
     }
 
     fn note(&self, msg: &str) {
+        if let Some(d) = &self.drawn {
+            d.notes.borrow_mut().push(msg.trim().to_string());
+            return self.redraw(d);
+        }
         self.flush_notices();
         if self.visible {
             self.pb.println(msg);
@@ -75,6 +113,12 @@ impl Progress for Status<'_> {
 
 impl Drop for Status<'_> {
     fn drop(&mut self) {
+        if self.drawn.is_some() {
+            if let Some(h) = self.http {
+                h.set_quiet(false);
+            }
+            return;
+        }
         self.flush_notices();
         self.pb.finish_and_clear();
         if let Some(h) = self.http {

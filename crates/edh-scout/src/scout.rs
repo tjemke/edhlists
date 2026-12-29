@@ -822,7 +822,17 @@ pub struct Pool<'a> {
     eligible: HashMap<String, usize>,
     /// The ids of the decks the user marked as favorites (all of them, not only the pool's).
     favorites: HashSet<String>,
+    /// The ids of the decks offered so far, kept or not: a deck comes once, however often it's
+    /// offered (one carried over from the search before, then found again by this one's fetcher).
+    offered: HashSet<String>,
     pub stats: PoolStats,
+}
+
+/// What one search hands the next (see [`Pool::carry`]): every deck it had, and the commanders'
+/// side data they're scored against, so the next search shows those of them that fit at once.
+pub struct Carried {
+    pub decks: Vec<Deck>,
+    commanders: Vec<(String, CommanderSources)>,
 }
 
 impl<'a> Pool<'a> {
@@ -848,7 +858,14 @@ impl<'a> Pool<'a> {
             precon_lands: HashMap::new(),
             system: System::LATEST,
         };
-        Self { scorer: Arc::new(scorer), decks: Vec::new(), eligible: HashMap::new(), favorites: HashSet::new(), stats }
+        Self {
+            scorer: Arc::new(scorer),
+            decks: Vec::new(),
+            eligible: HashMap::new(),
+            favorites: HashSet::new(),
+            offered: HashSet::new(),
+            stats,
+        }
     }
 
     fn scorer_mut(&mut self) -> &mut Scorer<'a> {
@@ -1035,7 +1052,42 @@ impl<'a> Pool<'a> {
         rest
     }
 
+    /// Every deck the pool has, and its commanders' side data, for the next search to start from.
+    /// The side data moves (the scorer can still be shared with a finished feed).
+    pub fn carry(self) -> Carried {
+        let commanders = {
+            let mut c = self.scorer.commanders.write().unwrap_or_else(|e| e.into_inner());
+            std::mem::take(&mut c.sources).into_iter().collect()
+        };
+        Carried { decks: self.decks.into_iter().map(|e| e.deck).collect(), commanders }
+    }
+
+    /// Start from the decks a search before had: those `keep` allows, scored against this pool's
+    /// filters (which drop those that don't pass). Their scores are kept in the deck database, so
+    /// this is quick. Returns how many were taken in.
+    pub fn take_in(&mut self, carried: Carried, keep: impl Fn(&Deck) -> bool) -> usize {
+        let Carried { decks, commanders } = carried;
+        let decks: Vec<Deck> = decks.into_iter().filter(|d| keep(d)).collect();
+        let wanted: HashSet<String> = decks.iter().map(|d| commander_slug(&d.commanders)).collect();
+        for (slug, sources) in commanders {
+            if wanted.contains(&slug) {
+                self.add_commander(&slug, sources);
+            }
+        }
+        let before = self.decks.len();
+        let unmatched = self.stats.unmatched;
+        self.add_many(decks);
+        // Not this search's misses: it never asked for them.
+        self.stats.unmatched = unmatched;
+        let n = self.decks.len() - before;
+        self.stats.cached += n;
+        n
+    }
+
     fn push(&mut self, deck: Deck, scored: Scored) {
+        if !deck.id.is_empty() && !self.offered.insert(deck.id.clone()) {
+            return;
+        }
         match scored {
             Some((score, matches)) => self.decks.push(Entry { deck, score, matches }),
             None => self.stats.unmatched += 1,
@@ -1332,6 +1384,43 @@ mod tests {
         pool.add(deck("Unknown Gamma")); // falls back to the first commander registered
         let syn: Vec<f64> = pool.decks.iter().map(|e| e.score.synergy.unwrap()).collect();
         assert_eq!(syn, vec![0.5, 0.1, 0.5]);
+    }
+
+    #[test]
+    fn the_next_search_starts_with_the_decks_before_that_fit_it_scored_as_they_were_and_each_once() {
+        let cards = CardDb::new(vec![creature("Alpha One"), creature("Beta Two"), creature("Signature Card")]);
+        let combos = ComboDb::empty();
+        let deck = |id: &str, cmdr: &str| Deck {
+            id: id.into(),
+            commanders: vec![cmdr.into()],
+            cards: [("Signature Card".to_string(), 1)].into(),
+            ..Default::default()
+        };
+        let mut before = Pool::new(&cards, &combos, &NO_TAGS, HashMap::new(), PoolStats::default());
+        let page = |syn: f64| CommanderSources {
+            page: Some(CommanderPage {
+                cards: HashMap::from([("Signature Card".to_string(), CardStat { synergy: syn, ..Default::default() })]),
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        before.add_commander("alpha-one", page(0.5));
+        before.add_commander("beta-two", page(0.1));
+        before.add_many(vec![deck("a", "Alpha One"), deck("b", "Beta Two")]);
+
+        // The next search is Beta Two's: Alpha One's deck stays behind.
+        let mut next = Pool::new(&cards, &combos, &NO_TAGS, HashMap::new(), PoolStats::default());
+        let taken = next.take_in(before.carry(), |d| d.commanders == ["Beta Two"]);
+        assert_eq!(taken, 1, "only the deck the next search would find should come along");
+        assert_eq!(next.stats.cached, 1, "a deck carried over counts as reused");
+        assert_eq!(
+            next.decks[0].score.synergy,
+            Some(0.1),
+            "a carried deck should be scored against its own commander's data, carried with it"
+        );
+        // The search finds it again: it doesn't show twice.
+        next.add(deck("b", "Beta Two"));
+        assert_eq!(next.decks.len(), 1, "a deck found again after being carried over should come once");
     }
 
     #[test]

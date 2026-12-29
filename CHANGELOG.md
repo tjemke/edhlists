@@ -5,9 +5,25 @@ What changed in each version, newest first. How versions are numbered: see *Vers
 
 ## 0.4.4
 
+- Search from cards picked in the browser: `c` opens a **Package** column on the left and a cursor
+  in the decklist. Arrows move (`←→` to the top of the section beside, and on to the next pane;
+  `PgUp`/`PgDn` between sections), `space` picks a card or drops it, and the column chooses whose decks to search: any commander,
+  or only the decks' (or the selected deck's) commander, a partner alone too. `⏎` asks how many of
+  the cards a deck must play (all of them, or at least some; `space` there switches the
+  commander) and starts the search on the same screen, keeping the other filters and options; the
+  cards become one more `-T`, searched as a package. The new search's browser keeps the column, to
+  pick again from its decks: add a card, drop one, change the count, or drop them all to search
+  without them. Each new search starts with the decks already loaded that it would find, on the
+  deck the cursor was on, and reuses the loaded databases; the rest arrive as it searches. Works in
+  `scout`, `favorites` and `check`; a search that can't start goes back to the one before, saying
+  why.
 - A `-T` that lists card names (`'!"Sol Ring" or !"Arcane Signet"=2'`) is said in words in the
   header and reports (`both Sol Ring and Arcane Signet`, `at least 2 of A; B; C`), and its count
   column is called `cards` instead of `Q1`.
+- A status message in the browser shows on a line of its own above the key hints, which no longer
+  give way to it, and clears after 8 seconds; a note (no Forge scripts yet) shows in yellow rather
+  than an error's red. Searching across commanders, the Commander column gets more room than
+  Themes.
 
 ## 0.4.3
 

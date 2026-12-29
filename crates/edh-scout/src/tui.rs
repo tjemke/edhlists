@@ -23,9 +23,13 @@ use crate::filters::{CountColumn, Heading, short_label};
 use crate::mana;
 use crate::rank::{RankMode, Ranked, Target, Weights, hoist, mix, rank};
 use crate::scout::{Entry, Feed, FeedEvent, FetchEvent, Pool};
+mod pick;
+use pick::{Focus, Picking, Picks};
+pub use pick::{NewSearch, Package};
+
 use crate::view::{
-    ACCENT, BAD, DIM, GOOD, ManaView, OK, counted_color, cut_to, deck_identity, detail_lines, grouped_list,
-    identity_line, power_color, score_color, width, wrap_lines,
+    ACCENT, BAD, DIM, GOOD, ManaView, OK, counted_color, cut_to, deck_identity, detail_lines, identity_line,
+    power_color, score_color, width, wrap_lines,
 };
 
 /// What the header leaves out when it runs short of room, in the order it does.
@@ -46,6 +50,14 @@ enum Said {
     Cut(usize),
     Short,
 }
+
+/// Columns the body needs to show the picks beside the list of decks and the details.
+const PICKS_ROOM: u16 = 100;
+/// The narrowest the column of picks gets.
+const PICKS_LEAST: u16 = 22;
+/// The narrowest the list of decks gets beside the column of picks before the column takes its
+/// room from the whole width instead.
+const PICKS_LIST_LEAST: u16 = 50;
 
 /// A filter cut short shows at least this many columns more than its column's name, which would
 /// otherwise say as much in less room.
@@ -87,6 +99,13 @@ pub struct Settings {
     pub notice: Option<String>,
     /// The mana goldfish, for the selected deck; 0 games leaves it out.
     pub goldfish: mana::Goldfish,
+    /// The decks' commanders, when they're one commander's (or pair's): a search from picked cards
+    /// keeps them unless unticked.
+    pub commanders: Vec<String>,
+    /// The search by package these decks come from, if they do: its cards fill the picks.
+    pub package: Option<Package>,
+    /// The other filters a search from picked cards keeps, as typed (`equipment=10+`).
+    pub kept_filters: Vec<String>,
 }
 
 pub struct App<'a> {
@@ -114,9 +133,25 @@ pub struct App<'a> {
     status: Option<(String, bool)>,
     /// When the browser opened; the spinner's frame follows the clock, not the loop.
     opened: Instant,
+    /// Cards picked for a new search (`c`), shown in a column on the left.
+    picks: Picks,
+    /// Picking, while it's under way.
+    picking: Option<Picking>,
+    /// The search to start once the browser closes.
+    request: Option<NewSearch>,
+    /// The decklist as last drawn: how many columns, and lines in each.
+    list_grid: (usize, usize),
+    /// The list of decks was left out last frame, for want of room (while picking).
+    list_hidden: bool,
+    /// The card the decklist's cursor was on when picking last stopped.
+    last_card: Option<String>,
+    /// The status message on show, and since when, to clear it after [`STATUS_FOR`].
+    status_seen: Option<(String, Instant)>,
 }
 
 const SPINNER: [&str; 8] = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧"];
+/// How long a status message shows before the key hints come back.
+const STATUS_FOR: Duration = Duration::from_secs(8);
 /// How often the event loop wakes up when nothing happens, to pick up arriving decks.
 const TICK: Duration = Duration::from_millis(120);
 
@@ -124,6 +159,8 @@ impl<'a> App<'a> {
     pub fn new(settings: Settings, pool: Pool<'a>, feed: Option<Feed>, http: Option<&'a Http>) -> Self {
         let status = settings.notice.clone().map(|n| (n, true));
         let mana = mana::Background::start(settings.goldfish.clone());
+        let picks =
+            Picks { cards: settings.package.as_ref().map_or_else(Vec::new, |p| p.cards.clone()), commander: None };
         let mut app = Self {
             settings,
             pool,
@@ -141,6 +178,13 @@ impl<'a> App<'a> {
             scroll: 0,
             status,
             opened: Instant::now(),
+            picks,
+            picking: None,
+            request: None,
+            list_grid: (1, usize::MAX),
+            list_hidden: false,
+            last_card: None,
+            status_seen: None,
         };
         app.rerank(false);
         app
@@ -175,6 +219,47 @@ impl<'a> App<'a> {
 
     fn mixing(&self) -> bool {
         self.settings.show_commander && self.settings.mix
+    }
+
+    /// Clear a status message once it has shown long enough, so the key hints come back.
+    /// Returns whether it did.
+    fn expire_status(&mut self) -> bool {
+        let now = self.status.as_ref().map(|(m, _)| m.clone());
+        match (now, &self.status_seen) {
+            (Some(m), Some((seen, at))) if m == *seen => {
+                if at.elapsed() >= STATUS_FOR {
+                    self.status = None;
+                    self.status_seen = None;
+                    return true;
+                }
+            }
+            (Some(m), _) => self.status_seen = Some((m, Instant::now())),
+            (None, _) => self.status_seen = None,
+        }
+        false
+    }
+
+    /// The search to start now that the browser closed, if it closed for one (see [`pick`]).
+    pub fn take_request(&mut self) -> Option<NewSearch> {
+        self.request.take()
+    }
+
+    /// The id of the deck the cursor is on.
+    pub fn selected_deck(&self) -> Option<String> {
+        self.selected().map(|(_, r)| self.pool.decks[r.index].deck.id.clone())
+    }
+
+    /// Put the cursor on the deck with this id, if it's on show; it stays on it as decks arrive.
+    pub fn select_deck(&mut self, id: &str) {
+        let at = self.pool.decks.iter().position(|e| e.deck.id == id);
+        if at.is_some() {
+            self.reselect(at, 0);
+        }
+    }
+
+    /// The decks, for the next search to start from (see [`Pool::carry`]).
+    pub fn into_pool(self) -> Pool<'a> {
+        self.pool
     }
 
     /// Counts for the end-of-run summary.
@@ -301,8 +386,12 @@ impl<'a> App<'a> {
     fn handle(&mut self, key: KeyEvent) -> bool {
         let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
         self.status = None;
+        if self.picking.is_some() {
+            return self.handle_pick(key);
+        }
         match key.code {
             KeyCode::Char('q') => return false,
+            KeyCode::Char('c') if !ctrl => self.start_picking(),
             KeyCode::Char('c') if ctrl => return false,
             KeyCode::Esc if self.pane == Pane::Decklist => self.pane = Pane::Details,
             KeyCode::Esc => return false,
@@ -425,19 +514,52 @@ impl<'a> App<'a> {
     fn draw(&mut self, frame: &mut Frame) {
         self.refresh_details();
         let [header, body, footer] =
-            Layout::vertical([Constraint::Length(1), Constraint::Fill(1), Constraint::Length(1)]).areas(frame.area());
+            // A status message gets a line of its own above the key hints, which always show.
+            Layout::vertical([
+                Constraint::Length(1),
+                Constraint::Fill(1),
+                Constraint::Length(if self.status.is_some() { 2 } else { 1 }),
+            ])
+            .areas(frame.area());
         self.draw_header(frame, header);
         let size = frame.area();
-        let [left, right] = if self.settings.layout.side_by_side(size.width, size.height) {
-            Layout::horizontal([Constraint::Percentage(47), Constraint::Fill(1)]).areas(body)
-        } else {
-            Layout::vertical([Constraint::Percentage(40), Constraint::Fill(1)]).areas(body)
+        // The picks get a column on the far left, taken from the list of decks so the details and
+        // the decklist keep their width (and the decklist its columns) whether it shows or not.
+        // Short of room, from the whole width; shorter still, picking leaves out the list of decks,
+        // and browsing the column.
+        self.list_hidden = false;
+        let side_by_side = self.settings.layout.side_by_side(size.width, size.height);
+        let split = |area: Rect| -> [Rect; 2] {
+            if side_by_side {
+                Layout::horizontal([Constraint::Percentage(47), Constraint::Fill(1)]).areas(area)
+            } else {
+                Layout::vertical([Constraint::Percentage(40), Constraint::Fill(1)]).areas(area)
+            }
         };
-        self.draw_table(frame, left);
+        let [mut left, mut right] = split(body);
+        if self.shows_picks() {
+            let roomy = body.width >= PICKS_ROOM;
+            let w = (body.width / 6).clamp(PICKS_LEAST, 34);
+            if roomy && side_by_side && left.width >= w + PICKS_LIST_LEAST {
+                let [picks, list] = Layout::horizontal([Constraint::Length(w), Constraint::Fill(1)]).areas(left);
+                self.draw_picks(frame, picks);
+                left = list;
+            } else if roomy || (self.picking.is_some() && body.width >= 2 * PICKS_LEAST) {
+                let w = if roomy { w } else { (body.width / 3).max(PICKS_LEAST) };
+                let [picks, rest] = Layout::horizontal([Constraint::Length(w), Constraint::Fill(1)]).areas(body);
+                self.draw_picks(frame, picks);
+                self.list_hidden = !roomy;
+                [left, right] = if self.list_hidden { [Rect::default(), rest] } else { split(rest) };
+            }
+        }
+        if !self.list_hidden {
+            self.draw_table(frame, left);
+        }
         match self.pane {
             Pane::Details => self.draw_details(frame, right),
             Pane::Decklist => self.draw_decklist(frame, right),
         }
+        self.draw_asking(frame, body);
         self.draw_footer(frame, footer);
     }
 
@@ -725,7 +847,8 @@ impl<'a> App<'a> {
         }
         if show_commander {
             widths.push(Constraint::Length(5));
-            widths.push(Constraint::Fill(1));
+            // Whose deck it is matters more than its themes, which get the rest.
+            widths.push(Constraint::Fill(3));
         }
         widths.extend(counts.iter().map(|c| Constraint::Length(c.label.chars().count().max(3) as u16)));
         widths.push(Constraint::Fill(1));
@@ -735,10 +858,18 @@ impl<'a> App<'a> {
             (false, true) => " Favorites ",
             (true, true) => " Favorites in target ",
         };
+        // While picking from the cards, the selected deck keeps its arrow but not its highlight:
+        // one pane at a time has the reversed cursor, the one the keys act on.
+        let focus = self.picking.as_ref().map(|p| p.focus);
+        let (highlight, border) = match focus {
+            None => (Style::new().add_modifier(Modifier::REVERSED), Style::new()),
+            Some(Focus::Decks) => (Style::new().add_modifier(Modifier::REVERSED), Style::new().fg(ACCENT)),
+            Some(_) => (Style::new().add_modifier(Modifier::BOLD), Style::new()),
+        };
         let table = Table::new(rows, widths)
             .header(header)
-            .block(Block::bordered().title(title.bold()))
-            .row_highlight_style(Style::new().add_modifier(Modifier::REVERSED))
+            .block(Block::bordered().border_style(border).title(title.bold()))
+            .row_highlight_style(highlight)
             .highlight_symbol("▶ ");
         let mut window = TableState::default().with_selected(selected.map(|s| s - offset));
         frame.render_stateful_widget(table, area, &mut window);
@@ -757,6 +888,12 @@ impl<'a> App<'a> {
                 "None of the favorites is in the target: f shows them all."
             } else if self.favorites_only && !self.ranking.is_empty() {
                 "None of these decks is a favorite yet: F shows them all again, and * marks the selected deck."
+            } else if self.feed.is_some() && self.settings.show_commander {
+                &format!(
+                    "Searching commanders for {} — they show up here as they're found (a deck every few \
+                     seconds; the header counts the commanders scanned).",
+                    self.settings.heading.full()
+                )
             } else if self.feed.is_some() {
                 "Fetching decklists in the background — they show up here as they arrive (one every few seconds)."
             } else {
@@ -781,17 +918,16 @@ impl<'a> App<'a> {
         frame.render_widget(p, area);
     }
 
-    fn draw_decklist(&self, frame: &mut Frame, area: Rect) {
-        let Some((title, deck)) = self.pane_title() else { return };
+    fn draw_decklist(&mut self, frame: &mut Frame, area: Rect) {
+        let Some((title, _)) = self.pane_title() else { return };
         let Some((_, r)) = self.selected() else { return };
         // Cards a -T filter counted are marked, in the filter's colour: one slot per filter that
         // counted any card here, so a card several count has several marks, always in the same order.
         // Quiet filters too (one Urza's Saga): they have no detail line, but the card is still worth finding.
         let matches = &self.pool.decks[r.index].matches;
-        let slots: Vec<usize> = (0..matches.len()).filter(|&i| !matches[i].cards.is_empty()).collect();
-        let counted_by = |name: &str| -> Vec<bool> {
-            slots.iter().map(|&i| matches[i].cards.iter().any(|(n, _)| n == name)).collect()
-        };
+        // While picking, only the picks are marked: a filter's marks would read as picks.
+        let picking = self.picking.is_some();
+        let slots: Vec<usize> = (0..matches.len()).filter(|&i| !picking && !matches[i].cards.is_empty()).collect();
         let mut hint: Vec<Span> = vec![Span::raw(" ")];
         for &i in &slots {
             let style = Style::new().fg(counted_color(i));
@@ -804,40 +940,78 @@ impl<'a> App<'a> {
         if !slots.is_empty() {
             hint.push("· ".into());
         }
-        hint.push("⏎ details ".into());
-        let block = Block::bordered().title(title.bold()).title_bottom(Line::from(hint).right_aligned());
+        hint.push(if picking { "space pick ".into() } else { "c pick cards · ⏎ details ".into() });
+        let focused = self.picking.as_ref().is_some_and(|p| p.focus == Focus::Cards);
+        let border = if focused { Style::new().fg(ACCENT) } else { Style::new() };
+        let block =
+            Block::bordered().border_style(border).title(title.bold()).title_bottom(Line::from(hint).right_aligned());
         let inner = block.inner(area);
         frame.render_widget(block, area);
+        let list = pick::list_lines(&self.pool.decks[r.index].deck, self.pool.cards());
+        let cursor = if picking { self.card_line(&list) } else { None };
+        let matches = &self.pool.decks[r.index].matches;
+        let counted_by = |name: &str| -> Vec<bool> {
+            slots.iter().map(|&i| matches[i].cards.iter().any(|(n, _)| n == name)).collect()
+        };
         let mut lines: Vec<Line> = Vec::new();
-        for (group, cards) in grouped_list(deck, self.pool.cards()) {
-            let n: u32 = cards.iter().map(|(q, _)| q).sum();
-            lines.push(Line::from(Span::styled(format!("{group} ({n})"), Style::new().bold().fg(ACCENT))));
-            for (q, name) in cards {
-                let by = counted_by(&name);
-                let mut spans: Vec<Span> = slots
-                    .iter()
-                    .zip(&by)
-                    .map(
-                        |(&i, &yes)| {
-                            if yes { Span::styled("▸", Style::new().fg(counted_color(i))) } else { " ".into() }
-                        },
-                    )
-                    .collect();
-                if spans.is_empty() {
-                    spans.push(" ".into());
+        for (at, line) in list.iter().enumerate() {
+            let (qty, name, commander) = match line {
+                pick::ListLine::Group(group) => {
+                    lines.push(Line::from(Span::styled(group.clone(), Style::new().bold().fg(ACCENT))));
+                    continue;
                 }
-                // The name in the colour of the first filter that counted it.
-                let first = slots.iter().zip(&by).find(|(_, yes)| **yes).map(|(&i, _)| i);
-                let style = first.map_or(Style::new(), |i| Style::new().fg(counted_color(i)));
-                spans.push(Span::styled(format!("{q} {name}"), style));
-                lines.push(Line::from(spans));
+                pick::ListLine::Blank => {
+                    lines.push(Line::default());
+                    continue;
+                }
+                pick::ListLine::Card { qty, name, commander } => (qty, name, *commander),
+            };
+            let by = counted_by(name);
+            let mut spans: Vec<Span> = Vec::new();
+            // While picking, a tick for the picks (the commanders' boxes are in the column).
+            let picked = picking && self.picks.cards.iter().any(|c| pick::same_card(c, name));
+            if picking {
+                spans.push(if picked { Span::styled("✓", Style::new().fg(GOOD).bold()) } else { " ".into() });
             }
-            lines.push(Line::default());
+            spans.extend(
+                slots.iter().zip(&by).map(|(&i, &yes)| {
+                    if yes { Span::styled("▸", Style::new().fg(counted_color(i))) } else { " ".into() }
+                }),
+            );
+            if spans.is_empty() {
+                spans.push(" ".into());
+            }
+            // The name in the colour of the first filter that counted it; a pick in green.
+            let first = slots.iter().zip(&by).find(|(_, yes)| **yes).map(|(&i, _)| i);
+            let mut style = first.map_or(Style::new(), |i| Style::new().fg(counted_color(i)));
+            if picked {
+                style = Style::new().fg(GOOD).bold();
+            } else if picking && commander {
+                style = Style::new().fg(DIM);
+            }
+            spans.push(Span::styled(format!("{qty} {name}"), style));
+            let line = Line::from(spans);
+            lines.push(match cursor {
+                Some(c) if c == at && focused => line.reversed(),
+                Some(c) if c == at => line.underlined(),
+                _ => line,
+            });
         }
         let cols = ((inner.width / 34).max(1) as usize).min(4);
-        let per = lines.len().div_ceil(cols);
+        let per = lines.len().div_ceil(cols).max(1);
+        self.list_grid = (cols, per);
+        // While picking, the list scrolls to keep the cursor in view.
+        if let Some(c) = cursor {
+            let (row, height) = (c % per, usize::from(inner.height).max(1));
+            let scroll = usize::from(self.scroll);
+            if row < scroll {
+                self.scroll = row as u16;
+            } else if row >= scroll + height {
+                self.scroll = (row + 1 - height) as u16;
+            }
+        }
         let areas = Layout::horizontal(vec![Constraint::Fill(1); cols]).split(inner);
-        for (i, chunk) in lines.chunks(per.max(1)).enumerate() {
+        for (i, chunk) in lines.chunks(per).enumerate() {
             if let Some(a) = areas.get(i) {
                 frame.render_widget(Paragraph::new(chunk.to_vec()).scroll((self.scroll, 0)), *a);
             }
@@ -845,11 +1019,22 @@ impl<'a> App<'a> {
     }
 
     fn draw_footer(&self, frame: &mut Frame, area: Rect) {
+        let mut area = area;
+        if let Some((msg, err)) = &self.status {
+            let [status, keys] = Layout::vertical([Constraint::Length(1), Constraint::Fill(1)]).areas(area);
+            // A note (no Forge scripts yet, …) is worth a look, not an alarm.
+            let colour = match (*err, msg.starts_with("note:")) {
+                (true, true) => OK,
+                (true, false) => BAD,
+                (false, _) => GOOD,
+            };
+            frame.render_widget(Paragraph::new(Span::styled(format!(" {msg}"), Style::new().fg(colour))), status);
+            area = keys;
+        }
         let line = match &self.status {
-            Some((msg, err)) => {
-                Line::from(Span::styled(format!(" {msg}"), Style::new().fg(if *err { BAD } else { GOOD })))
-            }
-            None => {
+            _ if area.height == 0 => return,
+            _ if self.picking.is_some() => self.pick_footer(usize::from(area.width)),
+            _ => {
                 let keys =
                     footer_keys(usize::from(area.width), self.pool.keeps_favorites(), self.settings.show_commander);
                 let mut spans = vec![Span::raw(" ")];
@@ -871,22 +1056,23 @@ fn footer_keys(width: usize, favorites: bool, mix: bool) -> Vec<(&'static str, &
     // (key, what, how readily it's left out: lowest first, 0 never)
     let mut keys: Vec<(&str, &str, u8)> = vec![
         ("⏎", "list/details", 2),
-        ("J/K", "scroll", 13),
-        ("r", "rank", 4),
-        ("f", "fits only", 5),
-        ("o", "EDHREC", 10),
-        ("s", "source", 12),
-        ("p", "EDHPowerLevel", 11),
-        ("e", "export deck", 6),
-        ("E", "export report", 9),
+        ("c", "pick cards", 3),
+        ("J/K", "scroll", 14),
+        ("r", "rank", 5),
+        ("f", "fits only", 6),
+        ("o", "EDHREC", 11),
+        ("s", "source", 13),
+        ("p", "EDHPowerLevel", 12),
+        ("e", "export deck", 7),
+        ("E", "export report", 10),
         ("q", "quit", 0),
     ];
     if favorites {
-        keys.insert(4, ("*", "favorite", 3));
-        keys.insert(5, ("F", "★ only", 7));
+        keys.insert(5, ("*", "favorite", 4));
+        keys.insert(6, ("F", "★ only", 8));
     }
     if mix {
-        keys.insert(4, ("m", "mix", 8));
+        keys.insert(5, ("m", "mix", 9));
     }
     // Most needed first, each if it still fits: a leading space, then "k what  " per key.
     let mut by_need: Vec<usize> = (0..keys.len()).collect();
@@ -924,11 +1110,79 @@ fn window_offset(previous: usize, selected: Option<usize>, height: usize, len: u
     offset
 }
 
+/// The browser closed for a new search and left the terminal as it was (raw, on the alternate
+/// screen), so the search starts on the browser's screen: see [`Interlude`]. [`release`] gives it
+/// back.
+static HELD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Is the terminal still the browser's, between one search and the next?
+pub fn held() -> bool {
+    HELD.load(std::sync::atomic::Ordering::SeqCst)
+}
+
+/// Give the terminal back, if the browser kept it for a search that won't open.
+pub fn release() {
+    if HELD.swap(false, std::sync::atomic::Ordering::SeqCst) {
+        ratatui::restore();
+    }
+}
+
+/// The screen while the next search starts: what it's for, and the steps to it.
+pub struct Interlude {
+    terminal: std::cell::RefCell<DefaultTerminal>,
+    title: String,
+}
+
+impl Interlude {
+    /// On the screen the browser left, if it left it ([`held`]).
+    pub fn new(title: String) -> Option<Self> {
+        held().then(|| {
+            let mut terminal = ratatui::init();
+            let _ = terminal.clear();
+            Self { terminal: std::cell::RefCell::new(terminal), title }
+        })
+    }
+
+    /// Show the step under way and the latest notes.
+    pub fn show(&self, step: &str, notes: &[String]) {
+        let title = &self.title;
+        let _ = self.terminal.borrow_mut().draw(|frame| {
+            let [header, body] = Layout::vertical([Constraint::Length(1), Constraint::Fill(1)]).areas(frame.area());
+            frame.render_widget(
+                Paragraph::new(Line::from(vec![
+                    Span::styled(" edh-scout ", Style::new().reversed().bold().fg(ACCENT)),
+                    Span::styled(" starting a new search", Style::new().bold()),
+                ])),
+                header,
+            );
+            let mut lines = vec![
+                Line::from(vec![Span::styled("Decks with ", Style::new().fg(DIM)), Span::raw(title.clone())]),
+                Line::default(),
+                Line::from(Span::styled(format!("{} {step} …", SPINNER[0]), Style::new().bold().fg(OK))),
+                Line::default(),
+            ];
+            let room = usize::from(body.height.saturating_sub(8));
+            let skip = notes.len().saturating_sub(room);
+            lines.extend(notes[skip..].iter().map(|n| Line::styled(n.clone(), Style::new().fg(DIM))));
+            let w = body.width.min(110);
+            let [_, area, _] =
+                Layout::horizontal([Constraint::Fill(1), Constraint::Length(w), Constraint::Fill(1)]).areas(body);
+            let p =
+                Paragraph::new(lines).wrap(Wrap { trim: false }).block(Block::bordered().title(" New search ".bold()));
+            frame.render_widget(p, area);
+        });
+    }
+}
+
 pub fn run(app: &mut App) -> Result<()> {
     if let Some(h) = app.http {
         h.set_quiet(true);
     }
     let mut terminal: DefaultTerminal = ratatui::init();
+    // A screen kept from the last search still shows it: start from a clean one.
+    if HELD.swap(false, std::sync::atomic::Ordering::SeqCst) {
+        terminal.clear()?;
+    }
     let result = (|| -> Result<()> {
         // Draw only when something changed: a key, a resize, decks arriving, or (while work goes
         // on in the background) the spinner moving on.
@@ -936,6 +1190,7 @@ pub fn run(app: &mut App) -> Result<()> {
         let mut spun = usize::MAX;
         loop {
             dirty |= app.pump();
+            dirty |= app.expire_status();
             if app.feed.is_some() && app.spinner_frame() != spun {
                 spun = app.spinner_frame();
                 dirty = true;
@@ -959,7 +1214,12 @@ pub fn run(app: &mut App) -> Result<()> {
             }
         }
     })();
-    ratatui::restore();
+    // Closed for a new search: the screen stays the browser's until that search opens.
+    if result.is_ok() && app.request.is_some() {
+        HELD.store(true, std::sync::atomic::Ordering::SeqCst);
+    } else {
+        ratatui::restore();
+    }
     if let Some(h) = app.http {
         h.set_quiet(false);
     }
@@ -989,20 +1249,20 @@ mod tests {
         let width = |keys: &[(&str, &str)]| {
             1 + keys.iter().map(|(k, w)| k.chars().count() + w.chars().count() + 3).sum::<usize>()
         };
-        // Every key fits 160 columns, one commander or many.
+        // Every key fits 180 columns, one commander or many.
         for (favorites, mix) in [(true, false), (true, true), (false, false)] {
             let all = footer_keys(usize::MAX, favorites, mix);
-            assert_eq!(footer_keys(160, favorites, mix), all);
-            assert!(width(&all) <= 160, "{}", width(&all));
+            assert_eq!(footer_keys(180, favorites, mix), all);
+            assert!(width(&all) <= 180, "{}", width(&all));
         }
         // Narrower, the most needed stay, in their places, and quit stays last; a short hint
         // further down takes room a long one left.
         let narrow = footer_keys(80, true, true);
         assert!(width(&narrow) <= 80);
         let names: Vec<&str> = narrow.iter().map(|(k, _)| *k).collect();
-        assert_eq!(names, vec!["⏎", "r", "f", "m", "*", "e", "q"]);
+        assert_eq!(names, vec!["⏎", "c", "r", "f", "m", "*", "q"]);
         let names: Vec<&str> = footer_keys(90, true, false).iter().map(|(k, _)| *k).collect();
-        assert_eq!(names, vec!["⏎", "r", "f", "*", "F", "e", "q"]);
+        assert_eq!(names, vec!["⏎", "c", "r", "f", "*", "e", "q"]);
         assert_eq!(footer_keys(0, true, true), vec![("q", "quit")]);
     }
 

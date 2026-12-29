@@ -1,7 +1,8 @@
 //! The browser as a user drives it: keys in, what the list shows out.
 //!
 //! Scenarios talk to the browser only through [`Browser`] (`press`, `arrive`, `ids`, `starred`,
-//! `selected`, `status`, `header`, `count_columns`, `marks`, `text`) and never compare whole screens. When the browser's internals
+//! `selected`, `status`, `header`, `count_columns`, `marks`, `text`, and for picking cards
+//! `press_to_search`, `picked`, `commanders`, `picking`) and never compare whole screens. When the browser's internals
 //! change, fix the driver, not the scenarios; when its look changes, nothing here should break.
 //! What any screen must get right, at any size, is checked by
 //! `the_screen_holds_together_at_every_size`. See "When a test fails" in AGENTS.md.
@@ -20,7 +21,7 @@ use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::style::Color;
 
-use super::{App, Settings};
+use super::{App, NewSearch, Package, Settings};
 use crate::analysis::Score;
 use crate::config::PaneLayout;
 use crate::export::ExportFormat;
@@ -263,6 +264,9 @@ impl<'a> Browser<'a> {
             notice: filters::count_only_notice(counts.iter().map(|f| &f.filter)),
             // Enough to play every deck, few enough to be quick.
             goldfish: crate::mana::Goldfish::with_scripts(200, world.scripts()),
+            commanders: if across { Vec::new() } else { vec!["Alpha One".into()] },
+            package: None,
+            kept_filters: args.iter().map(|a| a.to_string()).collect(),
         };
         let (arrivals, feed) = if arriving {
             let (tx, feed) = Feed::for_test();
@@ -273,23 +277,69 @@ impl<'a> Browser<'a> {
         Self { app: App::new(settings, pool, feed, None), arrivals, counts }
     }
 
-    /// Press keys, separated by spaces: a character (`*`, `F`, `j`), or `down`, `up`, `enter`,
-    /// `esc`, `home`, `end`.
+    /// The browser shows the decks of a search for some of these cards (`-T '!"A" or !"B"=2+'`).
+    fn searched_for(mut self, cards: &[&str], min: u32) -> Self {
+        let cards: Vec<String> = cards.iter().map(|c| c.to_string()).collect();
+        self.app.settings.package = Some(Package { cards: cards.clone(), min });
+        self.app.picks.cards = cards;
+        self
+    }
+
+    /// Press keys, separated by spaces: a character (`*`, `F`, `j`), or `down`, `up`, `left`,
+    /// `right`, `enter`, `esc`, `home`, `end`, `tab`, `space`.
     fn press(&mut self, keys: &str) -> &mut Self {
         for key in keys.split_whitespace() {
-            let code = match key {
-                "down" => KeyCode::Down,
-                "up" => KeyCode::Up,
-                "enter" => KeyCode::Enter,
-                "esc" => KeyCode::Esc,
-                "home" => KeyCode::Home,
-                "end" => KeyCode::End,
-                c if c.chars().count() == 1 => KeyCode::Char(c.chars().next().unwrap()),
-                other => panic!("no such key in the driver: {other}"),
-            };
-            assert!(self.app.handle(KeyEvent::new(code, KeyModifiers::NONE)), "`{key}` closed the browser");
+            assert!(self.app.handle(KeyEvent::new(key_code(key), KeyModifiers::NONE)), "`{key}` closed the browser");
         }
         self
+    }
+
+    /// Press keys, the last of which should close the browser to start a new search: that search.
+    fn press_to_search(&mut self, keys: &str) -> NewSearch {
+        let keys: Vec<&str> = keys.split_whitespace().collect();
+        let (last, before) = keys.split_last().expect("some keys");
+        self.press(&before.join(" "));
+        let open = self.app.handle(KeyEvent::new(key_code(last), KeyModifiers::NONE));
+        assert!(!open, "`{last}` should close the browser to start a search (status: {})", self.status());
+        self.app.take_request().expect("the browser closed for a search, not to quit")
+    }
+
+    /// The cards in the column of picks, top to bottom, as named there.
+    fn picked(&mut self) -> Vec<String> {
+        let text = self.text(240, 40);
+        let x = text[1].find("Package").expect("the column of picks") - "┌ ".len();
+        let column = |l: &String| l.chars().skip(x.min(l.len())).take(30).collect::<String>();
+        let rows: Vec<String> = text.iter().map(column).collect();
+        rows.iter()
+            .filter_map(|r| r.split_once("✓ ").map(|(_, n)| n.trim_end_matches(['│', ' ']).to_string()))
+            .collect()
+    }
+
+    /// The commander choices in the column of picks, top to bottom: what each says and whether
+    /// it's the one chosen.
+    fn commanders(&mut self) -> Vec<(String, bool)> {
+        let text = self.text(240, 40);
+        let cell = |l: &str| l.split('│').next().unwrap().trim().to_string();
+        let mut out = Vec::new();
+        for (y, l) in text.iter().enumerate() {
+            for (mark, chosen) in [("(•) ", true), ("( ) ", false)] {
+                if let Some((_, rest)) = l.split_once(mark) {
+                    let mut label = cell(rest);
+                    // A choice that names its commander on the line below.
+                    if label.ends_with(':') {
+                        let below = text[y + 1].split_once("    ").map_or(String::new(), |(_, n)| cell(n));
+                        label = format!("{label} {below}");
+                    }
+                    out.push((label, chosen));
+                }
+            }
+        }
+        out
+    }
+
+    /// Is picking under way (the keys act on the picks)?
+    fn picking(&self) -> bool {
+        self.app.picking.is_some()
     }
 
     /// A deck arrives in the background, already scored, and the browser takes it in.
@@ -419,6 +469,25 @@ impl<'a> Browser<'a> {
     /// The screen's text at `width`×`height`, a string per line.
     fn text(&mut self, width: u16, height: u16) -> Vec<String> {
         lines(&self.screen(width, height))
+    }
+}
+
+fn key_code(key: &str) -> KeyCode {
+    match key {
+        "down" => KeyCode::Down,
+        "up" => KeyCode::Up,
+        "left" => KeyCode::Left,
+        "right" => KeyCode::Right,
+        "enter" => KeyCode::Enter,
+        "esc" => KeyCode::Esc,
+        "home" => KeyCode::Home,
+        "pagedown" => KeyCode::PageDown,
+        "pageup" => KeyCode::PageUp,
+        "end" => KeyCode::End,
+        "tab" => KeyCode::Tab,
+        "space" => KeyCode::Char(' '),
+        c if c.chars().count() == 1 => KeyCode::Char(c.chars().next().unwrap()),
+        other => panic!("no such key in the driver: {other}"),
     }
 }
 
@@ -899,7 +968,23 @@ fn the_screen_holds_together_at_every_size() {
     Browser::open(&w, &decks).press("j * j j *");
     // Each state starts from a fresh browser; `x` (no key) clears the status line, so the key
     // hints show.
-    let states = ["", "j j j", "end", "enter", "F", "f", "F f", "end enter", "F end"];
+    let states = [
+        "",
+        "j j j",
+        "end",
+        "enter",
+        "F",
+        "f",
+        "F f",
+        "end enter",
+        "F end",
+        // Picking cards: the column of picks on the left, the count list over the rest.
+        "c",
+        "c space down space",
+        "c space down space tab",
+        "c space down space enter",
+        "c space esc",
+    ];
     // Narrower than this, the list's columns don't fit (today from 35 columns) and get squeezed:
     // there the screen only has to draw and offer quit.
     const LIST_FITS: u16 = 40;
@@ -1011,4 +1096,185 @@ fn power_star_is_left_blank_for_a_commander_without_an_average() {
     let star: HashMap<String, String> = b.ids().into_iter().zip(b.power_star()).collect();
     assert_eq!(star["a"], "6.0", "Alpha One has EDHREC's average deck to go by");
     assert_eq!(star["b"], "–", "Beta Two has neither stored decks nor an average deck");
+}
+
+/// The cards of [`picking_decks`]' first deck, as its decklist lists them: by type, the creature
+/// first, then the artifacts, by name.
+const PICKABLE: &[&str] = &["Grizzly Bears", "Bonesplitter", "Mana Vault", "Sol Ring"];
+
+/// Two decks of one commander to pick cards from.
+fn picking_decks(w: &World) -> Browser<'_> {
+    let other: &[&str] = &["Grizzly Bears", "Lizard Blades"];
+    Browser::open_counting(w, &[], &[("a", PICKABLE), ("b", other)])
+}
+
+#[test]
+fn picked_cards_start_a_search_for_decks_that_play_as_many_of_them_as_chosen() {
+    let w = World::new();
+    let mut b = picking_decks(&w);
+    // c picks, space takes the card under the cursor, ⏎ asks how many: all of them, to start with.
+    b.press("c space down space down space");
+    assert_eq!(b.picked(), PICKABLE[..3], "the column should list the picks in the order they were picked");
+    let search = b.press_to_search("enter down enter");
+    assert_eq!(search.cards, PICKABLE[..3], "the search should be for the picked cards");
+    assert_eq!(search.min, 2, "one down from all three should ask for two of them");
+    assert_eq!(search.commanders, ["Alpha One"], "the commander's box starts ticked: still its decks");
+}
+
+#[test]
+fn a_single_picked_card_searches_at_once_and_any_commander_searches_across_commanders() {
+    let w = World::new();
+    let mut b = picking_decks(&w);
+    b.press("c space tab");
+    let choices = |any: bool| vec![("any commander".to_string(), any), ("only Alpha One".to_string(), !any)];
+    assert_eq!(b.commanders(), choices(false), "the decks' own commander, chosen to start with");
+    // The column lists the cards first, then whose decks.
+    b.press("down space");
+    assert_eq!(b.commanders(), choices(true), "space on any commander should choose it");
+    let search = b.press_to_search("enter");
+    assert_eq!(
+        search,
+        NewSearch { cards: vec!["Grizzly Bears".into()], min: 1, commanders: vec![] },
+        "one card leaves nothing to choose, and any commander searches across commanders"
+    );
+}
+
+#[test]
+fn space_while_asking_how_many_switches_between_the_commander_and_any() {
+    let w = World::new();
+    let mut b = picking_decks(&w);
+    b.press("c space down space enter");
+    assert!(shows(&b.text(240, 40), "for Alpha One"), "the count list should say whose decks it searches");
+    b.press("space");
+    assert!(shows(&b.text(240, 40), "for any commander"), "space should switch to any commander");
+    let search = b.press_to_search("enter");
+    assert!(search.commanders.is_empty(), "the search should be for any commander: {search:?}");
+}
+
+#[test]
+fn the_arrows_move_between_the_decklists_columns_and_the_panes() {
+    let w = World::new();
+    let mut b = picking_decks(&w);
+    // Wide enough for the decklist's groups to sit in columns side by side: → moves along a row.
+    b.press("c");
+    b.text(240, 12);
+    b.press("right space");
+    let first = b.picked();
+    assert_eq!(first.len(), 1);
+    assert_ne!(first, ["Grizzly Bears"], "→ should move to the next column of cards, not stay on the first");
+    // ← past the first column moves to the decks, then the picks; space there drops the card.
+    b.press("left left left");
+    b.press("space");
+    assert!(b.picked().is_empty(), "space on a picked card in the column should drop it: {:?}", b.picked());
+}
+
+#[test]
+fn picking_from_another_deck_keeps_the_picks() {
+    let w = World::new();
+    let mut b = picking_decks(&w);
+    // ← from the cards moves to the list of decks, → back.
+    b.press("c space left down");
+    assert_eq!(b.selected().as_deref(), Some("b"), "↓ on the list of decks should select the next deck");
+    b.press("right end space");
+    assert_eq!(b.picked(), ["Grizzly Bears", "Lizard Blades"], "the other deck's card joins the first's");
+}
+
+#[test]
+fn esc_steps_back_without_losing_the_picks() {
+    let w = World::new();
+    let mut b = picking_decks(&w);
+    b.press("c space down space enter esc");
+    assert!(b.picking(), "esc while asking how many should go back to picking, not leave it");
+    b.press("esc");
+    assert!(!b.picking(), "esc while picking should stop picking");
+    assert_eq!(b.picked(), PICKABLE[..2], "the picks should stay in their column after picking stops");
+    b.press("c");
+    let search = b.press_to_search("enter enter");
+    assert_eq!(search.cards, PICKABLE[..2], "picking again should go on from the same picks");
+}
+
+#[test]
+fn a_package_searchs_column_shows_from_the_start_and_dropping_its_cards_searches_without_them() {
+    let w = World::new();
+    let mut b = picking_decks(&w).searched_for(&["Bonesplitter", "Sol Ring"], 1);
+    assert!(!b.picking());
+    assert_eq!(b.picked(), ["Bonesplitter", "Sol Ring"], "the search's cards should show before picking");
+    assert!(shows(&b.text(240, 40), "at least 1 of the 2"), "the column should say how many the decks play");
+    // Changing a search for cards starts on its cards; → → reaches the decklist to add one.
+    b.press("c");
+    assert!(b.status().contains("space drops"), "picking should start on the picks: {}", b.status());
+    // ⏎ asks with the search's own count chosen, not all of them, though a card was added.
+    b.press("right right space enter");
+    assert!(shows(&b.text(240, 40), "▸ at least 1 of the 3"), "the search's count should stay chosen");
+    b.press("esc tab space space");
+    assert!(b.picked().len() == 1, "two drops in the column should leave one: {:?}", b.picked());
+    b.press("space");
+    let search = b.press_to_search("enter");
+    assert!(search.cards.is_empty(), "with every card dropped, the search goes on without them: {search:?}");
+    assert_eq!(search.commanders, ["Alpha One"]);
+}
+
+#[test]
+fn across_commanders_any_is_chosen_and_the_selected_decks_commander_can_be() {
+    let w = World::new();
+    let mut b = Browser::open_search(&w, &[("a", 6.2, "Alpha One"), ("b", 6.0, "Beta Two")]);
+    let choice = |label: &str, chosen: bool| (label.to_string(), chosen);
+    b.press("c");
+    assert_eq!(
+        b.commanders(),
+        [choice("any commander", true), choice("only the selected deck's: Alpha One", false)],
+        "across commanders, any commander is chosen to start with"
+    );
+    b.press("left down");
+    assert_eq!(
+        b.commanders(),
+        [choice("any commander", true), choice("only the selected deck's: Beta Two", false)],
+        "the other choice follows the selected deck, and says so"
+    );
+    b.press("left down space");
+    assert_eq!(b.commanders(), [choice("any commander", false), choice("only Beta Two", true)]);
+    b.press("right up");
+    assert_eq!(
+        b.commanders(),
+        [
+            choice("any commander", false),
+            choice("only Beta Two", true),
+            choice("only the selected deck's: Alpha One", false)
+        ],
+        "the chosen commander should stay when another deck is selected"
+    );
+    b.press("right space");
+    let search = b.press_to_search("enter");
+    assert_eq!(search.commanders, ["Beta Two"], "only the ticked commander should be searched");
+}
+
+#[test]
+fn enter_with_nothing_picked_says_how_to_pick() {
+    let w = World::new();
+    let mut b = picking_decks(&w);
+    b.press("c enter");
+    assert!(b.picking(), "⏎ with nothing picked shouldn't leave picking");
+    assert!(b.status().contains("space"), "the status should say how to pick: {}", b.status());
+}
+
+#[test]
+fn page_keys_jump_between_the_decklists_sections_while_picking() {
+    let w = World::new();
+    let mut b = picking_decks(&w);
+    // The creature, then the artifacts: PgDn goes to the first artifact, PgUp back.
+    b.press("c pagedown space");
+    assert_eq!(b.picked(), ["Bonesplitter"], "PgDn should land on the next section's first card");
+    // PgUp from inside a section goes to its top, then to the section before.
+    b.press("down pageup space");
+    assert!(b.picked().is_empty(), "PgUp from inside a section should go to its first card: {:?}", b.picked());
+    b.press("pageup space");
+    assert_eq!(b.picked(), ["Grizzly Bears"], "PgUp from a section's top should go to the one before");
+}
+
+#[test]
+fn editing_a_search_from_a_deck_without_its_cards_starts_on_the_picks() {
+    let w = World::new();
+    let mut b = picking_decks(&w).searched_for(&["Jace Beleren"], 1);
+    b.press("c space");
+    assert!(b.picked().is_empty(), "space should have dropped the pick the column starts on: {:?}", b.picked());
 }

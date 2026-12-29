@@ -207,13 +207,37 @@ In the browser: `↑↓` move · `⏎` decklist/details · `J/K` scroll · `r` c
 `f` only decks in the target · `*` mark the selected deck as a favorite (or unmark it) ·
 `F` only favorites · `m` mix commanders or rank by score alone (across commanders) ·
 `o`/`s`/`p` open on EDHREC / the source site / EDHPowerLevel ·
-`e` export the selected list · `E` export `report.md` plus the top lists · `q` quit.
+`e` export the selected list · `E` export `report.md` plus the top lists · `c` pick cards for a
+new search (below) · `q` quit.
 
 When stdout isn't a terminal (or with `--plain`) you get a table instead.
 
 Once the `-n` budget is fetched, the browser keeps fetching the remaining eligible decks, in the
 same order and at the same pace, until you quit (the header shows `fetching N/total`). Turn that
 off in the config file; plain output always stops at the budget.
+
+### Searching from picked cards
+
+`c` in the browser picks cards from the decklists to search for decks that play them (in `scout`,
+`favorites` and `check` alike). A **Package** column opens on the left: the cards picked so far,
+then whose decks to search (*any
+commander*, or *only* the decks' commander, chosen to start with when they're one commander's; with
+partners, each of them alone too). The arrow keys move the cursor
+over the selected deck's cards (`←→` to the top of the section beside, and on to the next pane;
+`PgUp`/`PgDn` to the section before or after),
+`space` picks the card under it or drops it again, and `↑↓` on the list of decks picks from
+another deck. In the column, `space` chooses a commander option or drops a card. `⏎` asks how many
+of the cards a deck must play, all of them or at least some (`↑↓`; `space` there switches between
+the commander and any), and `⏎` again starts the search, on the same screen: the other `-T` filters
+and options stay, and the cards become one more, `-T '!"Card A" or !"Card B" or …=2+'`, searched as
+a package (see above). `esc` goes back a step; the picks stay.
+
+The new search's browser keeps the column, with how many of the cards its decks play, so `c` picks
+from its decks in turn, to add a card, drop one or change the count; dropping them all searches
+without them. A scout started with such a `-T` shows its cards there too. Its count column is
+called `cards`, and the header says it in words (`at least 2 of Arcane Signet; Chimil, the Inner
+Sun; Chromatic Lantern`). A search that can't start (no decks at all) goes back to the one before,
+saying why.
 
 ### Favorites
 

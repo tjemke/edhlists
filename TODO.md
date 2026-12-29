@@ -6,6 +6,17 @@ The mana goldfish keeps its own list: `crates/edh-goldfish/TODO.md`.
 
 ## Worth doing
 
+- [ ] **Go back to the search before, from a search started by picking cards.** `⏎` in picking
+  (`tui/pick.rs`) closes the browser and `run_scout` (`main.rs`) starts the next search; quitting
+  that one ends the program, and the search before it is gone (only a failed search goes back). Keep
+  the previous `ScoutArgs` on a stack in `run_scout` and give the browser a key (`backspace`?) that
+  closes it asking for the one before; its decks are stored, so it reopens at once. Both blind
+  usability testers (2026-12-28) asked whether `esc` would undo the search. *Small.*
+- [ ] **Say a single named card in words in the details too.** The header says a list of card
+  names in words (`filters::names_phrase`), but the detail line and the decklist's border still
+  show a one-card filter's label as typed (`cards 1 !"Jegantha, the Wellspring"`): `matched_lines`
+  in `view.rs`. *Small.*
+
 - [ ] **Follow the next Commander Brackets check-ins** (Wizards named 2027-03-08, 06-21, 10-04 and
   12-13). A change to the rules is a new `System` in `crates/edh-brackets` (names, `Rules`,
   revisions; freeze the outgoing Game Changers list as `GAME_CHANGERS_FEB_2026` is) plus
@@ -108,6 +119,23 @@ The mana goldfish keeps its own list: `crates/edh-goldfish/TODO.md`.
   and are scanned once the search widens.
 
 ## Maybe
+
+- [ ] **Keep the commander a card search started from among the picker's choices.** Across
+  commanders, the Package column offers only the selected deck's commander (`commander_options` in
+  `tui/pick.rs`), so after searching Jodah's cards for any commander, "only Jodah" is gone. Pass
+  the commanders of the search before through `tui::Settings` and list them too. The fifth blind
+  tester (2026-12-28) missed it. *Small.*
+- [ ] **Jump to a decklist section by its first letter while picking** (`a` for Artifact): PgUp/PgDn
+  step through sections in order, two or three presses to the artifacts. Letters clash with `q`,
+  `c` and the vim keys picking takes, so maybe only with a prefix, or typing to filter card names
+  (the commander picker's narrowing, `picker.rs`). *Small–medium.*
+
+- [ ] **A legend for the browser's columns and marks on `?`** (`Power*`, `Struct`, `Syn`, `▸`, `↑`
+  after a bracket). The first blind usability tester (2026-12-28) couldn't tell them from the
+  screen. A popup like the picker's count list (`tui/pick.rs`, `draw_asking`). *Small.*
+- [ ] **Pick from another deck at narrow widths.** Under 100 columns, picking leaves out the list of
+  decks (`tui.rs`, `draw`), so the cards come from the deck selected when picking started; `PgUp`/
+  `PgDn` could still move between decks there. *Small.*
 
 - [ ] **`Power*` against your own mana bases.** Two more `--lands` choices, besides `expensive`
   (EDHREC's expensive average deck, 0.4.3), which runs fetches and original duals (6–8 impact
